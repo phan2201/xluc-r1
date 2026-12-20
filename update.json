@@ -1,0 +1,9 @@
+{
+ "versionCode": 16,
+ "versionName": "1.9.3",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/0114f0d3a4d899bdab123fa11f5ae292391ee6b4/XLUC-R1-1.9.3.apk",
+ "sha256": "15a51d0f15ff30dc4166bd9dc3dccca6d0439e0c7baf22cab2aa00b83925cdfa",
+ "size": 7587124,
+ "notes": "Bản 1.9.3: trình phát có ảnh bìa, danh sách chờ, bài trước/tạm dừng; mở VOV bằng giọng nói; thêm hiệu ứng đèn và dò mã; cảnh báo app khác phát nhạc.",
+ "source": "36d8941f4b565eeb3a061f585805188f47af419b"
+}
