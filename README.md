@@ -1,7 +1,17 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.1.
+
+### Bản 1.9.1
+
+- **Đèn đế RGB bật được** (bản trước lúc chờ gửi mã 504 = tắt đèn đế). Đèn tách 2 vùng như R1BOX: viền (503 bật /
+  505 tắt) và đèn đế 7 màu. Chế độ đèn đế: Một màu, Cầu vồng, Nhấp nháy, Theo nhạc, Tắt; chọn màu và tốc độ; lúc nghe /
+  nghĩ / nói vẫn hiện màu trạng thái (tắt được). Áp dụng ngay khi bấm. Nói: “đèn màu đỏ”, “đèn cầu vồng”, “tắt đèn”…
+- **Mở nhạc / radio bằng giọng nói dễ hơn**: “bật nhạc”, “mở radio” không cần cài nhạc mặc định (nhạc trẻ trên YouTube /
+  VOV1); nhận thêm “mở cho tôi bài X”, “mở Lạc Trôi”, “tôi muốn nghe X”, “cho tôi nghe X đi”, “nghe nhạc”.
+- **Âm báo khi bắt đầu nghe**: “Bakayaro!” (giọng đọc tiếng Nhật có sẵn trong app), tiếng bíp, hoặc file tự tải lên
+  (mp3/wav/m4a dưới 8 giây, loa phát 4 giây đầu) — Cài đặt → Từ đánh thức → Âm báo.
 
 ## Tự cập nhật (OTA) từ GitHub — bản 1.9
 

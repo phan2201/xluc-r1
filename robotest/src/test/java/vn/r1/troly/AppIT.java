@@ -714,6 +714,27 @@ public class AppIT {
         }
     }
 
+    /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */
+    @Test public void voiceLightAndDefaultMusic() throws Exception {
+        route = withPiped(null);
+        start("mode", "claude", "musicPiped", "true", "rgbMode", "rainbow");
+        JSONObject r = post("/api/ask", "{\"text\":\"Đổi đèn sang màu đỏ\"}");
+        assertEquals("Đã đổi đèn sang màu đỏ.", r.getString("answer"));
+        assertEquals("solid", svc.cfg.s("rgbMode"));
+        assertEquals("500", svc.cfg.s("rgbColor"));
+        assertEquals("Đèn cầu vồng đây.", post("/api/ask", "{\"text\":\"bật đèn cầu vồng\"}").getString("answer"));
+        assertEquals("rainbow", svc.cfg.s("rgbMode"));
+        assertEquals("Đã tắt đèn.", post("/api/ask", "{\"text\":\"Tắt đèn\"}").getString("answer"));
+        assertEquals("off", svc.cfg.s("rgbMode"));
+        assertEquals("false", svc.cfg.s("rimOn"));
+        assertEquals("Đang mở nhạc.", post("/api/ask", "{\"text\":\"Bật nhạc\"}").getString("answer"));
+        waitFor("tìm nhạc mặc định", () -> !seenPath("/piped/search").isEmpty(), 8000);
+        String q = java.net.URLDecoder.decode(seenPath("/piped/search").get(0).getPath(), "UTF-8");
+        assertTrue(q, q.contains("nhạc trẻ hay nhất"));
+        assertEquals("Đang mở radio.", post("/api/ask", "{\"text\":\"Mở radio đi\"}").getString("answer"));
+        post("/api/stop", "{}");
+    }
+
     /** Tự cập nhật: đọc update.json, báo có bản mới; update.json sai thì báo lỗi rõ, không cài gì. */
     @Test public void updateCheckFindsNewerVersion() throws Exception {
         final String sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

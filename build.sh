@@ -52,6 +52,8 @@ mkdir -p $OUT/jres
 (cd $OUT/jres && unzip -qo ../../libs/rhino-*.jar 'org/mozilla/javascript/resources/*' \
    && unzip -qo ../../libs/okhttp-*.jar 'okhttp3/internal/publicsuffix/*.gz' \
    && zip -q ../unsigned.apk $(find org okhttp3 -type f | sort))     # zip, không dùng aapt (aapt tự giải nén .gz)
+# Âm thanh có sẵn trong app (âm báo "Bakayaro"): đọc bằng getResourceAsStream
+(cd res-java && zip -q ../$OUT/unsigned.apk $(find . -type f | sed 's#^\./##' | sort))
 # Thư viện chạy trên chip ARM của loa (Vosk nhận giọng nói, JNA, Conscrypt TLS 1.3).
 # TEST_X86=1: thay bằng bản x86 của Conscrypt để cài thử lên máy ảo Android 5.1 x86 (không có "loa ơi" trên loa).
 if [ -n "${TEST_X86:-}" ]; then

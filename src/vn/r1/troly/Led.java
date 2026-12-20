@@ -2,6 +2,8 @@ package vn.r1.troly;
 
 import android.os.IBinder;
 import java.lang.reflect.Method;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Vòng đèn LED của Phicomm R1, qua dịch vụ hệ thống "msgcenter" (IMessageCenterService.sendMsg(4096, mã, 0)).
@@ -15,6 +17,7 @@ public final class Led {
     private boolean inited;
     public volatile boolean available = false;
     private volatile String last = null;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();   // gửi mã theo đúng thứ tự
 
     private synchronized void ensure() {
         if (inited) return;
@@ -38,7 +41,7 @@ public final class Led {
         if (csv == null || csv.trim().isEmpty()) return;
         if (!force && csv.equals(last)) return;
         last = csv;
-        new Thread(new Runnable() {
+        worker.execute(new Runnable() {
             @Override public void run() {
                 ensure();
                 if (!available) return;
@@ -50,7 +53,7 @@ public final class Led {
                     } catch (Throwable e) { L.i("Gửi mã đèn " + c + " lỗi: " + e); }
                 }
             }
-        }, "led").start();
+        });
     }
 
     public void forget() { last = null; }

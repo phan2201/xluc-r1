@@ -100,6 +100,7 @@ details.card[open]>summary{margin-bottom:12px}
 .chip{padding:12px 10px;border-radius:14px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;font-weight:600;font-size:14px}
 .chip small{display:block;color:var(--mute);font-weight:400;font-size:12px}
 .chip:active{border-color:var(--acc)}
+.chip.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--card)}
 .info{background:var(--accbg);border-color:transparent}
 .info p{margin:0 0 10px;font-size:14px}
 /* cài đặt */
@@ -302,6 +303,11 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <label class="f">Từ đánh thức, cách nhau bởi dấu phẩy (từ tiếng Việt thông dụng, ví dụ: loa ơi, ơi loa)</label><input id="wakeWords">
     <label class="f">Độ nhạy: <b id="wakeConfV"></b></label>
     <div class="vol"><small class="mute">Dễ đánh thức</small><input id="wakeConf" type="range" min="0.30" max="0.90" step="0.05" oninput="drawConf()"><small class="mute">Khó nhầm</small></div>
+    <label class="f">Âm báo khi bắt đầu nghe (gọi “loa ơi”, bấm nút, bấm mic)</label>
+    <select id="wakeSound"><option value="bakayaro">“Bakayaro!” (meme, giọng đọc tiếng Nhật)</option><option value="beep">Tiếng bíp</option><option value="custom">File tự tải lên</option></select>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="wakeTest()">Nghe thử trên loa</button>
+      <label class="btn ghost" style="cursor:pointer">Tải file âm thanh…<input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" style="display:none" onchange="wakeUp(this)"></label></div>
+    <small class="mute" id="wakeSndSt">Có clip meme gốc? Tải lên (mp3, wav, m4a, dưới 8 giây) để loa phát đúng clip đó.</small>
   </div>
 
   <div class="card">
@@ -315,24 +321,40 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
 
   <div class="card" id="grp-led">
     <h3>Đèn LED</h3>
-    <div class="sw" style="border-top:0;padding-top:0"><span>Đổi màu đèn theo trạng thái loa<small id="ledSt">Chọn hiệu ứng cho từng lúc, bấm “Thử” để xem ngay trên loa</small></span><label class="toggle"><input type="checkbox" id="ledOn"><i></i></label></div>
+    <div class="sw" style="border-top:0;padding-top:0"><span>Bật đèn<small id="ledSt">Đổi là áp dụng ngay trên loa</small></span><label class="toggle"><input type="checkbox" id="ledOn" onchange="ledSet({ledOn:String(this.checked)})"><i></i></label></div>
+    <div class="sw"><span>Viền sáng<small>Vòng sáng mảnh phía trên đế</small></span><label class="toggle"><input type="checkbox" id="rimOn" onchange="ledSet({rimOn:String(this.checked)})"><i></i></label></div>
+    <input type="hidden" id="rgbMode"><input type="hidden" id="rgbColor">
+    <label class="f">Đèn đế (RGB)</label>
+    <div class="chips" id="rgbModes">
+      <button class="chip" data-m="solid" onclick="ledSet({rgbMode:'solid'})">Một màu<small>Sáng đứng một màu</small></button>
+      <button class="chip" data-m="rainbow" onclick="ledSet({rgbMode:'rainbow'})">Cầu vồng<small>Đổi lần lượt 6 màu</small></button>
+      <button class="chip" data-m="blink" onclick="ledSet({rgbMode:'blink'})">Nhấp nháy<small>Màu đã chọn, bật / tắt</small></button>
+      <button class="chip" data-m="music" onclick="ledSet({rgbMode:'music'})">Theo nhạc<small>Phát nhạc thì đổi màu nhanh</small></button>
+      <button class="chip" data-m="off" onclick="ledSet({rgbMode:'off'})">Tắt đèn đế<small>Chỉ còn viền</small></button>
+    </div>
+    <label class="f">Màu</label>
+    <div class="chips" id="rgbColors">
+      <button class="chip" data-c="500" style="border-left:6px solid #ef4444" onclick="ledSet({rgbColor:'500',rgbMode:pickMode()})">Đỏ</button>
+      <button class="chip" data-c="252" style="border-left:6px solid #f97316" onclick="ledSet({rgbColor:'252',rgbMode:pickMode()})">Cam</button>
+      <button class="chip" data-c="501" style="border-left:6px solid #22c55e" onclick="ledSet({rgbColor:'501',rgbMode:pickMode()})">Xanh lá</button>
+      <button class="chip" data-c="255" style="border-left:6px solid #06b6d4" onclick="ledSet({rgbColor:'255',rgbMode:pickMode()})">Xanh ngọc</button>
+      <button class="chip" data-c="502" style="border-left:6px solid #3b82f6" onclick="ledSet({rgbColor:'502',rgbMode:pickMode()})">Xanh dương</button>
+      <button class="chip" data-c="253" style="border-left:6px solid #a855f7" onclick="ledSet({rgbColor:'253',rgbMode:pickMode()})">Tím / hồng</button>
+      <button class="chip" data-c="202" style="border-left:6px solid #e5e7eb" onclick="ledSet({rgbColor:'202',rgbMode:pickMode()})">Trắng nhịp thở</button>
+    </div>
+    <label class="f">Tốc độ đổi màu (cầu vồng, nhấp nháy, theo nhạc)</label>
+    <select id="rgbSpeed" onchange="ledSet({rgbSpeed:this.value})"><option value="1">Nhanh — 1 giây</option><option value="2">2 giây</option><option value="3">Vừa — 3 giây</option><option value="5">5 giây</option><option value="10">Chậm — 10 giây</option></select>
+    <div class="sw" style="margin-top:6px"><span>Đổi màu theo trạng thái<small>Đang nghe, đang nghĩ, đang nói có màu riêng, xong thì về đèn đế ở trên</small></span><label class="toggle"><input type="checkbox" id="ledStatus" onchange="ledSet({ledStatus:String(this.checked)})"><i></i></label></div>
+    <small class="mute">Ra lệnh bằng giọng nói: “đèn màu đỏ”, “đổi đèn sang xanh lá”, “đèn cầu vồng”, “đèn nhấp nháy”, “đèn theo nhạc”, “bật đèn”, “tắt đèn”.</small>
+    <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">Nâng cao: mã đèn từng trạng thái, thử mã bất kỳ</summary>
     <datalist id="ledList"><option value="500">Đỏ</option><option value="501">Xanh lá</option><option value="502">Xanh dương</option>
       <option value="252">Cam</option><option value="253">Tím / hồng</option><option value="255">Xanh ngọc</option><option value="202">Trắng nhịp thở</option>
-      <option value="503">Viền sáng mờ</option><option value="504">Tắt đèn màu</option><option value="505">Tắt hết</option>
+      <option value="503">Viền sáng</option><option value="504">Tắt đèn đế</option><option value="505">Tắt viền</option>
       <option value="204">Kiểu trả lời</option><option value="309">Kiểu phát nhạc</option><option value="505,309,503">Nhịp thở</option><option value="309,210">Báo lỗi</option></datalist>
-    <div class="chips" style="margin-bottom:6px">
-      <button class="chip" style="border-left:5px solid #ef4444" onclick="ledTest('500')">Đỏ<small>500</small></button>
-      <button class="chip" style="border-left:5px solid #22c55e" onclick="ledTest('501')">Xanh lá<small>501</small></button>
-      <button class="chip" style="border-left:5px solid #3b82f6" onclick="ledTest('502')">Xanh dương<small>502</small></button>
-      <button class="chip" style="border-left:5px solid #f97316" onclick="ledTest('252')">Cam<small>252</small></button>
-      <button class="chip" style="border-left:5px solid #a855f7" onclick="ledTest('253')">Tím / hồng<small>253</small></button>
-      <button class="chip" style="border-left:5px solid #06b6d4" onclick="ledTest('255')">Xanh ngọc<small>255</small></button>
-      <button class="chip" style="border-left:5px solid #e5e7eb" onclick="ledTest('202')">Trắng nhịp thở<small>202</small></button>
-      <button class="chip" style="border-left:5px solid #6b7280" onclick="ledTest('505')">Tắt hết<small>505</small></button>
-    </div>
     <div id="ledRows"></div>
     <label class="f">Thử mã bất kỳ (số, hoặc nhiều số cách nhau dấu phẩy)</label>
     <div class="row"><input id="ledTry" placeholder="ví dụ 502"><button class="btn ghost" onclick="ledTest(v('ledTry'))">Thử</button></div>
+    </details>
   </div>
 
   <div class="card">
@@ -402,9 +424,9 @@ var cfg={mode:'xiaozhi',xzOtaUrl:'https://api.tenclass.net/xiaozhi/ota/',oaUrl:'
  claudeKey:'',claudeModel:'claude-opus-5-5',effort:'low',webSearch:'true',systemPrompt:'',sttUrl:'https://api.groq.com/openai/v1/audio/transcriptions',
  sttKey:'****a1b2',sttModel:'whisper-large-v3-turbo',ttsMode:'google',wakeMode:'false',wakeWords:'loa ơi, ơi loa',radioUrl:'',
  musicServer:'',musicPiped:'true',micSource:'1',sampleRate:'16000',vadMin:'300',wakeEngine:'vosk',wakeConf:'0.45',
- hostName:'xluc-r1',ledOn:'true',ledIdle:'504',ledListening:'501',ledThinking:'505,309,503',ledSpeaking:'204',ledMusic:'309',keepFront:'true',autoUpdate:'true',updateUrl:''};
+ hostName:'xluc-r1',ledOn:'true',ledIdle:'504',ledListening:'501',ledThinking:'505,309,503',ledSpeaking:'204',ledMusic:'309',keepFront:'true',autoUpdate:'true',updateUrl:'',rimOn:'true',rgbMode:'rainbow',rgbColor:'255',rgbSpeed:'3',ledStatus:'true',wakeSound:'bakayaro'};
 var st={ip:'192.168.1.3',port:8088,state:'sẵn sàng',volume:60,music:false,musicUrl:'',queue:0,micRate:16000,micLevel:0,wakeMode:false,mode:'xiaozhi',
- xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.9',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
+ xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.9.1',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
 var logs=['05:20:01  Đã nạp 13 chứng chỉ gốc bổ sung','05:20:02  Đã khởi động (xiaozhi)','05:20:02  Cổng 8080 đang bị app khác dùng, chuyển sang cổng 8088',
  '05:20:02  Trang điều khiển: http://192.168.1.3:8088','05:20:03  OTA: websocket=wss://api.tenclass.net/xiaozhi/v1/, mã kích hoạt=482915'];
 function t(){return new Date().toTimeString().slice(0,8)}function L(m){logs.push(t()+'  '+m)}
@@ -444,6 +466,8 @@ window.fetch=function(url,opt){var p=url.replace(/^\/api\//,'').split('?')[0],b=
   if(b.action==='method')return R({ok:true,method:'ADB qua mạng của loa'},800);
   if(b.action==='install'){u.working=true;u.status='đang tải bản 1.9.1: 35%'}
   return R(u,b.action?700:60);
+ case 'wakesound':L('Phát âm báo: '+cfg.wakeSound);return R({ok:true,wakeSound:cfg.wakeSound,custom:false});
+ case 'wakeupload':cfg.wakeSound='custom';L('Đã lưu âm báo tự chọn');return R({ok:true,seconds:1.4,wakeSound:'custom'},600);
  case 'log':return R({});
  }return R({ok:false,error:'demo'})};
 })();
@@ -452,9 +476,10 @@ window.fetch=function(url,opt){var p=url.replace(/^\/api\//,'').split('?')[0],b=
 <script>
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
-'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl'];
-var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1};
-var LEDROWS=[['ledIdle','Lúc chờ'],['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledMusic','Phát nhạc']];
+'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
+'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound'];
+var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1};
+var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
 function v(i){return $(i).value.trim()}
@@ -531,13 +556,27 @@ function firstWake(){return((CFG.wakeWords||'loa ơi').split(',')[0]||'').trim()
 function drawConf(){var x=+$('wakeConf').value;$('wakeConfV').textContent=x.toFixed(2)+(x<0.45?' — dễ đánh thức, có thể nhầm':x>0.7?' — phải nói rõ':' — vừa')}
 function ledTest(c){c=(c||'').trim();if(!c){toast('Nhập mã đèn trước',true);return}
   api('led',{code:c}).then(function(j){if(j.ok)toast(j.available?'Đèn đang hiện mã '+c:'Loa chưa điều khiển được đèn',!j.available)})}
+function drawLed(){var m=$('rgbMode').value,c=$('rgbColor').value;
+  document.querySelectorAll('#rgbModes .chip').forEach(function(b){b.classList.toggle('sel',b.getAttribute('data-m')===m)});
+  document.querySelectorAll('#rgbColors .chip').forEach(function(b){b.classList.toggle('sel',b.getAttribute('data-c')===c)})}
+function pickMode(){var m=$('rgbMode').value;return m==='off'||m==='rainbow'?'solid':m}
+function ledSet(o){if('rgbMode' in o)$('rgbMode').value=o.rgbMode;if('rgbColor' in o)$('rgbColor').value=o.rgbColor;drawLed();
+  return api('config',o).then(function(j){if(j.ok===false)return;for(var k in o){CFG[k]=j[k];var e=$(k);if(!e)continue;
+    if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]}drawLed();toast('Đã đổi đèn')})}
+function wakeTest(){var w=v('wakeSound');api('config',{wakeSound:w}).then(function(j){if(j.ok===false)return;CFG.wakeSound=w;
+  api('wakesound').then(function(r){if(r.ok)toast(w==='custom'&&!r.custom?'Chưa có file tải lên: loa phát tiếng bíp':'Đang phát âm báo trên loa')})})}
+function wakeUp(inp){var f=inp.files[0];if(!f)return;$('wakeSndSt').textContent='Đang tải lên '+f.name+'…';
+  fetch('/api/wakeupload',{method:'POST',body:f}).then(function(r){return r.json()}).then(function(j){inp.value='';
+    if(j.ok===false){toast(j.error,true);$('wakeSndSt').textContent=j.error;return}
+    $('wakeSound').value='custom';CFG.wakeSound='custom';$('wakeSndSt').textContent='Đã lưu “'+f.name+'” ('+(+j.seconds).toFixed(1)+' giây) làm âm báo';
+    toast('Đã lưu âm báo');api('wakesound')}).catch(function(){toast('Không tải lên được',true)})}
 function buildLed(){$('ledRows').innerHTML=LEDROWS.map(function(r){return'<label class="f">'+r[1]+'</label><div class="row"><input id="'+r[0]+
   '" list="ledList" autocomplete="off"><button class="btn ghost" onclick="ledTest(v(\''+r[0]+'\'))">Thử</button></div>'}).join('')}
 buildLed();
 function fill(j){CFG=j;F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
-  drawModes();drawConf();setDirty(false)}
+  drawModes();drawConf();drawLed();setDirty(false)}
 function collect(){var o={};F.forEach(function(k){
   if(k==='mode'){var r=document.querySelector('input[name=mode]:checked');if(r)o.mode=r.value;return}
   var e=$(k);if(!e)return;o[k]=BOOL[k]?(e.checked?'true':'false'):e.value.trim()});return o}
@@ -589,7 +628,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   if(document.activeElement!==$('vol2')){$('vol2').value=j.volume;$('volv2').textContent=j.volume+'%'}
   $('oam').textContent=j.oaModel||'–';$('ver').textContent='Phiên bản app: '+(j.version||'?');
   $('wakeSt').textContent=j.wakeStatus&&j.wakeStatus!=='tắt'?'Trạng thái: '+j.wakeStatus:'Tắt';
-  $('ledSt').textContent=j.led===false?'Loa chưa điều khiển được đèn (dịch vụ msgcenter) — vẫn chọn được, sẽ thử lại khi đổi':'Chọn hiệu ứng cho từng lúc, bấm “Thử” để xem ngay trên loa';
+  $('ledSt').textContent=j.led===false?'Loa chưa điều khiển được đèn (dịch vụ msgcenter) — vẫn chọn được, sẽ thử lại khi đổi':'Đổi là áp dụng ngay trên loa';
   $('frontSt').textContent=j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
   drawState();syncChat();drawMusic()})
   .catch(function(){if(++failCount>1){$('conn').className='dot off';$('sub').textContent='Mất kết nối với loa — đang thử lại…'}})}

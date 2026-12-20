@@ -472,7 +472,7 @@ public final class Xiaozhi {
         short[] pcm = new short[frame];
         byte[] out = new byte[1500];
         int vadMin = cfg.i("vadMin");
-        svc.speaker.beep(true);
+        svc.speaker.wakeSound();
         startListening();
         ar.startRecording();
         while (!closed && !userStop) {
@@ -490,7 +490,7 @@ public final class Xiaozhi {
                         speaking = false;
                         stopTrack();
                     }
-                    svc.speaker.beep(true);
+                    svc.speaker.wakeSound();
                     startListening();
                     continue;
                 }
@@ -639,7 +639,7 @@ public final class Xiaozhi {
                 lastActivity = System.currentTimeMillis();
                 Commands.Cmd cmd = Commands.parse(t);
                 if (cmd != null && (cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
-                        || cmd.type == Commands.Type.NEXT)) {
+                        || cmd.type == Commands.Type.NEXT || cmd.type == Commands.Type.LIGHT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
                     try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "music")); }
                     catch (Exception ignored) { }
@@ -647,6 +647,7 @@ public final class Xiaozhi {
                 }
                 String local = svc.localCommand(t);       // âm lượng / dừng / nhạc xử lý ngay trên loa
                 if (local != null) L.i("Loa trả lời: " + local);
+                if (local != null && cmd.type == Commands.Type.LIGHT) svc.sayAsync(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
                 break;
             }
             case "tts": {

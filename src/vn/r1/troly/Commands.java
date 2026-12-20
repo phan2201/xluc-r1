@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
@@ -42,18 +42,31 @@ public final class Commands {
     private static final String[] UP = {"to lên", "tăng âm lượng", "tăng âm", "to hơn", "lớn lên", "lớn hơn", "vặn to", "mở to", "to ra"};
     private static final String[] DOWN = {"nhỏ xuống", "giảm âm lượng", "giảm âm", "nhỏ lại", "nhỏ hơn", "nhỏ đi", "bé lại", "bé xuống", "bé đi", "vặn nhỏ"};
     private static final String[] RESET = {"cuộc trò chuyện mới", "xóa lịch sử", "xoá lịch sử", "bắt đầu lại từ đầu"};
-    private static final Pattern MUSIC = Pattern.compile("^" + POLITE + "(?:mở|bật|phát) (?:nhạc|radio|đài)" + TAIL + "$");
+    /** Mở đầu câu yêu cầu nghe: "mở", "cho tôi nghe", "tôi muốn nghe", "mở cho mình"... */
+    private static final String WANT = "(?:(?:tôi|mình|em|tớ|con|bé|anh|chị) )?(?:muốn |thích )?";
+    private static final String TO_ME = "(?: cho (?:tôi|mình|em|tớ|con|bé|cả nhà|anh|chị|mọi người)(?: nghe)?)?";
+    private static final String VERB = "(?:mở|phát|bật|nghe|cho nghe|play|mở cho nghe)";
+    private static final String END = "(?: (?:đi|nhé|nha|nào|với|giùm|giúp|giúp tôi|giúp mình|ngay|luôn|thử|xem|cho tôi nghe|cho mình nghe|nghe))*";
+    private static final Pattern MUSIC = Pattern.compile("^" + POLITE + WANT + "(?:mở|bật|phát|nghe|cho nghe)" + TO_ME
+            + " (?:(?:một |vài )?(?:bài nhạc|bài hát|bài|ca khúc|nhạc)(?: (?:gì đó|nào đó|bất kỳ|hay|vui|nhẹ nhàng|thư giãn))?|(radio|đài|đài phát thanh))" + TO_ME + TAIL + END + "$");
     private static final String SRC = "(?: (?:trên|ở|bằng|từ) (?:youtube|you tube|zing mp3|zingmp3|zing))?";
     // "mở bài Mùa đông chưa bao giờ tới", "phát nhạc của Sơn Tùng", "cho tôi nghe bài hát X trên YouTube"
-    private static final Pattern PLAY = Pattern.compile("^" + POLITE
-            + "(?:mở|phát|bật|nghe|cho nghe|mở cho nghe)(?: cho (?:tôi|mình|em|tớ|con|bé) nghe)?"
-            + " (?:bài hát|bài nhạc|bài|ca khúc|nhạc của|album|playlist|danh sách phát|nhạc) (.+?)" + SRC + "(?: (?:đi|nhé|nha|nào))*$");
+    private static final Pattern PLAY = Pattern.compile("^" + POLITE + WANT + VERB + TO_ME
+            + " (?:bài hát|bài nhạc|bài|ca khúc|bản nhạc|nhạc của|album|playlist|danh sách phát|nhạc) (.+?)" + SRC + END + "$");
+    // "mở Lạc trôi", "cho tôi nghe Hãy trao cho anh" — không có chữ "bài": chỉ nhận khi tên không phải đồ vật / chức năng
+    private static final Pattern PLAY_BARE = Pattern.compile("^" + POLITE + "(?:(?:(?:tôi|mình|em|tớ|con|bé|anh|chị) )?(?:muốn|thích) (?:nghe|mở|phát)"
+            + "|(?:mở|phát|play)" + TO_ME + "|cho (?:tôi|mình|em|tớ|con|bé|cả nhà) nghe|cho nghe) (.+?)" + SRC + END + "$");
+    private static final Pattern NOT_SONG = Pattern.compile("^(?:đèn|cửa|quạt|ti vi|tivi|tv|điều hòa|máy|wifi|wi fi|bluetooth|âm lượng|loa|tiếng|"
+            + "to|nhỏ|lớn|radio|đài|kênh|youtube|app|ứng dụng|chế độ|camera|mic|micro|báo thức|hẹn giờ|lịch|nhạc|bài|"
+            + "giúp|cho|đi|nào|lại|ra|vào|lên|xem|thử|khóa|file|trang|web|rộng|đầu|màn|lòng|mang|mắt|miệng|sách|vở|hộp|tài khoản|"
+            + "triển|biểu|hiện|âm|sóng|minh|điện|sốt|huy|hành|động|thanh|nói|thấy|tin|nước|lửa|gas|ga|bếp)(?: |$)");
     // "mở Lạc trôi trên YouTube"
     private static final Pattern PLAY_SRC = Pattern.compile("^" + POLITE
             + "(?:mở|phát|bật|nghe) (.+?) (?:trên|ở|từ) (?:youtube|you tube|zing mp3|zingmp3|zing)(?: (?:đi|nhé|nha))*$");
     // "mở đài VOV giao thông", "nghe radio VOH", "bật kênh VOV1"
     private static final Pattern RADIO = Pattern.compile("^" + POLITE
             + "(?:mở|bật|nghe|phát|cho nghe)(?: cho (?:tôi|mình|em|tớ|con|bé) nghe)? (?:đài phát thanh|đài radio|radio|đài|kênh radio|kênh) (.+?)(?: (?:đi|nhé|nha|nào))*$");
+    private static final Pattern LIGHT = Pattern.compile("^" + POLITE + "(?:(?:bật|mở|tắt|đổi|chuyển|cho|để|làm|chỉnh)(?: (?:đèn|màu))*(?: (?:sang|thành|qua))? )?(?:cái )?(?:đèn|màu đèn)(?: .*)?$");
     private static final Pattern NEXT = Pattern.compile("^" + POLITE
             + "(?:bài tiếp theo|bài tiếp|bài sau|chuyển bài|qua bài|bài khác|next|đổi bài)" + TAIL + "$");
     /** "mở nhạc gì cho bé ngủ", "phát bài nào hay không": là câu hỏi, không phải tên bài. */
@@ -68,11 +81,41 @@ public final class Commands {
         return false;
     }
 
+    /** Mã màu đèn đế theo tên màu nói ra; null nếu không có màu. */
+    static String lightColor(String n) {
+        String p = " " + n + " ";
+        if (p.contains(" xanh lá") || p.contains(" xanh lục") || p.contains(" lá cây")) return "501";
+        if (p.contains(" xanh ngọc") || p.contains(" ngọc") || p.contains(" xanh lơ") || p.contains(" xanh da trời")) return "255";
+        if (p.contains(" xanh dương") || p.contains(" xanh biển") || p.contains(" xanh nước biển") || p.contains(" xanh lam") || p.contains(" xanh ")) return "502";
+        if (p.contains(" đỏ ")) return "500";
+        if (p.contains(" cam ")) return "252";
+        if (p.contains(" tím ") || p.contains(" hồng ")) return "253";
+        if (p.contains(" trắng ")) return "202";
+        return null;
+    }
+
+    /** Lệnh đèn: "tắt đèn", "bật đèn", "đèn màu đỏ", "đổi đèn sang xanh", "đèn cầu vồng", "đèn nhấp nháy", "đèn theo nhạc". */
+    static Cmd light(String n) {
+        if (n.split(" ").length > 9 || !LIGHT.matcher(n).matches()) return null;
+        String p = " " + n + " ";
+        if (p.contains(" gì ") || p.contains(" sao ") || p.contains(" không ") || p.contains(" nào ") || p.contains(" ở đâu ")) return null;   // câu hỏi
+        if (n.startsWith("tắt") || p.contains(" tắt đèn ")) return new Cmd(Type.LIGHT, 0, "off");
+        if (p.contains(" cầu vồng ") || p.contains(" nhiều màu ") || p.contains(" bảy màu ") || p.contains(" 7 màu ") || p.contains(" đổi màu liên tục ")) return new Cmd(Type.LIGHT, 0, "rainbow");
+        if (p.contains(" theo nhạc ") || p.contains(" nhảy theo ")) return new Cmd(Type.LIGHT, 0, "music");
+        if (p.contains(" nhấp nháy ") || p.contains(" nháy ")) return new Cmd(Type.LIGHT, 0, "blink");
+        String c = lightColor(n);
+        if (c != null) return new Cmd(Type.LIGHT, Integer.parseInt(c), "solid");
+        if (n.startsWith("bật") || n.startsWith("mở")) return new Cmd(Type.LIGHT, 0, "on");
+        return null;
+    }
+
     /** null nếu không phải lệnh điều khiển. */
     public static Cmd parse(String text) {
         if (text == null) return null;
-        String n = norm(text);
+        String n = norm(text).replaceFirst("^(?:(?:loa ơi|ơi loa|này|ê|alo|ok) )+", "");
         if (n.isEmpty()) return null;
+        Cmd li = light(n);
+        if (li != null) return li;
         int words = n.split(" ").length;
         if (STOP.matcher(n).matches()) return new Cmd(Type.STOP, 0);
         if (words <= 8) {
@@ -82,7 +125,8 @@ public final class Commands {
         if (words <= 7 && hasPhrase(n, UP)) return new Cmd(Type.VOLUME_UP, 15);
         if (words <= 7 && hasPhrase(n, DOWN)) return new Cmd(Type.VOLUME_DOWN, 15);
         if (words <= 8 && hasPhrase(n, RESET)) return new Cmd(Type.RESET, 0);
-        if (MUSIC.matcher(n).matches()) return new Cmd(Type.MUSIC, 0);
+        Matcher mu = MUSIC.matcher(n);
+        if (mu.matches()) return new Cmd(Type.MUSIC, mu.group(1) != null ? 1 : 0);   // 1 = radio / đài
         if (NEXT.matcher(n).matches()) return new Cmd(Type.NEXT, 0);
         if (words <= 10) {
             Matcher r = RADIO.matcher(n);
@@ -95,6 +139,13 @@ public final class Commands {
                 String q = m.group(1).trim();
                 if (!q.isEmpty() && !questiony(q)) {
                     return new Cmd(Type.PLAY, 0, q);
+                }
+            }
+            if (words <= 12) {
+                Matcher b = PLAY_BARE.matcher(n);
+                if (b.matches()) {
+                    String q = b.group(1).trim();
+                    if (!q.isEmpty() && !questiony(q) && !NOT_SONG.matcher(q).find()) return new Cmd(Type.PLAY, 0, q);
                 }
             }
         }

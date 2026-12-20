@@ -220,7 +220,7 @@ public class TroLyService extends Service {
                 if (manual) {
                     state = "đang nghe";
                     player.duck(true);
-                    speaker.beep(true);
+                    speaker.wakeSound();
                 }
                 byte[] wav = mic.recordUtterance(manual ? 7000 : 15000, 900, 12000);
                 if (wav == null) {
@@ -345,11 +345,26 @@ public class TroLyService extends Service {
     private void ledLoop() {
         long lastFront = 0;
         boolean wasOn = cfg.b("ledOn");
+        String lastRim = null, lastRgb = null;
         while (running) {
             try {
                 boolean on = cfg.b("ledOn");
-                if (on) led.show(cfg.s("led" + ledState()), false);
-                else if (wasOn) led.show("505", true);    // vừa tắt tính năng đèn: tắt hết đèn
+                String st = ledState();
+                if (!on) {
+                    if (wasOn) led.show("505,504", true);   // vừa tắt tính năng đèn: tắt viền và đèn đế
+                    lastRim = lastRgb = null;
+                } else if (cfg.b("ledStatus") && !st.equals("Idle") && !st.equals("Music")) {
+                    led.show(cfg.s("led" + st), false);      // đang nghe / nghĩ / nói
+                    lastRim = lastRgb = null;
+                } else {
+                    String rim = cfg.b("rimOn") ? LedFx.RIM_ON : LedFx.RIM_OFF;
+                    String rgb = LedFx.code(cfg.s("rgbMode"), cfg.s("rgbColor"), player.isPlaying(), System.currentTimeMillis(),
+                            (long) (Math.max(0.3, parseD(cfg.s("rgbSpeed"), 3)) * 1000), cfg.s("ledIdle"), cfg.s("ledMusic"));
+                    if (!rim.equals(lastRim)) led.show(rim + "," + rgb, true);     // mã viền có thể làm tắt đèn đế: gửi viền trước
+                    else if (!rgb.equals(lastRgb)) led.show(rgb, true);
+                    lastRim = rim;
+                    lastRgb = rgb;
+                }
                 wasOn = on;
                 long now = System.currentTimeMillis();
                 if (cfg.b("keepFront") && !MainActivity.visible && now - lastFront > 30000) {
@@ -474,6 +489,32 @@ public class TroLyService extends Service {
     String afterWakeWord(String text) { return Commands.afterWakeWord(text, cfg.s("wakeWords")); }
 
     /** Lệnh điều khiển ngay trên loa. Trả về câu xác nhận, hoặc null nếu không phải lệnh. */
+    static double parseD(String s, double def) { try { return Double.parseDouble(s.trim()); } catch (Exception e) { return def; } }
+
+    /** Lệnh đèn bằng giọng nói. */
+    String setLight(String what, int color) {
+        JSONObject u = new JSONObject();
+        String msg;
+        try {
+            switch (what) {
+                case "off": u.put("rgbMode", "off").put("rimOn", "false"); msg = "Đã tắt đèn."; break;
+                case "on":
+                    u.put("ledOn", "true").put("rimOn", "true");
+                    if ("off".equals(cfg.s("rgbMode"))) u.put("rgbMode", "solid");
+                    msg = "Đã bật đèn."; break;
+                case "solid": u.put("ledOn", "true").put("rgbMode", "solid").put("rgbColor", String.valueOf(color));
+                    msg = "Đã đổi đèn sang màu " + LedFx.colorName(color) + "."; break;
+                case "rainbow": u.put("ledOn", "true").put("rgbMode", "rainbow"); msg = "Đèn cầu vồng đây."; break;
+                case "blink": u.put("ledOn", "true").put("rgbMode", "blink"); msg = "Đèn nhấp nháy."; break;
+                case "music": u.put("ledOn", "true").put("rgbMode", "music"); msg = "Đèn sẽ đổi màu theo nhạc."; break;
+                default: return null;
+            }
+            cfg.update(u);
+        } catch (Exception e) { return null; }
+        led.forget();
+        return msg;
+    }
+
     String localCommand(String text) {
         Commands.Cmd c = Commands.parse(text);
         if (c == null) return null;
@@ -484,12 +525,13 @@ public class TroLyService extends Service {
             case VOLUME_UP: setVolume(getVolume() + c.value); return "Đã tăng âm lượng.";
             case VOLUME_DOWN: setVolume(getVolume() - c.value); return "Đã giảm âm lượng.";
             case RESET: claude.reset(); oa.reset(); return "Được, mình bắt đầu cuộc trò chuyện mới.";
-            case MUSIC: {
+            case MUSIC: {                                 // "bật nhạc", "mở radio": không cần cài trước
                 String u = cfg.s("radioUrl");
-                if (u.isEmpty()) return "Bạn chưa cài nhạc mặc định trên trang web. Hãy nói, ví dụ: mở bài Lạc trôi.";
+                if (u.isEmpty()) u = c.value == 1 ? "radio: VOV1" : "nhạc trẻ hay nhất";
                 playAsync(u);
-                return "Đang mở nhạc.";
+                return c.value == 1 ? "Đang mở radio." : "Đang mở nhạc.";
             }
+            case LIGHT: return setLight(c.query, c.value);
             case PLAY: playAsync(c.query); return "Đang tìm bài " + c.query + ".";
             case RADIO: playAsync("radio: " + c.query); return "Đang mở đài " + c.query + ".";
             case NEXT: player.next(); return "Chuyển bài.";

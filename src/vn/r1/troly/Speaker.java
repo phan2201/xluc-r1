@@ -10,6 +10,8 @@ import android.speech.tts.UtteranceProgressListener;
 import java.io.File;
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import android.media.MediaCodec;
@@ -317,6 +319,78 @@ public final class Speaker {
     }
 
     /** Tiếng bíp báo hiệu: high = bắt đầu nghe, thấp = đã nghe xong. */
+    // ---- Âm báo khi bắt đầu nghe: tiếng bíp, "Bakayaro" (giọng đọc tiếng Nhật, có sẵn trong app) hoặc file tải lên
+    private short[] wakePcm;
+    private int wakeRate;
+    private String wakeKey;
+
+    File customWakeFile() { return new File(ctx.getFilesDir(), "wake-custom"); }
+
+    /** File âm báo đang chọn (null = tiếng bíp). */
+    File wakeFile() throws Exception {
+        String m = cfg.s("wakeSound");
+        if ("custom".equals(m)) { File f = customWakeFile(); return f.exists() ? f : null; }
+        if (!"bakayaro".equals(m)) return null;
+        File f = new File(ctx.getFilesDir(), "bakayaro.mp3");
+        if (!f.exists() || f.length() == 0) {
+            InputStream in = Speaker.class.getResourceAsStream("/vn/r1/troly/bakayaro.mp3");
+            if (in == null) return null;
+            OutputStream o = new FileOutputStream(f);
+            try { byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
+            finally { o.close(); in.close(); }
+        }
+        return f;
+    }
+
+    /** Phát âm báo bắt đầu nghe, chờ phát xong (để mic không thu lại tiếng này). Lỗi thì quay về tiếng bíp. */
+    public void wakeSound() {
+        try {
+            File f = wakeFile();
+            if (f == null) { beep(true); return; }
+            String key = f.getPath() + f.length() + f.lastModified();
+            if (!key.equals(wakeKey)) {
+                int[] r = new int[1];
+                short[] pcm = decodeToMono(f.getAbsolutePath(), r);
+                int max = r[0] * 4;                              // tối đa 4 giây
+                if (pcm.length > max) pcm = java.util.Arrays.copyOf(pcm, max);
+                wakePcm = pcm;
+                wakeRate = r[0];
+                wakeKey = key;
+            }
+            playPcm(wakePcm, wakeRate);
+        } catch (Throwable e) {
+            L.i("Không phát được âm báo, dùng tiếng bíp: " + e);
+            beep(true);
+        }
+    }
+
+    /** Kiểm tra file âm thanh tải lên: giải mã được và dài không quá 8 giây. Trả về số giây. */
+    double checkWakeFile(File f) throws Exception {
+        int[] r = new int[1];
+        short[] pcm = decodeToMono(f.getAbsolutePath(), r);
+        if (pcm.length < r[0] / 10) throw new Exception("File không có âm thanh");
+        double sec = pcm.length / (double) r[0];
+        if (sec > 8) throw new Exception("Âm báo dài " + Math.round(sec) + " giây: hãy cắt ngắn dưới 8 giây (loa chỉ phát 4 giây đầu)");
+        return sec;
+    }
+
+    private void playPcm(short[] s, int rate) throws Exception {
+        AudioTrack t = null;
+        try {
+            int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            t = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 8192), AudioTrack.MODE_STREAM);
+            t.play();
+            t.write(s, 0, s.length);
+            long end = System.currentTimeMillis() + s.length * 1000L / rate + 1500;   // chờ phát hết (write trả về sớm hơn)
+            while (t.getPlaybackHeadPosition() < s.length && System.currentTimeMillis() < end) Thread.sleep(20);
+            Thread.sleep(60);
+            t.stop();
+        } finally {
+            if (t != null) t.release();
+        }
+    }
+
     public void beep(boolean high) {
         int rate = 22050, ms = 120;
         int n = rate * ms / 1000;

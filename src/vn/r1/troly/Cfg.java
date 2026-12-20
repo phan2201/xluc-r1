@@ -36,6 +36,12 @@ public final class Cfg {
         {"wakeConf", "0.45"},           // độ chắc chắn tối thiểu (0..1); thử với mô hình thật: 0.40-0.70 đều 0 nhận nhầm
         {"wakeWords", "loa ơi, ơi loa"},
         {"ledOn", "true"},
+        {"rimOn", "true"},              // viền sáng mảnh (503 bật / 505 tắt)
+        {"rgbMode", "rainbow"},         // đèn đế: off | solid | rainbow | blink | music | status
+        {"rgbColor", "255"},            // màu cho solid / blink / music: 500 501 502 252 253 255 202
+        {"rgbSpeed", "3"},              // giây mỗi bước đổi màu
+        {"ledStatus", "true"},          // lúc nghe / nghĩ / nói thì hiện màu theo trạng thái
+        {"wakeSound", "bakayaro"},      // âm báo khi bắt đầu nghe: beep | bakayaro | custom (file tải lên)
         {"ledIdle", "504"},
         {"ledListening", "501"},
         {"ledThinking", "505,309,503"},

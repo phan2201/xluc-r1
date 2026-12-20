@@ -136,6 +136,16 @@ public final class WebServer {
                 });
                 return;
             }
+            if (target.startsWith("/api/wakeupload")) {              // tải file âm báo khi gọi (nhạc, meme...)
+                OutputStream o = s.getOutputStream();
+                JSONObject r;
+                try { r = wakeUpload(in, len); }
+                catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())); }
+                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                o.flush();
+                s.close();
+                return;
+            }
             byte[] body = new byte[Math.min(len, 1 << 20)];
             int got = 0;
             while (got < body.length) {
@@ -172,6 +182,32 @@ public final class WebServer {
         } catch (Throwable e) {
             try { s.close(); } catch (Exception ignored) { }
         }
+    }
+
+    private JSONObject wakeUpload(InputStream in, int len) throws Exception {
+        if (len <= 0) throw new Exception("Chưa chọn file");
+        if (len > 3 << 20) throw new Exception("File quá lớn (tối đa 3 MB)");
+        java.io.File tmp = new java.io.File(svc.getFilesDir(), "wake-upload.tmp");
+        java.io.FileOutputStream o = new java.io.FileOutputStream(tmp);
+        try {
+            byte[] buf = new byte[16384];
+            int got = 0;
+            while (got < len) {
+                int n = in.read(buf, 0, Math.min(buf.length, len - got));
+                if (n < 0) break;
+                o.write(buf, 0, n);
+                got += n;
+            }
+        } finally { o.close(); }
+        double sec;
+        try { sec = svc.speaker.checkWakeFile(tmp); }
+        catch (Exception e) { tmp.delete(); throw new Exception("Không đọc được file âm thanh: " + e.getMessage()); }
+        java.io.File dst = svc.speaker.customWakeFile();
+        dst.delete();
+        if (!tmp.renameTo(dst)) throw new Exception("Không lưu được file");
+        svc.cfg.update(new JSONObject().put("wakeSound", "custom"));
+        L.i("Đã lưu âm báo tự chọn (" + String.format(java.util.Locale.US, "%.1f", sec) + " giây)");
+        return ok().put("seconds", sec).put("wakeSound", "custom");
     }
 
     private static Map<String, String> parseQuery(String q) {
@@ -291,6 +327,10 @@ public final class WebServer {
                         .put("url", u.url()).put("defaultUrl", Updater.defaultUrl()).put("newer", u.hasNewer());
                 if (i != null) r.put("latest", i.versionName).put("latestCode", i.versionCode).put("notes", i.notes);
                 return r;
+            }
+            case "wakesound": {                                    // nghe thử âm báo đang chọn
+                new Thread(new Runnable() { @Override public void run() { svc.speaker.wakeSound(); } }, "wake-test").start();
+                return ok().put("wakeSound", svc.cfg.s("wakeSound")).put("custom", svc.speaker.customWakeFile().exists());
             }
             case "log": return null;
             default: throw new Exception("Không có API: " + name);
