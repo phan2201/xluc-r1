@@ -190,10 +190,25 @@ final class Updater {
         else { status = "lần cập nhật trước (bản " + name + ") không thành công"; L.i("Lần tự cập nhật lên bản " + name + " không thành công"); }
     }
 
+    /** Thử tạo và xóa một file trong thư mục: có loa trả về thư mục bộ nhớ ngoài nhưng không cho ghi (EACCES). */
+    static boolean writable(File dir) {
+        if (dir == null) return false;
+        try {
+            dir.mkdirs();
+            File t = new File(dir, ".ghi-thu");
+            java.io.FileOutputStream o = new java.io.FileOutputStream(t);
+            o.write(1);
+            o.close();
+            return t.delete();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     File apkFile() {
         File dir = ctx.getExternalCacheDir();            // /sdcard/Android/data/<gói>/cache: lệnh pm đọc được
-        if (dir == null) {                                // loa không có bộ nhớ ngoài: cho phép người khác đi qua thư mục
-            dir = ctx.getCacheDir();
+        if (!writable(dir)) {                             // không có hoặc không ghi được (R1: /mnt/internal_sd bị EACCES)
+            dir = ctx.getCacheDir();                      // bộ nhớ trong: cho phép người khác đi qua thư mục để pm đọc được
             dir.setExecutable(true, false);
             if (dir.getParentFile() != null) dir.getParentFile().setExecutable(true, false);
         }
