@@ -6,7 +6,7 @@ var cfg={mode:'xiaozhi',xzOtaUrl:'https://api.tenclass.net/xiaozhi/ota/',oaUrl:'
  musicServer:'',musicPiped:'true',micSource:'1',sampleRate:'16000',vadMin:'300',wakeEngine:'vosk',wakeConf:'0.45',
  hostName:'xluc-r1',ledOn:'true',ledIdle:'504',ledListening:'501',ledThinking:'505,309,503',ledSpeaking:'204',ledMusic:'309',keepFront:'true',autoUpdate:'true',updateUrl:'',rimOn:'true',rgbMode:'rainbow',rgbColor:'255',rgbSpeed:'3',ledStatus:'true',wakeSound:'bakayaro'};
 var st={ip:'192.168.1.3',port:8088,state:'sẵn sàng',volume:60,music:false,musicUrl:'',queue:0,micRate:16000,micLevel:0,wakeMode:false,mode:'xiaozhi',
- xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.9.1',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
+ xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.9.2',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
 var logs=['05:20:01  Đã nạp 13 chứng chỉ gốc bổ sung','05:20:02  Đã khởi động (xiaozhi)','05:20:02  Cổng 8080 đang bị app khác dùng, chuyển sang cổng 8088',
  '05:20:02  Trang điều khiển: http://192.168.1.3:8088','05:20:03  OTA: websocket=wss://api.tenclass.net/xiaozhi/v1/, mã kích hoạt=482915'];
 function t(){return new Date().toTimeString().slice(0,8)}function L(m){logs.push(t()+'  '+m)}

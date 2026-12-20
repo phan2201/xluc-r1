@@ -196,6 +196,14 @@ public class Tests {
         eq("chế độ cũ theo trạng thái", "309", LedFx.code("status", "500", true, 1000, 3000, "504", "309"));
         eq("màu hỏng -> xanh ngọc", "255", LedFx.code("solid", "abc", false, 0, 3000, "504", "309"));
         eq("tên màu", "tím", LedFx.colorName(253));
+        // ---- Cắt âm báo tải lên (video TikTok: im lặng ở đầu, dài hơn 4 giây)
+        short[] au = new short[16000 * 10];
+        for (int i = 16000 * 2; i < au.length; i++) au[i] = (short) (Math.sin(i * 0.3) * 8000);
+        short[] cl = Speaker.wakeClip(au, 16000);
+        eq("bỏ im lặng đầu, giữ 4 giây", 64000, cl.length);
+        eq("bắt đầu ngay trước tiếng đầu tiên", true, Math.abs(cl[400]) > 0 && Math.abs(cl[200]) == 0);
+        eq("cuối làm nhỏ dần về 0", 0, (int) cl[cl.length - 1]);
+        eq("toàn im lặng: từ chối", null, Speaker.wakeClip(new short[16000], 16000));
         // ---- Lệnh đèn
         eq("tắt đèn", "LIGHT:off", cmd("Tắt đèn"));
         eq("bật đèn", "LIGHT:on", cmd("Bật đèn đi"));

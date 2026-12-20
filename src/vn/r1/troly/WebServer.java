@@ -186,7 +186,7 @@ public final class WebServer {
 
     private JSONObject wakeUpload(InputStream in, int len) throws Exception {
         if (len <= 0) throw new Exception("Chưa chọn file");
-        if (len > 3 << 20) throw new Exception("File quá lớn (tối đa 3 MB)");
+        if (len > 40 << 20) throw new Exception("File quá lớn (tối đa 40 MB)");
         java.io.File tmp = new java.io.File(svc.getFilesDir(), "wake-upload.tmp");
         java.io.FileOutputStream o = new java.io.FileOutputStream(tmp);
         try {
@@ -200,11 +200,9 @@ public final class WebServer {
             }
         } finally { o.close(); }
         double sec;
-        try { sec = svc.speaker.checkWakeFile(tmp); }
-        catch (Exception e) { tmp.delete(); throw new Exception("Không đọc được file âm thanh: " + e.getMessage()); }
-        java.io.File dst = svc.speaker.customWakeFile();
-        dst.delete();
-        if (!tmp.renameTo(dst)) throw new Exception("Không lưu được file");
+        try { sec = svc.speaker.saveWakeFile(tmp); }
+        catch (Exception e) { throw new Exception("Không đọc được âm thanh trong file: " + e.getMessage()); }
+        finally { tmp.delete(); }
         svc.cfg.update(new JSONObject().put("wakeSound", "custom"));
         L.i("Đã lưu âm báo tự chọn (" + String.format(java.util.Locale.US, "%.1f", sec) + " giây)");
         return ok().put("seconds", sec).put("wakeSound", "custom");

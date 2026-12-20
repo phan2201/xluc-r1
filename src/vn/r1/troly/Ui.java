@@ -311,8 +311,8 @@ final class Ui {
         + "    <label class=\"f\">Âm báo khi bắt đầu nghe (gọi “loa ơi”, bấm nút, bấm mic)</label>\n"
         + "    <select id=\"wakeSound\"><option value=\"bakayaro\">“Bakayaro!” (meme, giọng đọc tiếng Nhật)</option><option value=\"beep\">Tiếng bíp</option><option value=\"custom\">File tự tải lên</option></select>\n"
         + "    <div class=\"row\" style=\"margin-top:8px\"><button class=\"btn ghost\" onclick=\"wakeTest()\">Nghe thử trên loa</button>\n"
-        + "      <label class=\"btn ghost\" style=\"cursor:pointer\">Tải file âm thanh…<input type=\"file\" accept=\"audio/*,.mp3,.wav,.m4a,.ogg\" style=\"display:none\" onchange=\"wakeUp(this)\"></label></div>\n"
-        + "    <small class=\"mute\" id=\"wakeSndSt\">Có clip meme gốc? Tải lên (mp3, wav, m4a, dưới 8 giây) để loa phát đúng clip đó.</small>\n"
+        + "      <label class=\"btn ghost\" style=\"cursor:pointer\">Tải file âm thanh…<input type=\"file\" accept=\"audio/*,video/*,.mp3,.mp4,.wav,.m4a,.ogg\" style=\"display:none\" onchange=\"wakeUp(this)\"></label></div>\n"
+        + "    <small class=\"mute\" id=\"wakeSndSt\">Có clip meme gốc? Tải lên file âm thanh hoặc video (mp3, mp4 TikTok, m4a, wav): loa tự bỏ đoạn im lặng đầu và giữ 4 giây đầu.</small>\n"
         + "  </div>\n"
         + "\n"
         + "  <div class=\"card\">\n"
@@ -459,9 +459,9 @@ final class Ui {
         + "  if(S.busy){api('stoplisten').then(function(j){if(j.ok){S.busy=false;S.state='sẵn sàng';drawState();toast('Đã dừng')}});return}\n"
         + "  api('listen').then(function(j){if(j.ok){S.state='đang nghe';S.busy=true;drawState()}})}\n"
         + "function ask(){var t=v('q');if(!t){$('q').focus();return}\n"
-        + "  chat.push({q:t,a:null,local:true});drawChat();$('q').value='';\n"
-        + "  api('ask',{text:t}).then(function(j){var last=chat[chat.length-1];\n";
+        + "  chat.push({q:t,a:null,local:true});drawChat();$('q').value='';\n";
     private static final String P2 = ""
+        + "  api('ask',{text:t}).then(function(j){var last=chat[chat.length-1];\n"
         + "    if(last&&last.local){last.a=j.answer||(j.ok===false?'(Lỗi: '+(j.error||'không rõ')+')':'(Không có câu trả lời)');last.local=false;drawChat()}})}\n"
         + "function say(){var t=v('say');if(!t){$('say').focus();return}api('say',{text:t}).then(function(j){if(j.ok){toast('Loa đang đọc');$('say').value=''}})}\n"
         + "function setVol(p){api('volume',{percent:p})}\n"

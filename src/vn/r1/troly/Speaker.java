@@ -364,14 +364,40 @@ public final class Speaker {
         }
     }
 
-    /** Kiểm tra file âm thanh tải lên: giải mã được và dài không quá 8 giây. Trả về số giây. */
-    double checkWakeFile(File f) throws Exception {
+    static final int WAKE_MAX_MS = 4000;
+
+    /**
+     * Cắt âm báo: bỏ đoạn im lặng ở đầu (video TikTok hay có), giữ tối đa 4 giây, làm nhỏ dần 40 ms cuối.
+     * Trả về null nếu cả file gần như im lặng.
+     */
+    static short[] wakeClip(short[] pcm, int rate) {
+        int start = -1;
+        for (int i = 0; i < pcm.length; i++) if (Math.abs(pcm[i]) > 1200) { start = i; break; }
+        if (start < 0) return null;
+        start = Math.max(0, start - rate / 50);                 // giữ 20 ms trước tiếng đầu tiên
+        int n = Math.min(pcm.length - start, rate * WAKE_MAX_MS / 1000);
+        short[] out = java.util.Arrays.copyOfRange(pcm, start, start + n);
+        int fade = Math.min(n, rate / 25);
+        for (int i = 0; i < fade; i++) out[n - 1 - i] = (short) (out[n - 1 - i] * i / fade);
+        return out;
+    }
+
+    /**
+     * Nhận file tải lên (mp3, m4a, wav, ogg, hoặc video mp4 như TikTok): giải mã phần âm thanh, cắt bằng wakeClip,
+     * lưu thành WAV nhỏ làm âm báo. Trả về số giây đã giữ.
+     */
+    double saveWakeFile(File src) throws Exception {
         int[] r = new int[1];
-        short[] pcm = decodeToMono(f.getAbsolutePath(), r);
-        if (pcm.length < r[0] / 10) throw new Exception("File không có âm thanh");
-        double sec = pcm.length / (double) r[0];
-        if (sec > 8) throw new Exception("Âm báo dài " + Math.round(sec) + " giây: hãy cắt ngắn dưới 8 giây (loa chỉ phát 4 giây đầu)");
-        return sec;
+        short[] pcm = decodeToMono(src.getAbsolutePath(), r);
+        short[] clip = wakeClip(pcm, r[0]);
+        if (clip == null || clip.length < r[0] / 10) throw new Exception("File không có âm thanh (hoặc chỉ toàn im lặng)");
+        byte[] b = new byte[clip.length * 2];
+        ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(clip);
+        File dst = customWakeFile();
+        OutputStream o = new FileOutputStream(dst);
+        try { o.write(Mic.wav(b, r[0])); } finally { o.close(); }
+        wakeKey = null;
+        return clip.length / (double) r[0];
     }
 
     private void playPcm(short[] s, int rate) throws Exception {

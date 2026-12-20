@@ -305,8 +305,8 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <label class="f">Âm báo khi bắt đầu nghe (gọi “loa ơi”, bấm nút, bấm mic)</label>
     <select id="wakeSound"><option value="bakayaro">“Bakayaro!” (meme, giọng đọc tiếng Nhật)</option><option value="beep">Tiếng bíp</option><option value="custom">File tự tải lên</option></select>
     <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="wakeTest()">Nghe thử trên loa</button>
-      <label class="btn ghost" style="cursor:pointer">Tải file âm thanh…<input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" style="display:none" onchange="wakeUp(this)"></label></div>
-    <small class="mute" id="wakeSndSt">Có clip meme gốc? Tải lên (mp3, wav, m4a, dưới 8 giây) để loa phát đúng clip đó.</small>
+      <label class="btn ghost" style="cursor:pointer">Tải file âm thanh…<input type="file" accept="audio/*,video/*,.mp3,.mp4,.wav,.m4a,.ogg" style="display:none" onchange="wakeUp(this)"></label></div>
+    <small class="mute" id="wakeSndSt">Có clip meme gốc? Tải lên file âm thanh hoặc video (mp3, mp4 TikTok, m4a, wav): loa tự bỏ đoạn im lặng đầu và giữ 4 giây đầu.</small>
   </div>
 
   <div class="card">
