@@ -404,7 +404,7 @@ final class Ui {
         + "var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',\n"
         + "'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',\n"
         + "'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl'];\n"
-        + "var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1};\n"
+        + "var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1};\n"
         + "var LEDROWS=[['ledIdle','Lúc chờ'],['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledMusic','Phát nhạc']];\n"
         + "var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;\n"
         + "function $(i){return document.getElementById(i)}\n"

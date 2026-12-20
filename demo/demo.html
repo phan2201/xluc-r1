@@ -342,6 +342,17 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="api('button').then(function(j){if(j.ok)toast('Đã giả lập bấm nút')})">Thử như bấm nút</button></div>
   </div>
 
+  <div class="card" id="grp-ota">
+    <h3>Cập nhật phần mềm</h3>
+    <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
+    <div class="res" id="otaBox"><span class="mute">Bản đang chạy: <b id="otaCur">…</b> · Bản mới nhất: <b id="otaNew">chưa kiểm tra</b></span><br><span class="small" id="otaSt"></span></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="ota('check')">Kiểm tra bản mới</button><button class="btn" id="otaBtn" onclick="ota('install')" disabled>Cập nhật ngay</button></div>
+    <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">Nâng cao: địa chỉ cập nhật, cách cài trên loa này</summary>
+      <label class="f">Địa chỉ file update.json (để trống = GitHub của app)</label><input id="updateUrl" placeholder="https://github.com/…/releases/latest/download/update.json">
+      <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="otaMethod()">Kiểm tra loa có tự cài được không</button></div>
+      <small class="mute" id="otaMethod">Loa cần cầu shell cổng 8080, ADB qua mạng (cổng 5555) hoặc đã root.</small></details>
+  </div>
+
   <div class="card">
     <h3>Tên mạng của loa</h3>
     <label class="f">Mở trang điều khiển bằng tên thay vì IP: <b id="hostHint">http://xluc-r1.local:8080</b></label>
@@ -391,9 +402,9 @@ var cfg={mode:'xiaozhi',xzOtaUrl:'https://api.tenclass.net/xiaozhi/ota/',oaUrl:'
  claudeKey:'',claudeModel:'claude-opus-5-5',effort:'low',webSearch:'true',systemPrompt:'',sttUrl:'https://api.groq.com/openai/v1/audio/transcriptions',
  sttKey:'****a1b2',sttModel:'whisper-large-v3-turbo',ttsMode:'google',wakeMode:'false',wakeWords:'loa ơi, ơi loa',radioUrl:'',
  musicServer:'',musicPiped:'true',micSource:'1',sampleRate:'16000',vadMin:'300',wakeEngine:'vosk',wakeConf:'0.45',
- hostName:'xluc-r1',ledOn:'true',ledIdle:'504',ledListening:'501',ledThinking:'505,309,503',ledSpeaking:'204',ledMusic:'309',keepFront:'true'};
+ hostName:'xluc-r1',ledOn:'true',ledIdle:'504',ledListening:'501',ledThinking:'505,309,503',ledSpeaking:'204',ledMusic:'309',keepFront:'true',autoUpdate:'true',updateUrl:''};
 var st={ip:'192.168.1.3',port:8088,state:'sẵn sàng',volume:60,music:false,musicUrl:'',queue:0,micRate:16000,micLevel:0,wakeMode:false,mode:'xiaozhi',
- xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.8',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
+ xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.9',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
 var logs=['05:20:01  Đã nạp 13 chứng chỉ gốc bổ sung','05:20:02  Đã khởi động (xiaozhi)','05:20:02  Cổng 8080 đang bị app khác dùng, chuyển sang cổng 8088',
  '05:20:02  Trang điều khiển: http://192.168.1.3:8088','05:20:03  OTA: websocket=wss://api.tenclass.net/xiaozhi/v1/, mã kích hoạt=482915'];
 function t(){return new Date().toTimeString().slice(0,8)}function L(m){logs.push(t()+'  '+m)}
@@ -428,6 +439,11 @@ window.fetch=function(url,opt){var p=url.replace(/^\/api\//,'').split('?')[0],b=
  case 'models':return R({ok:true,models:['llama-3.1-8b-instant','llama-3.3-70b-versatile','openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3-32b']},500);
  case 'musiccheck':return cfg.musicServer?R({ok:true,yt_dlp:'2026.12.12',ffmpeg:true,cookies:false},700):R({ok:false,error:'Chưa nhập địa chỉ máy chủ nhạc'});
  case 'mictest':return R({ok:true,rate:16000,avg:212,max:4870,vadMin:300},3000);
+ case 'update':var u={ok:true,current:'1.9',currentCode:13,status:'đang dùng bản mới nhất (1.9)',working:false,percent:-1,url:'',defaultUrl:'https://github.com/…/releases/latest/download/update.json',newer:false};
+  if(b.action==='check'){u.latest='1.9.1';u.latestCode=14;u.newer=true;u.status='có bản mới 1.9.1';u.notes='Sửa lỗi nhỏ, nhanh hơn khi tìm bài'}
+  if(b.action==='method')return R({ok:true,method:'ADB qua mạng của loa'},800);
+  if(b.action==='install'){u.working=true;u.status='đang tải bản 1.9.1: 35%'}
+  return R(u,b.action?700:60);
  case 'log':return R({});
  }return R({ok:false,error:'demo'})};
 })();
@@ -436,8 +452,8 @@ window.fetch=function(url,opt){var p=url.replace(/^\/api\//,'').split('?')[0],b=
 <script>
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
-'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName'];
-var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1};
+'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl'];
+var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1};
 var LEDROWS=[['ledIdle','Lúc chờ'],['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledMusic','Phát nhạc']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -449,7 +465,7 @@ function api(n,b,get){
     .then(function(r){return r.json()})
     .then(function(j){if(j.ok===false&&j.error)toast(j.error,true);return j})
     .catch(function(){toast('Không kết nối được với loa',true);return{ok:false}})}
-function go(t,anchor){tab=t;
+function go(t,anchor){tab=t;if(t==='set')api('update',{},true).then(drawOta);
   ['home','music','set','log'].forEach(function(k){$('tab-'+k).classList.toggle('on',k===t)});
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
   if(t==='log')log();
@@ -529,6 +545,14 @@ function drawModes(){var m=(document.querySelector('input[name=mode]:checked')||
   document.querySelectorAll('.mode').forEach(function(l){l.classList.toggle('sel',l.querySelector('input').checked)});
   document.querySelectorAll('[data-mode]').forEach(function(c){c.classList.toggle('hidden',c.dataset.mode!==m)})}
 function setDirty(d){dirty=d;$('dirty').textContent=d?'Có thay đổi chưa lưu':'Chưa có thay đổi';$('dirty').style.color=d?'var(--warn)':''}
+function drawOta(j){if(!j||j.ok===false)return;$('otaCur').textContent=j.current||'?';
+  $('otaNew').textContent=j.latest?j.latest+(j.newer?' (mới hơn)':''):'chưa kiểm tra';
+  $('otaSt').textContent=(j.status||'')+(j.notes&&j.newer?' — '+j.notes:'');$('otaBtn').disabled=!j.newer||j.working;
+  if(j.defaultUrl)$('updateUrl').placeholder=j.defaultUrl;
+  if(j.working){clearTimeout(drawOta._t);drawOta._t=setTimeout(function(){api('update',{},true).then(drawOta)},1500)}}
+function ota(a){$('otaSt').textContent=a==='check'?'Đang kiểm tra…':'Bắt đầu cập nhật…';
+  return api('update',{action:a}).then(function(j){drawOta(j);if(j.ok!==false&&a==='install')toast('Đang tải và cài bản mới — loa sẽ tự khởi động lại')})}
+function otaMethod(){$('otaMethod').textContent='Đang thử…';api('update',{action:'method'}).then(function(j){if(j.ok!==false)$('otaMethod').textContent='Cách cài trên loa này: '+j.method})}
 function save(){return api('config',collect()).then(function(j){if(j.ok!==false){fill(j);toast('Đã lưu cài đặt ✓');st()}})}
 function preset(u){$('oaUrl').value=u;$('oaModel').value='';$('oaKey').value='';
   document.querySelector('input[name=mode][value=openai]').checked=true;drawModes();setDirty(true);
