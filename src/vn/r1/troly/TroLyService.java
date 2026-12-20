@@ -70,6 +70,7 @@ public class TroLyService extends Service {
         player = new Player(music);
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         player.setAudioManager(am);
+        player.initEngine(this);
         applyPlayMode();
         Tls.install();
         xiaozhi = new Xiaozhi(this, cfg);
@@ -158,6 +159,8 @@ public class TroLyService extends Service {
     void applyPlayMode() {
         player.shuffle = cfg.b("playShuffle");
         player.repeat = Math.max(0, Math.min(2, cfg.i("playRepeat")));
+        float sp = (float) parseD(cfg.s("playSpeed"), 1);
+        if (sp != player.speed()) player.setSpeed(sp);
     }
 
     /** Đổi nhanh (đèn, chế độ phát): áp dụng ngay. */
@@ -655,6 +658,8 @@ public class TroLyService extends Service {
                 .put("qIndex", player.index())
                 .put("otherMusic", otherAppPlaying())
                 .put("shuffle", player.shuffle)
+                .put("speed", player.speed())
+                .put("engine", player.engineName())
                 .put("repeat", player.repeat)
                 .put("ledScan", ledScanning ? ledScanCode : "")
                 .put("queue", player.remaining())

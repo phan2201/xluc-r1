@@ -118,6 +118,11 @@ details.card[open]>summary{margin-bottom:12px}
 .prog{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .pbar{flex:1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .4s}
 .ctl .btn.round.main{width:62px;height:62px}
+.pbar.seek{height:8px;cursor:pointer;border-radius:4px}
+.spd{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:10px}
+.spd button{padding:5px 9px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font-size:12.5px;font-weight:600;cursor:pointer}
+.spd button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+.spd.off button{opacity:.45;cursor:not-allowed}
 .ctl{align-items:center;gap:10px}.ctl .btn.round.mini{width:40px;height:40px;position:relative}.ctl .btn.round.mini svg{width:17px;height:17px}
 .ctl .btn.on{color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent}
 .rep1{position:absolute;right:3px;bottom:1px;font-size:10px;display:none}.rep-one .rep1{display:block}
@@ -153,7 +158,7 @@ details.card[open]>summary{margin-bottom:12px}
 .presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .savebar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:flex-end;
 padding:10px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.12);margin-top:4px}
-.savebar span{margin-right:auto;font-size:13px;color:var(--mute)}
+.savebar span{margin-right:auto;font-size:13px;color:var(--mute);padding:4px 0}
 .res{font-size:13.5px;margin-top:10px}.res.ok{color:var(--ok)}.res.bad{color:var(--bad)}
 /* nhật ký */
 pre{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border-radius:12px;padding:12px;
@@ -244,7 +249,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <div class="art idle" id="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
       <div style="min-width:0"><div class="t" id="npTitle">Chưa phát gì</div><div class="s" id="npArtist"></div><div class="s" id="npSub">Tìm bài hát hoặc chọn một đài bên dưới</div></div>
     </div>
-    <div class="prog"><span id="tPos">0:00</span><div class="pbar"><i id="pBar"></i></div><span id="tDur">0:00</span></div>
+    <div class="prog"><span id="tPos">0:00</span><div class="pbar seek" id="seekBar" title="Bấm để tua"><i id="pBar"></i></div><span id="tDur">0:00</span></div>
     <div class="ctl">
       <button class="btn ghost round mini" id="shufBtn" onclick="pmode('shuffle')" title="Nghe ngẫu nhiên" aria-label="Nghe ngẫu nhiên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
       <button class="btn ghost round" onclick="api('prev').then(st)" aria-label="Bài trước"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 5.5v13L9.5 12zM5 5h3v14H5z"/></svg></button>
@@ -254,6 +259,8 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <button class="btn ghost round mini" id="repBtn" onclick="pmode('repeat')" title="Lặp lại" aria-label="Lặp lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><b class="rep1">1</b></button>
     </div>
     <div class="small mute" id="modeTxt" style="text-align:center;margin-top:6px"></div>
+    <div class="spd" id="spdRow"><span class="small mute">Tốc độ</span>
+      <button data-s="0.5">0.5x</button><button data-s="0.75">0.75x</button><button data-s="1">1x</button><button data-s="1.25">1.25x</button><button data-s="1.5">1.5x</button><button data-s="2">2x</button></div>
     <div class="vol" style="margin-top:12px">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/></svg>
       <input id="vol2" type="range" min="0" max="100" oninput="$('volv2').textContent=this.value+'%'" onchange="setVol(+this.value)">
@@ -453,7 +460,8 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
   <div class="card" id="grp-ota">
     <h3>Cập nhật phần mềm</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
-    <div class="res" id="otaBox"><span class="mute">Bản đang chạy: <b id="otaCur">…</b> · Bản mới nhất: <b id="otaNew">chưa kiểm tra</b></span><br><span class="small" id="otaSt"></span></div>
+    <div class="res" id="otaBox"><span class="mute">Bản đang chạy: <b id="otaCur">…</b> · Bản mới nhất: <b id="otaNew">chưa kiểm tra</b></span><br><span class="small" id="otaSt"></span>
+      <div class="pbar hidden" id="otaPb" style="margin-top:8px;height:8px"><i id="otaBar"></i></div></div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="ota('check')">Kiểm tra bản mới</button><button class="btn" id="otaBtn" onclick="ota('install')" disabled>Cập nhật ngay</button></div>
     <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">Nâng cao: địa chỉ cập nhật, cách cài trên loa này</summary>
       <label class="f">Địa chỉ file update.json (để trống = GitHub của app)</label><input id="updateUrl" placeholder="https://raw.githubusercontent.com/…/ota/update.json">
@@ -478,7 +486,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <label class="f">Ngưỡng tiếng nói tối thiểu (tăng nếu loa nghe nhầm tiếng ồn)</label><input id="vadMin"></details>
   </div>
 
-  <div class="savebar"><span id="dirty">Chưa có thay đổi</span><button class="btn" onclick="save()">Lưu cài đặt</button></div>
+  <div class="savebar"><span id="dirty">Cài đặt được lưu tự động</span></div>
 </section>
 
 <!-- ================= NHẬT KÝ ================= -->
@@ -592,6 +600,12 @@ function addRes(i){api('playitem',{items:[RES[i]],add:true}).then(function(j){if
 function loadQueue(){api('queue',{},true).then(function(j){var q=j.items||[];
   $('queueList').innerHTML=q.length?q.map(function(it,i){return itemHtml(it,i,i===j.index,i===j.index?'<span class="eq"><i></i><i></i><i></i></span>':
     '<button class="btn sm ghost" onclick="api(\'jump\',{index:'+i+'}).then(function(){st();loadQueue()})">Phát</button>')}).join(''):'<div class="empty">Danh sách chờ trống</div>'})}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#spdRow button');if(!b)return;
+  if(S.engine&&S.engine!=='ExoPlayer'){toast('Trình phát dự phòng của Android 5.1 không đổi được tốc độ',true);return}
+  api('config',{playSpeed:b.getAttribute('data-s')}).then(function(j){if(j.ok!==false){toast('Tốc độ '+j.playSpeed+'x');st()}})});
+document.addEventListener('click',function(e){var bar=e.target.closest&&e.target.closest('#seekBar');if(!bar||!S.dur)return;
+  var r=bar.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+  api('seek',{ms:Math.round(f*S.dur)}).then(function(){S.pos=f*S.dur;drawMusic()})});
 function pmode(k){var o=k==='shuffle'?{playShuffle:String(!S.shuffle)}:{playRepeat:String(((S.repeat||0)+1)%3)};
   api('config',o).then(function(j){if(j.ok===false)return;
     toast(k==='shuffle'?(j.playShuffle==='true'?'Bật nghe ngẫu nhiên':'Tắt nghe ngẫu nhiên'):['Tắt lặp lại','Lặp lại cả danh sách','Lặp lại một bài'][+j.playRepeat]);st()})}
@@ -611,6 +625,8 @@ function drawMusic(){
   $('ppBtn').innerHTML=on?'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
   $('otherCard').classList.toggle('hidden',!S.otherMusic);
   $('shufBtn').classList.toggle('on',!!S.shuffle);$('repBtn').classList.toggle('on',S.repeat>0);$('repBtn').classList.toggle('rep-one',S.repeat===2);
+  var sp=+(S.speed||1);document.querySelectorAll('#spdRow button').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-s')===sp)});
+  $('spdRow').classList.toggle('off',!!S.engine&&S.engine!=='ExoPlayer');
   $('modeTxt').textContent=[S.shuffle?'Ngẫu nhiên':'',['','Lặp cả danh sách','Lặp một bài'][S.repeat||0]].filter(Boolean).join(' · ');
   if(tab==='music'&&!$('mp-queue').classList.contains('hidden')&&drawMusic._q!==S.qIndex+'|'+t){drawMusic._q=S.qIndex+'|'+t;loadQueue()}
   $('msHint').classList.toggle('hidden',!!S.musicServer)}
@@ -653,11 +669,20 @@ function collect(){var o={};F.forEach(function(k){
 function drawModes(){var m=(document.querySelector('input[name=mode]:checked')||{}).value;
   document.querySelectorAll('.mode').forEach(function(l){l.classList.toggle('sel',l.querySelector('input').checked)});
   document.querySelectorAll('[data-mode]').forEach(function(c){c.classList.toggle('hidden',c.dataset.mode!==m)})}
-function setDirty(d){dirty=d;$('dirty').textContent=d?'Có thay đổi chưa lưu':'Chưa có thay đổi';$('dirty').style.color=d?'var(--warn)':''}
+function setDirty(d){dirty=d}
+/* Tự lưu: chỉ gửi các cài đặt vừa đổi (đèn, chế độ phát... áp dụng ngay, không nối lại Xiaozhi) */
+var saveT=null;
+function saveSoon(ms){clearTimeout(saveT);saveT=setTimeout(autosave,ms)}
+function autosave(){var o=collect(),d={},n=0;for(var k in o){if(String(o[k])!==String(CFG[k]==null?'':CFG[k])){d[k]=o[k];n++}}
+  if(!n)return;$('dirty').textContent='Đang lưu…';
+  api('config',d).then(function(j){if(j.ok===false){$('dirty').textContent='Chưa lưu được — '+(j.error||'thử lại');return}
+    for(var k in j)CFG[k]=j[k];for(var k2 in d){var e=$(k2);if(e&&/Key$/.test(k2)&&document.activeElement!==e)e.value=j[k2]}
+    var t=new Date();$('dirty').textContent='Đã lưu lúc '+t.toTimeString().slice(0,5)+' ✓';drawModes();st()})}
 function drawOta(j){if(!j||j.ok===false)return;$('otaCur').textContent=j.current||'?';
   $('otaNew').textContent=j.latest?j.latest+(j.newer?' (mới hơn)':''):'chưa kiểm tra';
   $('otaSt').textContent=(j.status||'')+(j.notes&&j.newer?' — '+j.notes:'');$('otaBtn').disabled=!j.newer||j.working;
   if(j.defaultUrl)$('updateUrl').placeholder=j.defaultUrl;
+  $('otaPb').classList.toggle('hidden',!j.working);$('otaBar').style.width=(j.percent>=0?j.percent:(/cài/.test(j.status||'')?100:8))+'%';
   if(j.working){clearTimeout(drawOta._t);drawOta._t=setTimeout(function(){api('update',{},true).then(drawOta)},1500)}}
 function ota(a){$('otaSt').textContent=a==='check'?'Đang kiểm tra…':'Bắt đầu cập nhật…';
   return api('update',{action:a}).then(function(j){drawOta(j);if(j.ok!==false&&a==='install')toast('Đang tải và cài bản mới — loa sẽ tự khởi động lại')})}
@@ -678,7 +703,11 @@ function mic(p){$('micr').className='res';$('micr').textContent=p?'Đang ghi 3 g
   api('mictest',{play:p}).then(function(j){if(!j.ok){$('micr').textContent='';return}
     var good=j.max>Math.max(j.vadMin,j.avg*3);$('micr').className='res '+(good?'ok':'bad');
     $('micr').textContent=(good?'✓ Mic nghe tốt':'✗ Mic nghe rất nhỏ — thử đổi “Nguồn mic” sang 6')+' · tần số '+j.rate+' Hz · trung bình '+j.avg+' · cao nhất '+j.max})}
-document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#tab-set'))setDirty(true)});
+function inSet(e){var t=e.target;return t&&t.closest&&t.closest('#tab-set')&&(F.indexOf(t.id)>=0||t.name==='mode')}
+document.addEventListener('input',function(e){if(!inSet(e))return;var t=e.target;
+  if(/Key$/.test(t.id))return;                                   // khóa API: lưu khi rời ô
+  if(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&!/checkbox|radio|range/.test(t.type)))saveSoon(1100)});
+document.addEventListener('change',function(e){if(inSet(e))saveSoon(150)});
 document.addEventListener('change',function(e){if(e.target.name==='mode'){drawModes();setDirty(true)}});
 
 /* ---------- nhật ký ---------- */

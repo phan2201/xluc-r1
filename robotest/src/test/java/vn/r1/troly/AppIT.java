@@ -73,6 +73,7 @@ public class AppIT {
         System.setProperty("r1.ttsHosts", base + "/tts?q=");
         System.setProperty("r1.piped", base + "/piped");
         System.setProperty("r1.radioApi", base + "/radio");
+        System.setProperty("r1.engine", "mp");                   // Robolectric giả lập MediaPlayer; ExoPlayer thử trên máy ảo Android 5.1
         System.setProperty("r1.ytOff", "1");                     // không gọi YouTube thật (đã có RealNetIT)
         System.setProperty("r1.nctApi", base + "/nct");
     }

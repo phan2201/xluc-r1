@@ -288,6 +288,7 @@ public final class WebServer {
             case "next": svc.player.next(); return ok();
             case "prev": svc.player.prev(); return ok();
             case "pause": return ok().put("playing", svc.player.togglePause());
+            case "seek": svc.player.seek(in.optLong("ms", 0)); return ok();
             case "jump": svc.player.jumpTo(in.optInt("index", 0)); return ok();
             case "search": {                                       // tìm để hiện danh sách có ảnh bìa
                 String q = in.optString("q").trim();

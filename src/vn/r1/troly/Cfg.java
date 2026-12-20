@@ -62,6 +62,7 @@ public final class Cfg {
         {"musicPiped", "false"},        // dự phòng cuối: máy chủ YouTube công cộng (Piped, hay bị chặn)
         {"playShuffle", "false"},       // nghe ngẫu nhiên
         {"playRepeat", "0"},            // lặp lại: 0 tắt, 1 cả danh sách, 2 một bài
+        {"playSpeed", "1"},             // tốc độ phát 0.5 – 2 (cần ExoPlayer)
         {"autoUpdate", "true"},         // tự cập nhật khi có bản mới (lúc loa rảnh)
         {"updateUrl", ""},              // để trống = update.json trên GitHub của app (Updater.REPO)
     };

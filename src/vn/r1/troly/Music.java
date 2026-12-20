@@ -37,6 +37,9 @@ public final class Music {
         }
     }
 
+    /** true khi bộ phát là ExoPlayer: phát thẳng M4A chia đoạn của YouTube (tua được), không cần đổi sang AAC. */
+    static volatile boolean fmp4Ok = false;
+
     /** Ảnh bìa của video YouTube (cỡ vừa, 320x180). */
     static String ytThumb(String id) { return "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg"; }
 
@@ -206,7 +209,7 @@ public final class Music {
             if (it.title == null || it.title.equals("YouTube")) it.title = a.title;
             if (it.thumb.isEmpty()) it.thumb = ytThumb(it.q.substring(3));
             // M4A của YouTube là MP4 chia đoạn: Android 5.1 không phát được -> đổi sang AAC ADTS khi chuyển tiếp
-            if ("m4a".equals(a.ext)) return Relay.register(a.url, a.headers, "aac", Relay.TRANSMUX);
+            if ("m4a".equals(a.ext) && !fmp4Ok) return Relay.register(a.url, a.headers, "aac", Relay.TRANSMUX);
             return Relay.register(a.url, a.headers, a.ext);
         }
         if (it.q.startsWith("nct:")) return nct.stream(it.q.substring(4));

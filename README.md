@@ -1,7 +1,18 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.5.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.0.
+
+### Bản 2.0
+
+- **Trình phát ExoPlayer** (Media3 1.8.1, bản cuối hỗ trợ Android 5; R1BOX cũng dùng ExoPlayer trên R1): **tốc độ phát**
+  0.5x – 2x (giữ cao độ), **tua** bằng cách bấm vào thanh thời gian, phát thẳng M4A chia đoạn của YouTube (không cần đổi
+  sang AAC nữa nên tua được), radio HLS ổn định hơn. Không khởi động được ExoPlayer thì tự dùng trình phát của Android.
+  Đã thử trên máy ảo Android 5.1: phát, 2x, tua, M4A chia đoạn, radio VOV1 (HLS).
+- **Thanh % khi cập nhật** (Cài đặt → Cập nhật phần mềm).
+- **Cài đặt tự lưu**: bỏ nút “Lưu cài đặt”; chỉ gửi mục vừa đổi (ô chữ lưu sau khi ngừng gõ, khóa API lưu khi rời ô).
+- APK nặng thêm khoảng 2 MB (ExoPlayer, Guava). Thư viện mới trong `libs/`: media3-*-1.8.1, guava-33.3.1-android,
+  failureaccess, androidx-collection, androidx-annotation-jvm (Apache 2.0).
 
 ### Bản 1.9.5
 
@@ -11,7 +22,7 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
   Nói: “phát ngẫu nhiên”, “lặp lại bài này”, “lặp lại cả danh sách”, “tắt lặp lại”.
 - Tìm bài NhacCuaTui dùng OkHttp (TLS Conscrypt) như R1BOX và thử lại một lần (bản trước hay báo EOFException).
 - Đổi đèn / chế độ phát không còn nối lại máy chủ Xiaozhi mỗi lần bấm.
-- Tốc độ phát: trình phát của Android 5.1 không hỗ trợ (từ Android 6 mới có); cần thay sang trình phát ExoPlayer.
+- Tốc độ phát: có từ bản 2.0 (ExoPlayer).
 
 ### Bản 1.9.4
 

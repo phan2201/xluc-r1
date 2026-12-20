@@ -25,6 +25,9 @@ ALLOW = [
     'kotlin.io.path.', 'kotlin.internal.jdk7.', 'kotlin.internal.jdk8.', 'kotlin.jdk7.',
     'kotlin.random.jdk8.', 'kotlin.collections.jdk8.', 'kotlin.streams.jdk8.', 'kotlin.text.jdk8.',
     'com.google.protobuf.UnsafeUtil$JvmMemoryAccessor',   # chỉ dùng trên JVM máy tính
+    'androidx.media3.',    # Media3 1.8.1 (ExoPlayer) hỗ trợ chính thức Android 5.0: mã cho Android mới nằm trong
+                           # nhánh kiểm tra SDK_INT / lớp $ApiNN; đã thử phát trên máy ảo Android 5.1
+    'com.google.common.',  # Guava bản Android (hỗ trợ API 21): TempFileCreator chỉ dùng java.nio.file khi máy có
     'org.conscrypt.',      # Conscrypt 2.5.2 tự chọn nhánh theo phiên bản Android (Platform kiểm tra SDK);
                            # cùng bản R1BOX chạy trên R1; đã thử trên máy ảo Android 5.1 (SelfTest)
 ]
@@ -83,13 +86,14 @@ def main():
                 if any(cur_cls.startswith(a) for a in ALLOW): break
                 for r in ref_re.findall(s):
                     owner = r.split('->')[0]
+                    if r.startswith('Ljava/lang/annotation/ElementType;->TYPE_USE'): continue   # chỉ là thông tin chú thích
                     if r in members or owner in classes: bad.add('%s.%s -> %s' % (cur_cls, cur_m, r))
                 m = cls_re.search(s)
                 if m and m.group(1).lstrip('[') in classes: bad.add('%s.%s -> %s' % (cur_cls, cur_m, m.group(1)))
     shutil.rmtree(smali, ignore_errors=True)
     if bad:
         print('LỖI: có %d chỗ gọi hàm mà Android 5.1 không có (app sẽ chết khi chạy tới):' % len(bad))
-        for b in sorted(bad)[:80]: print('   ', b)
+        for b in (sorted(bad) if os.environ.get('APICHECK_ALL') else sorted(bad)[:80]): print('   ', b)
         sys.exit(1)
     print('Kiểm tra Android 5.1: không có chỗ nào gọi hàm thiếu (%d hàm/lớp thiếu chỉ nằm ở phần không chạy)' % (len(classes) + len(members)))
 

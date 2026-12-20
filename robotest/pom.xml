@@ -24,6 +24,19 @@
     <dependency><groupId>local</groupId><artifactId>jsoup</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/jsoup-1.24.1.jar</systemPath></dependency>
     <dependency><groupId>local</groupId><artifactId>protobuf-javalite</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/protobuf-javalite-4.37.0.jar</systemPath></dependency>
     <dependency><groupId>local</groupId><artifactId>rhino</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/rhino-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-common</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-common-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-container</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-container-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-database</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-database-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-datasource</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-datasource-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-decoder</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-decoder-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-exoplayer</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-exoplayer-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-exoplayer-hls</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-exoplayer-hls-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>media3-extractor</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/media3-extractor-1.8.1.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>guava-33.3.1-android</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/guava-33.3.1-android.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>failureaccess</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/failureaccess-1.0.2.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>androidx-collection</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/androidx-collection-1.2.0.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>androidx-annotation-jvm</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/androidx-annotation-jvm-1.6.0.jar</systemPath></dependency>
+    <dependency><groupId>local</groupId><artifactId>conscrypt-android</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/conscrypt-android-2.5.2.jar</systemPath></dependency>
     <dependency><groupId>local</groupId><artifactId>kotlin-stdlib</artifactId><version>1</version><scope>system</scope><systemPath>${project.basedir}/../libs/kotlin-stdlib-2.5.0.jar</systemPath></dependency>
     <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope></dependency>
     <dependency><groupId>com.squareup.okhttp3</groupId><artifactId>mockwebserver</artifactId><version>3.12.13</version><scope>test</scope></dependency>

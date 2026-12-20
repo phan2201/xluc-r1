@@ -1,7 +1,7 @@
 package vn.r1.troly;
 
+import android.content.Context;
 import android.media.AudioManager;
-import android.media.MediaPlayer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,7 +12,8 @@ import java.util.List;
 public final class Player {
     private final Music music;
     private AudioManager am;
-    private MediaPlayer mp;
+    private AudioEngine engine = new MpEngine();
+    private volatile float speed = 1f;
     private List<Music.Item> queue = new ArrayList<>();
     private int idx = 0;
     private int gen = 0;                       // tăng mỗi lần đổi bài: bỏ qua sự kiện của bài cũ
@@ -27,9 +28,52 @@ public final class Player {
         @Override public void onAudioFocusChange(int change) { /* không tranh lại: chỉ cần app khác dừng khi ta phát */ }
     };
 
-    public Player(Music music) { this.music = music; }
+    public Player(Music music) { this.music = music; engine.setCallbacks(callbacks); }
 
     void setAudioManager(AudioManager am) { this.am = am; }
+
+    /** Chọn bộ phát: ExoPlayer, không được thì MediaPlayer của Android. */
+    void initEngine(Context ctx) {
+        AudioEngine e = null;
+        if (!"mp".equals(System.getProperty("r1.engine"))) {
+            try { e = new ExoEngine(ctx); }
+            catch (Throwable t) { L.i("Không dùng được ExoPlayer, dùng trình phát của Android: " + t); }
+        }
+        if (e == null) e = new MpEngine();
+        synchronized (this) { engine = e; }
+        e.setCallbacks(callbacks);
+        Music.fmp4Ok = e instanceof ExoEngine;           // ExoPlayer mở thẳng M4A chia đoạn của YouTube (tua được)
+        L.i("Trình phát nhạc: " + e.name());
+    }
+
+    String engineName() { return engine.name(); }
+
+    private final AudioEngine.Callbacks callbacks = new AudioEngine.Callbacks() {
+        @Override public void onReady(int token) {
+            String t;
+            synchronized (Player.this) {
+                if (token != gen) return;
+                engine.setVolume(ducked ? 0.15f : 1f);
+                if (speed != 1f) engine.setSpeed(speed);
+                requestFocus();
+                playing = true;
+                paused = false;
+                t = title;
+            }
+            L.i("Đang phát: " + t);
+        }
+        @Override public void onEnd(int token) {
+            synchronized (Player.this) { if (token == gen) { playing = false; advance(true); } }
+        }
+        @Override public void onError(int token, String msg) {
+            synchronized (Player.this) {
+                if (token != gen) return;
+                L.i("Lỗi phát nhạc " + msg + ": " + title);
+                playing = false;
+                next();
+            }
+        }
+    };
 
     /** Tìm và phát (chặn tới khi có link bài đầu). Trả về tên bài. */
     public String playInput(String input) throws Exception {
@@ -115,52 +159,27 @@ public final class Player {
 
     /** Tạm dừng / tiếp tục. Trả về true nếu đang phát sau khi bấm. */
     public synchronized boolean togglePause() {
-        if (mp == null) return false;
-        try {
-            if (playing) { mp.pause(); playing = false; paused = true; }
-            else if (paused) { requestFocus(); mp.start(); playing = true; paused = false; }
-        } catch (Exception e) { L.e("Tạm dừng lỗi", e); }
+        if (playing) { engine.pause(); playing = false; paused = true; }
+        else if (paused) { requestFocus(); engine.resume(); playing = true; paused = false; }
         return playing;
     }
+
+    /** Tua tới ms (bài có thời lượng). */
+    public synchronized void seek(long ms) { if (playing || paused) engine.seek(ms); }
+
+    /** Tốc độ phát 0,5–2; false nếu bộ phát hiện tại không đổi được (MediaPlayer của Android 5.1). */
+    public synchronized boolean setSpeed(float s) {
+        speed = Math.max(0.5f, Math.min(2f, s));
+        return engine.setSpeed(speed);
+    }
+
+    public float speed() { return speed; }
 
     private void start(final Music.Item it) {
         stopPlayer();
         final int myGen = ++gen;
         title = it.title;
-        mp = new MediaPlayer();
-        try {
-            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
-            mp.setDataSource(it.url);
-            mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
-                @Override public void onPrepared(MediaPlayer m) {
-                    synchronized (Player.this) {
-                        if (myGen != gen) return;
-                        if (ducked) m.setVolume(0.15f, 0.15f);
-                        requestFocus();
-                        m.start();
-                        playing = true;
-                        paused = false;
-                    }
-                    L.i("Đang phát: " + it.title);
-                }
-            });
-            mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
-                @Override public void onCompletion(MediaPlayer m) {
-                    synchronized (Player.this) { if (myGen == gen) { playing = false; advance(true); } }
-                }
-            });
-            mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
-                @Override public boolean onError(MediaPlayer m, int w, int e) {
-                    L.i("Lỗi phát nhạc (" + w + "," + e + "): " + it.title);
-                    synchronized (Player.this) { if (myGen == gen) { playing = false; next(); } }
-                    return true;
-                }
-            });
-            mp.prepareAsync();
-        } catch (Exception e) {
-            L.e("Không mở được link nhạc", e);
-            stopPlayer();
-        }
+        engine.open(myGen, it.url);
     }
 
     private void requestFocus() {
@@ -171,11 +190,7 @@ public final class Player {
     private void stopPlayer() {
         playing = false;
         paused = false;
-        if (mp != null) {
-            try { mp.stop(); } catch (Exception ignored) { }
-            try { mp.release(); } catch (Exception ignored) { }
-            mp = null;
-        }
+        engine.stop();
         WebServer.closeRelays();                // trình phát cũ có thể bỏ kết nối mà không đóng
     }
 
@@ -191,10 +206,7 @@ public final class Player {
 
     public synchronized void duck(boolean on) {
         ducked = on;
-        if (mp != null && playing) {
-            float v = on ? 0.15f : 1f;
-            try { mp.setVolume(v, v); } catch (Exception ignored) { }
-        }
+        if (playing) engine.setVolume(on ? 0.15f : 1f);
     }
 
     public boolean isPlaying() { return playing; }
@@ -210,15 +222,12 @@ public final class Player {
     public synchronized List<Music.Item> queue() { return new ArrayList<>(queue); }
 
     /** Vị trí đang phát (ms), 0 nếu không rõ. */
-    public synchronized int position() {
-        try { return mp != null && (playing || paused) ? Math.max(0, mp.getCurrentPosition()) : 0; } catch (Exception e) { return 0; }
-    }
+    public int position() { return playing || paused ? (int) engine.position() : 0; }
 
-    /** Thời lượng (ms): của trình phát, hoặc theo thông tin bài; 0 nếu không rõ (radio, luồng chuyển đổi). */
+    /** Thời lượng (ms): của bộ phát, hoặc theo thông tin bài; 0 nếu không rõ (radio trực tiếp). */
     public synchronized int duration() {
-        int d = 0;
-        try { if (mp != null && (playing || paused)) d = mp.getDuration(); } catch (Exception ignored) { }
-        if (d <= 0) { Music.Item c = current(); if (c != null) d = c.dur * 1000; }
-        return Math.max(0, d);
+        long d = playing || paused ? engine.duration() : 0;
+        if (d <= 0) { Music.Item c = current(); if (c != null) d = c.dur * 1000L; }
+        return (int) Math.max(0, d);
     }
 }
