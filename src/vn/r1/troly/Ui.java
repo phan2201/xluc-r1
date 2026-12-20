@@ -353,7 +353,7 @@ final class Ui {
         + "    <div class=\"res\" id=\"otaBox\"><span class=\"mute\">Bản đang chạy: <b id=\"otaCur\">…</b> · Bản mới nhất: <b id=\"otaNew\">chưa kiểm tra</b></span><br><span class=\"small\" id=\"otaSt\"></span></div>\n"
         + "    <div class=\"row\" style=\"margin-top:8px\"><button class=\"btn ghost\" onclick=\"ota('check')\">Kiểm tra bản mới</button><button class=\"btn\" id=\"otaBtn\" onclick=\"ota('install')\" disabled>Cập nhật ngay</button></div>\n"
         + "    <details style=\"margin-top:10px\"><summary class=\"mute small\" style=\"cursor:pointer\">Nâng cao: địa chỉ cập nhật, cách cài trên loa này</summary>\n"
-        + "      <label class=\"f\">Địa chỉ file update.json (để trống = GitHub của app)</label><input id=\"updateUrl\" placeholder=\"https://github.com/…/releases/latest/download/update.json\">\n"
+        + "      <label class=\"f\">Địa chỉ file update.json (để trống = GitHub của app)</label><input id=\"updateUrl\" placeholder=\"https://raw.githubusercontent.com/…/ota/update.json\">\n"
         + "      <div class=\"row\" style=\"margin-top:6px\"><button class=\"btn ghost\" onclick=\"otaMethod()\">Kiểm tra loa có tự cài được không</button></div>\n"
         + "      <small class=\"mute\" id=\"otaMethod\">Loa cần cầu shell cổng 8080, ADB qua mạng (cổng 5555) hoặc đã root.</small></details>\n"
         + "  </div>\n"

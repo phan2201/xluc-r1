@@ -7,7 +7,8 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 
 Cài bản 1.9 bằng máy tính **một lần cuối**; từ đó loa tự lên bản mới:
 
-- Mỗi 6 tiếng (và 3 phút sau khi bật) loa đọc `update.json` của bản mới nhất trên GitHub Releases.
+- Mỗi 6 tiếng (và 3 phút sau khi bật) loa đọc `update.json` ở nhánh `ota` của kho
+  (`https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json`).
   Có bản mới thì đợi loa rảnh (không phát nhạc, không nói chuyện), báo bằng giọng nói rồi tự cài, tự mở lại.
 - Hoặc bấm tay: Cài đặt → **Cập nhật phần mềm** → Kiểm tra bản mới → Cập nhật ngay. Tắt “Tự cập nhật” nếu không muốn.
 - An toàn: chỉ cài khi mã SHA-256 khớp, đúng tên gói, số phiên bản lớn hơn, và **chữ ký trùng bản đang chạy**
@@ -21,10 +22,11 @@ Cài bản 1.9 bằng máy tính **một lần cuối**; từ đó loa tự lên
 
 ### Phát hành bản mới (cho người giữ mã nguồn)
 
-1. Tăng `android:versionCode` và `android:versionName` trong `AndroidManifest.xml`.
+1. Tăng `android:versionCode` và `android:versionName` trong `AndroidManifest.xml`, commit và `git push`.
 2. Đặt `keystore.jks` (khóa ký app, **không đưa lên GitHub**) vào thư mục gốc dự án.
-3. Chạy `tools/release.sh "Ghi chú thay đổi"` (cần `gh` đã đăng nhập): build, kiểm thử, tạo GitHub Release
-   gồm `XLUC-R1.apk` và `update.json`. Loa tự cập nhật trong vòng 6 tiếng.
+3. Chạy `tools/release.sh "Ghi chú thay đổi"`: build, kiểm thử, rồi đẩy `XLUC-R1-<bản>.apk` và `update.json`
+   lên nhánh `ota` (chỉ cần quyền `git push`). `update.json` trỏ link APK vào đúng commit chứa nó.
+   Loa tự cập nhật trong vòng 6 tiếng. File APK mới nhất luôn ở nhánh `ota` để cài bằng máy tính.
 
 Mất `keystore.jks` thì loa không nhận bản mới được nữa (phải gỡ app, cài lại bằng máy tính, mất cài đặt).
 Hãy cất bản sao khóa ở nơi riêng tư (USB, Google Drive cá nhân…).

@@ -41,7 +41,7 @@ window.fetch=function(url,opt){var p=url.replace(/^\/api\//,'').split('?')[0],b=
  case 'models':return R({ok:true,models:['llama-3.1-8b-instant','llama-3.3-70b-versatile','openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3-32b']},500);
  case 'musiccheck':return cfg.musicServer?R({ok:true,yt_dlp:'2026.12.12',ffmpeg:true,cookies:false},700):R({ok:false,error:'Chưa nhập địa chỉ máy chủ nhạc'});
  case 'mictest':return R({ok:true,rate:16000,avg:212,max:4870,vadMin:300},3000);
- case 'update':var u={ok:true,current:'1.9',currentCode:13,status:'đang dùng bản mới nhất (1.9)',working:false,percent:-1,url:'',defaultUrl:'https://github.com/…/releases/latest/download/update.json',newer:false};
+ case 'update':var u={ok:true,current:'1.9',currentCode:13,status:'đang dùng bản mới nhất (1.9)',working:false,percent:-1,url:'',defaultUrl:'https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json',newer:false};
   if(b.action==='check'){u.latest='1.9.1';u.latestCode=14;u.newer=true;u.status='có bản mới 1.9.1';u.notes='Sửa lỗi nhỏ, nhanh hơn khi tìm bài'}
   if(b.action==='method')return R({ok:true,method:'ADB qua mạng của loa'},800);
   if(b.action==='install'){u.working=true;u.status='đang tải bản 1.9.1: 35%'}

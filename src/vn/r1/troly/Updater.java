@@ -22,8 +22,8 @@ import okhttp3.WebSocketListener;
 import org.json.JSONObject;
 
 /**
- * Tự cập nhật (OTA) từ GitHub Releases, như R1BOX:
- *  1. Tải update.json của bản mới nhất: {versionCode, versionName, apk, sha256, size, notes}.
+ * Tự cập nhật (OTA) từ GitHub, như R1BOX:
+ *  1. Tải update.json của bản mới nhất (nhánh "ota" của kho): {versionCode, versionName, apk, sha256, size, notes}.
  *  2. Bản mới hơn thì tải APK, kiểm tra SHA-256, tên gói, versionCode và CHỮ KÝ phải trùng bản đang chạy
  *     (chỉ APK ký bằng khóa của chính app mới cài được; Android cũng chặn khóa khác).
  *  3. Cài bằng "pm install -r": qua cầu shell ws://127.0.0.1:8080 (có trên một số loa R1, R1BOX dùng),
@@ -35,7 +35,8 @@ final class Updater {
     static final String REPO = "phan2201/xluc-r1";
     static final String APK_NAME = "xluc-ota.apk";
 
-    static String defaultUrl() { return REPO.isEmpty() ? "" : "https://github.com/" + REPO + "/releases/latest/download/update.json"; }
+    /** Kênh cập nhật: nhánh "ota" của kho (tools/release.sh đẩy APK và update.json lên đó). */
+    static String defaultUrl() { return REPO.isEmpty() ? "" : "https://raw.githubusercontent.com/" + REPO + "/ota/update.json"; }
 
     /** Thông tin bản phát hành trong update.json. */
     static final class Info {
