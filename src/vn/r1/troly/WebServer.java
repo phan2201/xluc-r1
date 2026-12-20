@@ -271,6 +271,43 @@ public final class WebServer {
             }
             case "stop": svc.player.stop(); svc.speaker.stop(); return ok();
             case "next": svc.player.next(); return ok();
+            case "prev": svc.player.prev(); return ok();
+            case "pause": return ok().put("playing", svc.player.togglePause());
+            case "jump": svc.player.jumpTo(in.optInt("index", 0)); return ok();
+            case "search": {                                       // tìm để hiện danh sách có ảnh bìa
+                String q = in.optString("q").trim();
+                if (q.isEmpty()) throw new Exception("Hãy nhập tên bài hát");
+                org.json.JSONArray a = new org.json.JSONArray();
+                for (Music.Item it : svc.music.searchList(q, in.optString("src", "youtube"))) a.put(it.json());
+                return ok().put("items", a);
+            }
+            case "playitem": {                                     // bấm "Phát" / "+" trên danh sách kết quả
+                org.json.JSONArray a = in.optJSONArray("items");
+                if (a == null || a.length() == 0) throw new Exception("Chưa chọn bài");
+                java.util.List<Music.Item> list = new java.util.ArrayList<>();
+                for (int i = 0; i < a.length(); i++) list.add(Music.Item.from(a.getJSONObject(i)));
+                if (in.optBoolean("add")) return ok().put("position", svc.player.enqueue(list.get(0)));
+                svc.player.playList(list, in.optInt("index", 0));
+                return ok().put("title", list.get(Math.max(0, Math.min(in.optInt("index", 0), list.size() - 1))).title);
+            }
+            case "queue": {
+                org.json.JSONArray a = new org.json.JSONArray();
+                for (Music.Item it : svc.player.queue()) a.put(it.json());
+                return ok().put("items", a).put("index", svc.player.index());
+            }
+            case "ledscan": {                                      // dò mã hiệu ứng đèn có sẵn của loa
+                java.util.List<Integer> codes = new java.util.ArrayList<>();
+                for (String part : in.optString("codes", "200-212,250-256,300-312,500-506").split(",")) {
+                    String p = part.trim();
+                    if (p.isEmpty()) continue;
+                    String[] ab = p.split("-");
+                    int a = Integer.parseInt(ab[0].trim()), b = ab.length > 1 ? Integer.parseInt(ab[1].trim()) : a;
+                    for (int c = a; c <= b && codes.size() < 400; c++) codes.add(c);
+                }
+                svc.ledScan(codes, Math.max(1000, Math.min(10000, in.optInt("ms", 3000))));
+                return ok().put("scanning", svc.ledScanning).put("count", codes.size());
+            }
+            case "silenceothers": svc.silenceOthers(); return ok().put("still", svc.otherAppPlaying());
             case "musiccheck": {                                  // kiểm tra máy chủ nhạc trên máy tính
                 String ms = svc.cfg.s("musicServer").trim().replaceAll("/+$", "");
                 if (ms.isEmpty()) throw new Exception("Chưa nhập địa chỉ máy chủ nhạc");

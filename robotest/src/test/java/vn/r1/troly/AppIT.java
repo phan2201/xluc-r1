@@ -638,7 +638,7 @@ public class AppIT {
             }
         };
         start("mode", "claude", "claudeKey", "k");
-        JSONObject r = post("/api/play", "{\"url\":\"radio: Giao thông\"}");        // không có sẵn: tìm trong danh bạ
+        JSONObject r = post("/api/play", "{\"url\":\"radio: Joy FM\"}");          // không có sẵn: tìm trong danh bạ
         assertTrue(r.toString(), r.getBoolean("ok"));
         assertEquals("Radio VOV Giao Thông Hà Nội", r.getString("title"));
         waitFor("đang phát radio", () -> svc.player.isPlaying(), 5000);
@@ -712,6 +712,59 @@ public class AppIT {
             System.clearProperty("r1.ytError");
             System.setProperty("r1.ytOff", "1");
         }
+    }
+
+    /** Tìm bài có ảnh bìa (NhacCuaTui giả), Phát / + / danh sách chờ / bài trước / tạm dừng; VOV bằng giọng nói. */
+    @Test public void searchListQueueAndVoiceVov() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = r.getPath();
+                    if (p.startsWith("/nct/search/song")) {
+                        JSONArray songs = new JSONArray();
+                        for (int i = 1; i <= 3; i++) songs.put(new JSONObject().put("key", "KEY" + i).put("name", "Bài " + i)
+                                .put("artistName", "Ca sĩ " + i).put("thumbnail", "https://img.example/" + i + ".jpg").put("duration", 200 + i));
+                        return json(new JSONObject().put("code", 0).put("data", new JSONObject().put("songs", songs)));
+                    }
+                    if (p.startsWith("/nct/song/detail/")) {
+                        return json(new JSONObject().put("code", 0).put("data", new JSONObject().put("streamURL", new JSONArray()
+                                .put(new JSONObject().put("onlyVIP", false).put("status", 1).put("type", "128").put("stream", base + "/audio/a.mp3")))));
+                    }
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "claude");
+        JSONObject r = post("/api/search", "{\"q\":\"bài\",\"src\":\"nct\"}");
+        JSONArray items = r.getJSONArray("items");
+        assertEquals(3, items.length());
+        assertEquals("Ca sĩ 1", items.getJSONObject(0).getString("artist"));
+        assertEquals("https://img.example/1.jpg", items.getJSONObject(0).getString("thumb"));
+        assertEquals(201, items.getJSONObject(0).getInt("dur"));
+        assertEquals("nct:KEY1", items.getJSONObject(0).getString("q"));
+        JSONObject p = post("/api/playitem", new JSONObject().put("items", items).put("index", 1).toString());
+        assertEquals("Bài 2", p.getString("title"));
+        waitFor("phát bài 2", () -> "Bài 2".equals(svc.player.title()), 5000);
+        JSONObject st = get("/api/status");
+        assertEquals("Ca sĩ 2", st.getString("musicArtist"));
+        assertEquals("https://img.example/2.jpg", st.getString("musicThumb"));
+        assertTrue(st.has("pos") && st.has("dur") && st.has("otherMusic"));
+        JSONObject add = post("/api/playitem", new JSONObject().put("items", new JSONArray().put(items.getJSONObject(0))).put("add", true).toString());
+        assertTrue(add.toString(), add.getBoolean("ok"));
+        JSONObject q = get("/api/queue");
+        assertEquals(4, q.getJSONArray("items").length());                     // Bài 1, 2, 3 + Bài 1 thêm vào cuối
+        assertEquals(1, q.getInt("index"));
+        post("/api/prev", "{}");
+        waitFor("lùi về bài 1", () -> "Bài 1".equals(svc.player.title()), 5000);
+        post("/api/jump", "{\"index\":2}");
+        waitFor("nhảy tới bài 3", () -> "Bài 3".equals(svc.player.title()), 5000);
+        JSONObject bad = post("/api/playitem", "{\"items\":[{\"q\":\"http://evil/x\",\"title\":\"x\"}]}");
+        assertFalse(bad.getBoolean("ok"));                                     // chỉ nhận bài yt: / nct:
+        assertEquals("Đang mở đài vov một.", post("/api/ask", "{\"text\":\"Mở đài VOV một\"}").getString("answer"));
+        waitFor("phát VOV1", () -> svc.player.title().equals("Radio VOV1"), 5000);
+        assertEquals("Đang mở đài vov giao thông.", post("/api/ask", "{\"text\":\"Mở VOV giao thông\"}").getString("answer"));
+        waitFor("phát VOV GT", () -> svc.player.title().startsWith("Radio VOV Giao thông"), 5000);
+        post("/api/stop", "{}");
     }
 
     /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */

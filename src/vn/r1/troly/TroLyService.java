@@ -69,6 +69,7 @@ public class TroLyService extends Service {
         music = new Music(cfg);
         player = new Player(music);
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        player.setAudioManager(am);
         Tls.install();
         xiaozhi = new Xiaozhi(this, cfg);
         vosk = new VoskModel(this);
@@ -350,16 +351,21 @@ public class TroLyService extends Service {
             try {
                 boolean on = cfg.b("ledOn");
                 String st = ledState();
-                if (!on) {
+                if (ledScanning) {
+                    lastRim = lastRgb = null;                 // đang dò mã đèn: không ghi đè
+                } else if (!on) {
                     if (wasOn) led.show("505,504", true);   // vừa tắt tính năng đèn: tắt viền và đèn đế
                     lastRim = lastRgb = null;
                 } else if (cfg.b("ledStatus") && !st.equals("Idle") && !st.equals("Music")) {
                     led.show(cfg.s("led" + st), false);      // đang nghe / nghĩ / nói
                     lastRim = lastRgb = null;
                 } else {
-                    String rim = cfg.b("rimOn") ? LedFx.RIM_ON : LedFx.RIM_OFF;
-                    String rgb = LedFx.code(cfg.s("rgbMode"), cfg.s("rgbColor"), player.isPlaying(), System.currentTimeMillis(),
-                            (long) (Math.max(0.3, parseD(cfg.s("rgbSpeed"), 3)) * 1000), cfg.s("ledIdle"), cfg.s("ledMusic"));
+                    boolean night = cfg.b("rgbNight") && LedFx.night(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+                            (int) parseD(cfg.s("rgbNightFrom"), 22), (int) parseD(cfg.s("rgbNightTo"), 6));
+                    String rim = cfg.b("rimOn") && !night ? LedFx.RIM_ON : LedFx.RIM_OFF;
+                    String rgb = night ? LedFx.RGB_OFF : LedFx.code(cfg.s("rgbMode"), cfg.s("rgbColor"), cfg.s("rgbColor2"), player.isPlaying(),
+                            System.currentTimeMillis(), (long) (Math.max(0.3, parseD(cfg.s("rgbSpeed"), 3)) * 1000),
+                            cfg.s("ledIdle"), cfg.s("ledMusic"), cfg.s("rgbFw"));
                     if (!rim.equals(lastRim)) led.show(rim + "," + rgb, true);     // mã viền có thể làm tắt đèn đế: gửi viền trước
                     else if (!rgb.equals(lastRgb)) led.show(rgb, true);
                     lastRim = rim;
@@ -489,7 +495,46 @@ public class TroLyService extends Service {
     String afterWakeWord(String text) { return Commands.afterWakeWord(text, cfg.s("wakeWords")); }
 
     /** Lệnh điều khiển ngay trên loa. Trả về câu xác nhận, hoặc null nếu không phải lệnh. */
+    /** Có app khác (ví dụ AI BOX) đang phát nhạc trên loa trong khi XLUC R1 không phát gì. */
+    boolean otherAppPlaying() {
+        try {
+            return am.isMusicActive() && !player.isPlaying() && !player.isPaused() && "sẵn sàng".equals(state)
+                    && !xiaozhi.isActive();
+        } catch (Throwable e) { return false; }
+    }
+
+    /** Xin quyền phát âm thanh rồi trả lại: app nhạc khác (đúng chuẩn Android) sẽ dừng phát. */
+    void silenceOthers() {
+        AudioManager.OnAudioFocusChangeListener l = new AudioManager.OnAudioFocusChangeListener() {
+            @Override public void onAudioFocusChange(int c) { }
+        };
+        am.requestAudioFocus(l, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+        try { Thread.sleep(1500); } catch (InterruptedException ignored) { }
+        if (!player.isPlaying()) am.abandonAudioFocus(l);
+        L.i(am.isMusicActive() && !player.isPlaying() ? "App kia vẫn phát: hãy tắt hoặc gỡ app đó (xem hướng dẫn)" : "Đã dừng nhạc của app khác");
+    }
+
     static double parseD(String s, double def) { try { return Double.parseDouble(s.trim()); } catch (Exception e) { return def; } }
+
+    volatile boolean ledScanning = false;
+    volatile String ledScanCode = "";
+
+    /** Dò mã đèn: hiện lần lượt từng mã trong danh sách, mỗi mã `ms` mili giây, để người dùng nhìn đèn mà ghi lại. */
+    void ledScan(final java.util.List<Integer> codes, final int ms) {
+        if (ledScanning) { ledScanning = false; return; }
+        ledScanning = true;
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                for (int c : codes) {
+                    if (!ledScanning) break;
+                    ledScanCode = String.valueOf(c);
+                    led.show("505,504," + c, true);           // tắt hết rồi hiện mã đang thử
+                    Thread.sleep(ms);
+                }
+            } catch (InterruptedException ignored) {
+            } finally { ledScanning = false; ledScanCode = ""; led.forget(); }
+        } }, "led-scan").start();
+    }
 
     /** Lệnh đèn bằng giọng nói. */
     String setLight(String what, int color) {
@@ -573,6 +618,14 @@ public class TroLyService extends Service {
                 .put("volume", getVolume())
                 .put("music", player.isPlaying())
                 .put("musicUrl", player.title())
+                .put("musicArtist", player.current() != null ? player.current().artist : "")
+                .put("musicThumb", player.current() != null ? player.current().thumb : "")
+                .put("paused", player.isPaused())
+                .put("pos", player.position())
+                .put("dur", player.duration())
+                .put("qIndex", player.index())
+                .put("otherMusic", otherAppPlaying())
+                .put("ledScan", ledScanning ? ledScanCode : "")
                 .put("queue", player.remaining())
                 .put("musicServer", !cfg.s("musicServer").trim().isEmpty())
                 .put("busy", isBusy())

@@ -196,6 +196,18 @@ public class Tests {
         eq("chế độ cũ theo trạng thái", "309", LedFx.code("status", "500", true, 1000, 3000, "504", "309"));
         eq("màu hỏng -> xanh ngọc", "255", LedFx.code("solid", "abc", false, 0, 3000, "504", "309"));
         eq("tên màu", "tím", LedFx.colorName(253));
+        eq("xen kẽ: màu 1", "500", LedFx.code("alternate", "500", "502", false, 1000, 3000, "504", "309", "309"));
+        eq("xen kẽ: màu 2", "502", LedFx.code("alternate", "500", "502", false, 4000, 3000, "504", "309", "309"));
+        eq("tông ấm", "252", LedFx.code("warm", "500", "502", false, 3500, 3000, "504", "309", "309"));
+        eq("tông lạnh", "255", LedFx.code("cool", "500", "502", false, 3500, 3000, "504", "309", "309"));
+        eq("cảnh sát đổi nhanh", true, !LedFx.code("police", "500", "502", false, 0, 3000, "504", "309", "309")
+                .equals(LedFx.code("police", "500", "502", false, 500, 3000, "504", "309", "309")));
+        eq("ngẫu nhiên ra màu hợp lệ", true, LedFx.code("random", "500", "502", false, 99999, 3000, "504", "309", "309").matches("500|252|501|255|502|253"));
+        eq("hiệu ứng có sẵn", "204", LedFx.code("fw", "500", "502", false, 0, 3000, "504", "309", "204"));
+        eq("ban đêm 22h-6h: 23h", true, LedFx.night(23, 22, 6));
+        eq("ban đêm 22h-6h: 5h", true, LedFx.night(5, 22, 6));
+        eq("ban đêm 22h-6h: 12h", false, LedFx.night(12, 22, 6));
+        eq("ban đêm 13h-15h: 14h", true, LedFx.night(14, 13, 15));
         // ---- Cắt âm báo tải lên (video TikTok: im lặng ở đầu, dài hơn 4 giây)
         short[] au = new short[16000 * 10];
         for (int i = 16000 * 2; i < au.length; i++) au[i] = (short) (Math.sin(i * 0.3) * 8000);
@@ -204,6 +216,23 @@ public class Tests {
         eq("bắt đầu ngay trước tiếng đầu tiên", true, Math.abs(cl[400]) > 0 && Math.abs(cl[200]) == 0);
         eq("cuối làm nhỏ dần về 0", 0, (int) cl[cl.length - 1]);
         eq("toàn im lặng: từ chối", null, Speaker.wakeClip(new short[16000], 16000));
+        // ---- Tên đài nói tự nhiên (bản 1.9.3)
+        eq("vov một", "VOV1", Commands.radioName("VOV một"));
+        eq("vê ô vê ba", "VOV3", Commands.radioName("vê ô vê ba"));
+        eq("vov 5", "VOV5", Commands.radioName("vov 5"));
+        eq("giao thông", "VOV Giao thong Ha Noi", Commands.radioName("giao thông"));
+        eq("giao thông sài gòn", "VOV Giao thong HCM", Commands.radioName("VOV giao thông Sài Gòn"));
+        eq("đài âm nhạc", "VOV3", Commands.radioName("âm nhạc"));
+        eq("vê ô hát", "VOH", Commands.radioName("vê ô hát"));
+        eq("tiếng nói việt nam", "VOV1", Commands.radioName("Tiếng nói Việt Nam"));
+        eq("không phải đài", null, Commands.radioName("lạc trôi"));
+        eq("mở VOV giao thông (không chữ đài)", "RADIO:vov giao thông", cmd("Mở VOV giao thông"));
+        eq("nghe vê ô vê một", "RADIO:vê ô vê một", cmd("Nghe vê ô vê một"));
+        eq("bật VOH đi", "RADIO:voh", cmd("bật VOH đi"));
+        eq("mở đài vov một", "RADIO:vov một", cmd("Mở đài VOV một"));
+        eq("radio: VOV một -> link VOV1", true, Music.vovUrl(Commands.radioName("VOV một")).contains("vov1"));
+        eq("radio: giao thông -> link GT Hà Nội", true, Music.vovUrl(Commands.radioName("đài giao thông")).contains("gthn"));
+        eq("mở bài có chữ VOV trong tên vẫn là bài", "PLAY:em yêu vov", cmd("Mở bài em yêu vov"));
         // ---- Lệnh đèn
         eq("tắt đèn", "LIGHT:off", cmd("Tắt đèn"));
         eq("bật đèn", "LIGHT:on", cmd("Bật đèn đi"));

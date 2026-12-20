@@ -45,7 +45,9 @@ public final class NctSource {
         String key = s.optString("key", "");
         if (key.isEmpty() || s.optInt("statusPlay", 1) == 0) return null;
         String artist = s.optString("artistName", "");
-        return new Music.Item(s.optString("name", key) + (artist.isEmpty() ? "" : " – " + artist), "nct:" + key, null);
+        String thumb = s.optString("thumbnail", s.optString("image", s.optString("avatar", "")));
+        if (!thumb.startsWith("http")) thumb = "";
+        return new Music.Item(s.optString("name", key), "nct:" + key, null).meta(artist, thumb, s.optInt("duration", 0));
     }
 
     public List<Music.Item> search(String q) throws Exception {

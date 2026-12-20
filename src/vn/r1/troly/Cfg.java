@@ -40,6 +40,11 @@ public final class Cfg {
         {"rgbMode", "rainbow"},         // đèn đế: off | solid | rainbow | blink | music | status
         {"rgbColor", "255"},            // màu cho solid / blink / music: 500 501 502 252 253 255 202
         {"rgbSpeed", "3"},              // giây mỗi bước đổi màu
+        {"rgbColor2", "502"},           // màu thứ hai cho "xen kẽ"
+        {"rgbFw", "309"},               // mã hiệu ứng có sẵn của loa (chế độ fw)
+        {"rgbNight", "false"},          // tắt đèn ban đêm
+        {"rgbNightFrom", "22"},
+        {"rgbNightTo", "6"},
         {"ledStatus", "true"},          // lúc nghe / nghĩ / nói thì hiện màu theo trạng thái
         {"wakeSound", "bakayaro"},      // âm báo khi bắt đầu nghe: beep | bakayaro | custom (file tải lên)
         {"ledIdle", "504"},

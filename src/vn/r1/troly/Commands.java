@@ -81,6 +81,31 @@ public final class Commands {
         return false;
     }
 
+    /**
+     * Tên đài chuẩn từ cách nói / cách máy nhận dạng viết ra: "vê ô vê một", "VOV 3", "đài giao thông",
+     * "đài âm nhạc", "vê ô hát"... Trả về null nếu không nhận ra đài nào quen thuộc.
+     */
+    public static String radioName(String q) {
+        String p = " " + plain(q) + " ";
+        p = p.replaceAll(" (?:ve o ve|vo o vo|vo ve|ve o v|v o v|vo v|vov) ", " vov ").replaceAll(" (?:ve o hat|vo o hat|v o h|vo h|voh) ", " voh ");
+        p = p.replaceAll(" vov (?:1|mot) ", " vov1 ").replaceAll(" vov (?:2|hai) ", " vov2 ").replaceAll(" vov (?:3|ba) ", " vov3 ")
+             .replaceAll(" vov (?:4|bon|tu) ", " vov4 ").replaceAll(" vov (?:5|nam) ", " vov5 ");
+        if (p.contains(" giao thong ")) {
+            return p.matches(".* (?:hcm|tphcm|tp|ho chi minh|sai gon|thanh pho|mien nam|phia nam) .*") ? "VOV Giao thong HCM" : "VOV Giao thong Ha Noi";
+        }
+        if (p.contains(" voh ")) return "VOH";
+        if (p.contains(" vov1 ") || p.contains(" thoi su ") || p.contains(" tieng noi viet nam ")) return "VOV1";
+        if (p.contains(" vov2 ") || p.contains(" van hoa ") || p.contains(" xa hoi ")) return "VOV2";
+        if (p.contains(" vov3 ") || p.contains(" am nhac ") || p.contains(" ca nhac ")) return "VOV3";
+        if (p.contains(" vov4 ") || p.contains(" dan toc ")) return "VOV4";
+        if (p.contains(" vov5 ") || p.contains(" doi ngoai ")) return "VOV5";
+        if (p.contains(" vov ")) return "VOV1";
+        return null;
+    }
+
+    // "mở VOV giao thông", "nghe vê ô vê một", "bật VOH" — không có chữ "đài": nhận nếu là tên đài quen thuộc
+    private static final Pattern RADIO_BARE = Pattern.compile("^" + POLITE + WANT + "(?:mở|bật|nghe|phát|cho nghe)" + TO_ME + " (.+?)" + END + "$");
+
     /** Mã màu đèn đế theo tên màu nói ra; null nếu không có màu. */
     static String lightColor(String n) {
         String p = " " + n + " ";
@@ -131,6 +156,10 @@ public final class Commands {
         if (words <= 10) {
             Matcher r = RADIO.matcher(n);
             if (r.matches() && !questiony(r.group(1))) return new Cmd(Type.RADIO, 0, r.group(1).trim());
+        }
+        if (words <= 10) {
+            Matcher rb = RADIO_BARE.matcher(n);
+            if (rb.matches() && radioName(rb.group(1)) != null && !rb.group(1).matches("(?:nhạc|bài).*")) return new Cmd(Type.RADIO, 0, rb.group(1).trim());
         }
         if (words <= 16) {
             Matcher m = PLAY.matcher(n);

@@ -20,7 +20,30 @@ public final class Music {
         public volatile String title;
         public final String q;
         public volatile String url;          // null = chưa lấy link, lấy khi tới lượt phát
+        public volatile String artist = "", thumb = "";
+        public volatile int dur = 0;         // giây, 0 = không rõ
         Item(String title, String q, String url) { this.title = title; this.q = q; this.url = url; }
+        Item meta(String artist, String thumb, int dur) {
+            this.artist = artist == null ? "" : artist; this.thumb = thumb == null ? "" : thumb; this.dur = Math.max(0, dur); return this;
+        }
+        public org.json.JSONObject json() throws org.json.JSONException {
+            return new org.json.JSONObject().put("q", q).put("title", title == null ? "" : title).put("artist", artist).put("thumb", thumb).put("dur", dur);
+        }
+        /** Bài chọn từ danh sách kết quả trên trang điều khiển (chỉ nhận nguồn đã biết). */
+        public static Item from(org.json.JSONObject o) throws Exception {
+            String q = o.optString("q", "");
+            if (!q.matches("(yt|nct):[\\w-]{3,64}")) throw new Exception("Bài không hợp lệ");
+            return new Item(o.optString("title", "Bài hát"), q, null).meta(o.optString("artist"), o.optString("thumb"), o.optInt("dur"));
+        }
+    }
+
+    /** Ảnh bìa của video YouTube (cỡ vừa, 320x180). */
+    static String ytThumb(String id) { return "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg"; }
+
+    /** Tìm để hiện danh sách trên trang điều khiển (chưa lấy link phát). src: youtube | nct. */
+    public List<Item> searchList(String q, String src) throws Exception {
+        if ("nct".equals(src)) return nct.search(q);
+        return yt().search(q, 20);
     }
 
     private static final String[] PIPED_BUILTIN = {
@@ -177,6 +200,7 @@ public final class Music {
         if (it.q.startsWith("yt:")) {
             YouTubeSource.Audio a = yt().audio(it.q.substring(3));
             if (it.title == null || it.title.equals("YouTube")) it.title = a.title;
+            if (it.thumb.isEmpty()) it.thumb = ytThumb(it.q.substring(3));
             // M4A của YouTube là MP4 chia đoạn: Android 5.1 không phát được -> đổi sang AAC ADTS khi chuyển tiếp
             if ("m4a".equals(a.ext)) return Relay.register(a.url, a.headers, "aac", Relay.TRANSMUX);
             return Relay.register(a.url, a.headers, a.ext);
@@ -231,8 +255,10 @@ public final class Music {
 
     /** Tìm đài theo tên (ưu tiên đài Việt Nam, đài đang hoạt động, nhiều người nghe). */
     public Item radio(String name) throws Exception {
+        String canon = Commands.radioName(name);       // "vê ô vê một", "đài giao thông"... -> tên chuẩn
+        if (canon != null) name = canon;
         String vov = vovUrl(name);
-        if (vov != null) return new Item("Radio " + vovName(name), "radio: " + name, vov);
+        if (vov != null) return new Item("Radio " + vovName(name), "radio: " + name, vov).meta("Đài Tiếng nói Việt Nam", "", 0);
         Exception last = null;
         for (int k = 0; k < RADIO_API.length; k++) {
             int h = (goodRadio + k) % RADIO_API.length;

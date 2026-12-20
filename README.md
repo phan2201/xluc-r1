@@ -1,7 +1,20 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.2.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.3.
+
+### Bản 1.9.3
+
+- **Trình phát kiểu AI BOX**: ảnh bìa bài hát (YouTube, NhacCuaTui), tên ca sĩ, thanh thời gian, bài trước / tạm dừng /
+  dừng / bài sau. Tìm bài ra danh sách có ảnh: **Phát** (phát bài đó, các bài sau phát tiếp) hoặc **+** (thêm vào danh
+  sách chờ). Có mục Danh sách chờ, bấm để nhảy bài. Giao diện tối mặc định, nút góc trên đổi sáng / tối.
+- **VOV bằng giọng nói**: hiểu “VOV một / ba / năm”, “vê ô vê”, “đài giao thông (Sài Gòn)”, “đài âm nhạc”, “vê ô hát”,
+  và câu không có chữ “đài” (“mở VOV giao thông”).
+- **Đèn**: thêm Ngẫu nhiên, Xen kẽ 2 màu, Tông ấm, Tông lạnh, Cảnh sát, Hiệu ứng có sẵn của loa (theo mã), tắt đèn ban
+  đêm theo giờ, và **Dò mã** (loa hiện lần lượt từng mã để tìm hiệu ứng có sẵn trong phần mềm loa).
+- **Bài cũ tự phát lại khi bật loa** là do app khác (AI BOX / R1BOX lưu và phát tiếp bài đang nghe). XLUC R1 giờ xin
+  quyền phát âm thanh khi phát (app nhạc chuẩn sẽ tự dừng), báo “Có app khác đang phát nhạc” kèm nút dừng. Nên tắt hẳn
+  app kia: `adb shell pm list packages -3` để xem tên gói, rồi `adb shell pm disable-user --user 0 <tên gói>`.
 
 ### Bản 1.9.2
 

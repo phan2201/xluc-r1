@@ -123,7 +123,7 @@ public final class YouTubeSource {
             StreamInfoItem si = (StreamInfoItem) it;
             if (si.getDuration() <= 0 || si.getDuration() > 20 * 60) continue;     // bỏ video trực tiếp / quá dài
             String id = Music.youtubeId(si.getUrl());
-            if (id != null) out.add(new Music.Item(si.getName(), "yt:" + id, null));
+            if (id != null) out.add(new Music.Item(si.getName(), "yt:" + id, null).meta(si.getUploaderName(), Music.ytThumb(id), (int) si.getDuration()));
             if (out.size() >= max) break;
         }
         if (out.isEmpty()) throw new Exception("Không tìm thấy bài nào trên YouTube cho “" + query + "”");
@@ -139,7 +139,7 @@ public final class YouTubeSource {
         while (page != null) {
             for (StreamInfoItem si : page.getItems()) {
                 String id = Music.youtubeId(si.getUrl());
-                if (id != null) out.add(new Music.Item(si.getName(), "yt:" + id, null));
+                if (id != null) out.add(new Music.Item(si.getName(), "yt:" + id, null).meta(si.getUploaderName(), Music.ytThumb(id), (int) si.getDuration()));
                 if (out.size() >= max) return out;
             }
             Page next = page.getNextPage();

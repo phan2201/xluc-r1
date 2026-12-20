@@ -5,28 +5,54 @@ import android.media.MediaPlayer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Phát nhạc (link trực tiếp, YouTube, Zing MP3, tên bài) có danh sách phát. Tự giảm tiếng khi trợ lý nói. */
+/**
+ * Phát nhạc có danh sách chờ: phát, tạm dừng / tiếp tục, bài trước / bài sau, nhảy tới bài bất kỳ, thêm bài.
+ * Tự giảm tiếng khi trợ lý nói. Xin quyền phát âm thanh (audio focus) để app nhạc khác đang phát tự dừng.
+ */
 public final class Player {
     private final Music music;
+    private AudioManager am;
     private MediaPlayer mp;
     private List<Music.Item> queue = new ArrayList<>();
     private int idx = 0;
     private int gen = 0;                       // tăng mỗi lần đổi bài: bỏ qua sự kiện của bài cũ
     private volatile String title = "";
-    private volatile boolean playing = false;
-    private volatile boolean ducked = false;
+    private volatile boolean playing = false, paused = false, ducked = false;
+    private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
+        @Override public void onAudioFocusChange(int change) { /* không tranh lại: chỉ cần app khác dừng khi ta phát */ }
+    };
 
     public Player(Music music) { this.music = music; }
+
+    void setAudioManager(AudioManager am) { this.am = am; }
 
     /** Tìm và phát (chặn tới khi có link bài đầu). Trả về tên bài. */
     public String playInput(String input) throws Exception {
         List<Music.Item> items = music.resolve(input);
         synchronized (this) {
-            queue = items;
+            queue = new ArrayList<>(items);
             idx = 0;
             start(items.get(0));
         }
         return items.get(0).title + (items.size() > 1 ? " (+" + (items.size() - 1) + " bài tiếp theo)" : "");
+    }
+
+    /** Phát danh sách đã có (từ kết quả tìm trên trang điều khiển), bắt đầu ở bài thứ `from`. */
+    public void playList(List<Music.Item> items, int from) {
+        if (items.isEmpty()) return;
+        synchronized (this) {
+            queue = new ArrayList<>(items);
+            idx = Math.max(0, Math.min(from, items.size() - 1)) - 1;
+        }
+        next();
+    }
+
+    /** Thêm vào cuối danh sách chờ; đang không phát gì thì phát luôn. */
+    public synchronized int enqueue(Music.Item it) {
+        boolean idle = queue.isEmpty() || (!playing && !paused && title.isEmpty());
+        queue.add(it);
+        if (idle) { idx = queue.size() - 2; next(); }
+        return queue.size() - 1 - idx;
     }
 
     /** Phát link có sẵn (giữ cho tương thích). */
@@ -34,9 +60,17 @@ public final class Player {
         try { playInput(url); } catch (Exception e) { L.e("Không phát được", e); }
     }
 
-    public synchronized void next() {
-        if (idx + 1 >= queue.size()) { L.i("Hết danh sách phát"); stop(); return; }
-        idx++;
+    public synchronized void next() { jumpTo(idx + 1); }
+
+    /** Bài trước; đang phát quá 5 giây thì phát lại từ đầu bài hiện tại. */
+    public synchronized void prev() {
+        if (position() > 5000 || idx <= 0) jumpTo(Math.max(0, idx));
+        else jumpTo(idx - 1);
+    }
+
+    public synchronized void jumpTo(int i) {
+        if (i >= queue.size() || i < 0) { L.i("Hết danh sách phát"); stop(); return; }
+        idx = i;
         final Music.Item it = queue.get(idx);
         final int myGen = ++gen;
         stopPlayer();
@@ -54,6 +88,16 @@ public final class Player {
         }, "music-next").start();
     }
 
+    /** Tạm dừng / tiếp tục. Trả về true nếu đang phát sau khi bấm. */
+    public synchronized boolean togglePause() {
+        if (mp == null) return false;
+        try {
+            if (playing) { mp.pause(); playing = false; paused = true; }
+            else if (paused) { requestFocus(); mp.start(); playing = true; paused = false; }
+        } catch (Exception e) { L.e("Tạm dừng lỗi", e); }
+        return playing;
+    }
+
     private void start(final Music.Item it) {
         stopPlayer();
         final int myGen = ++gen;
@@ -67,8 +111,10 @@ public final class Player {
                     synchronized (Player.this) {
                         if (myGen != gen) return;
                         if (ducked) m.setVolume(0.15f, 0.15f);
+                        requestFocus();
                         m.start();
                         playing = true;
+                        paused = false;
                     }
                     L.i("Đang phát: " + it.title);
                 }
@@ -92,8 +138,14 @@ public final class Player {
         }
     }
 
+    private void requestFocus() {
+        try { if (am != null) am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); }
+        catch (Exception ignored) { }
+    }
+
     private void stopPlayer() {
         playing = false;
+        paused = false;
         if (mp != null) {
             try { mp.stop(); } catch (Exception ignored) { }
             try { mp.release(); } catch (Exception ignored) { }
@@ -108,6 +160,7 @@ public final class Player {
         queue = new ArrayList<>();
         idx = 0;
         title = "";
+        try { if (am != null) am.abandonAudioFocus(focus); } catch (Exception ignored) { }
     }
 
     public synchronized void duck(boolean on) {
@@ -119,7 +172,27 @@ public final class Player {
     }
 
     public boolean isPlaying() { return playing; }
+    public boolean isPaused() { return paused; }
     public String title() { return title; }
     public synchronized int remaining() { return Math.max(0, queue.size() - idx - 1); }
     public String url() { return title; }
+    public synchronized int index() { return idx; }
+
+    /** Bài đang phát (null nếu không có). */
+    public synchronized Music.Item current() { return title.isEmpty() || idx < 0 || idx >= queue.size() ? null : queue.get(idx); }
+
+    public synchronized List<Music.Item> queue() { return new ArrayList<>(queue); }
+
+    /** Vị trí đang phát (ms), 0 nếu không rõ. */
+    public synchronized int position() {
+        try { return mp != null && (playing || paused) ? Math.max(0, mp.getCurrentPosition()) : 0; } catch (Exception e) { return 0; }
+    }
+
+    /** Thời lượng (ms): của trình phát, hoặc theo thông tin bài; 0 nếu không rõ (radio, luồng chuyển đổi). */
+    public synchronized int duration() {
+        int d = 0;
+        try { if (mp != null && (playing || paused)) d = mp.getDuration(); } catch (Exception ignored) { }
+        if (d <= 0) { Music.Item c = current(); if (c != null) d = c.dur * 1000; }
+        return Math.max(0, d);
+    }
 }
