@@ -1,0 +1,102 @@
+package vn.r1.troly;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONObject;
+
+/** Cấu hình, lưu trong SharedPreferences. */
+public final class Cfg {
+    public static final String DEFAULT_SYSTEM =
+        "Bạn là trợ lý ảo giọng nói trên một chiếc loa thông minh ở Việt Nam. "
+      + "Câu trả lời của bạn sẽ được đọc thành tiếng qua loa, nên: trả lời bằng tiếng Việt; "
+      + "ngắn gọn, thường 1 đến 3 câu, trừ khi người dùng yêu cầu dài hơn; dùng văn nói tự nhiên, thân thiện; "
+      + "không dùng markdown, gạch đầu dòng, bảng, emoji hay ký hiệu đặc biệt; "
+      + "viết số, ngày giờ và đơn vị theo cách đọc lên nghe tự nhiên. "
+      + "Câu hỏi đến từ nhận dạng giọng nói nên có thể sai chính tả hoặc thiếu chữ: hãy đoán ý hợp lý nhất, "
+      + "nếu thật sự không hiểu thì hỏi lại thật ngắn.";
+
+    // Danh sách khóa: tên, giá trị mặc định
+    static final String[][] KEYS = {
+        {"mode", "xiaozhi"},            // xiaozhi | openai | claude
+        {"xzOtaUrl", "https://api.tenclass.net/xiaozhi/ota/"},
+        {"oaUrl", "https://api.groq.com/openai/v1"},
+        {"oaKey", ""},
+        {"oaModel", ""},                // để trống = tự chọn
+        {"claudeKey", ""},
+        {"claudeModel", "claude-opus-5-5"},
+        {"effort", "low"},
+        {"webSearch", "true"},
+        {"systemPrompt", DEFAULT_SYSTEM},
+        {"sttUrl", "https://api.groq.com/openai/v1/audio/transcriptions"},
+        {"sttKey", ""},
+        {"sttModel", "whisper-large-v3-turbo"},
+        {"ttsMode", "google"},          // google | system
+        {"wakeMode", "false"},
+        {"wakeEngine", "vosk"},         // vosk = ngay trên loa | xiaozhi = máy chủ Xiaozhi nhận dạng (chế độ Xiaozhi) | groq
+        {"wakeConf", "0.45"},           // độ chắc chắn tối thiểu (0..1); thử với mô hình thật: 0.40-0.70 đều 0 nhận nhầm
+        {"wakeWords", "loa ơi, ơi loa"},
+        {"ledOn", "true"},
+        {"ledIdle", "504"},
+        {"ledListening", "501"},
+        {"ledThinking", "505,309,503"},
+        {"ledSpeaking", "204"},
+        {"ledMusic", "309"},
+        {"keepFront", "true"},
+        {"hostName", "xluc-r1"},        // tên mạng: http://xluc-r1.local:8080          // giữ màn hình app ở trên cùng để nhận nút bấm trên đầu loa
+        {"micSource", "1"},             // 1 = MIC, 6 = VOICE_RECOGNITION, 7 = VOICE_COMMUNICATION
+        {"sampleRate", "16000"},
+        {"vadMin", "300"},              // ngưỡng năng lượng tối thiểu để coi là có tiếng nói
+        {"radioUrl", ""},
+        {"musicServer", ""},            // http://IP-máy-tính:8765 (tools/r1-music-server.py)
+        {"musicPiped", "false"},        // dự phòng cuối: máy chủ YouTube công cộng (Piped, hay bị chặn)
+        {"autoUpdate", "true"},         // tự cập nhật khi có bản mới (lúc loa rảnh)
+        {"updateUrl", ""},              // để trống = update.json trên GitHub của app (Updater.REPO)
+    };
+    static final String[] SECRET = {"claudeKey", "sttKey", "oaKey"};
+
+    private final SharedPreferences sp;
+
+    public Cfg(Context c) { sp = c.getSharedPreferences("cfg", Context.MODE_PRIVATE); }
+
+    static String def(String k) {
+        for (String[] kv : KEYS) if (kv[0].equals(k)) return kv[1];
+        return "";
+    }
+
+    public String s(String k) { return sp.getString(k, def(k)); }
+    public boolean b(String k) { return "true".equalsIgnoreCase(s(k)); }
+    public int i(String k) {
+        try { return Integer.parseInt(s(k).trim()); } catch (Exception e) { return Integer.parseInt(def(k)); }
+    }
+
+    static boolean isSecret(String k) {
+        for (String x : SECRET) if (x.equals(k)) return true;
+        return false;
+    }
+
+    /** Xuất cấu hình, che khóa API. */
+    public JSONObject toJson() throws Exception {
+        JSONObject o = new JSONObject();
+        for (String[] kv : KEYS) {
+            String v = s(kv[0]);
+            if (isSecret(kv[0]) && v.length() > 0) {
+                v = "****" + (v.length() > 4 ? v.substring(v.length() - 4) : "");
+            }
+            o.put(kv[0], v);
+        }
+        return o;
+    }
+
+    /** Cập nhật từ JSON; giá trị "****..." của khóa bí mật thì giữ nguyên. */
+    public void update(JSONObject o) {
+        SharedPreferences.Editor ed = sp.edit();
+        for (String[] kv : KEYS) {
+            if (!o.has(kv[0])) continue;
+            String v = String.valueOf(o.opt(kv[0])).trim();
+            if (isSecret(kv[0]) && v.startsWith("****")) continue;
+            if (kv[0].equals("systemPrompt") && v.isEmpty()) v = DEFAULT_SYSTEM;
+            ed.putString(kv[0], v);
+        }
+        ed.apply();
+    }
+}

@@ -1,0 +1,554 @@
+package vn.r1.troly;
+
+import android.app.Notification;
+import android.media.AudioRecord;
+import java.util.Arrays;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioManager;
+import android.net.wifi.WifiManager;
+import android.os.IBinder;
+import android.os.PowerManager;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.json.JSONObject;
+
+/** Dịch vụ chạy nền: web điều khiển, vòng nghe mic, xử lý câu hỏi. */
+public class TroLyService extends Service {
+    public static TroLyService self;
+
+    Cfg cfg;
+    Mic mic;
+    Stt stt;
+    Claude claude;
+    OpenAiChat oa;
+    Speaker speaker;
+    Music music;
+    Player player;
+    Xiaozhi xiaozhi;
+    VoskModel vosk;
+    Led led;
+    Mdns mdns;
+    private WifiManager.MulticastLock mcLock;
+    private WakeVosk wake;
+    private String wakeKey = "";
+    volatile String wakeStatus = "tắt";
+    private volatile boolean cancelReply = false;
+    AudioManager am;
+    private WebServer web;
+    private final ExecutorService brain = Executors.newSingleThreadExecutor();
+    private final Object lock = new Object();
+    private volatile boolean running = true;
+    private volatile boolean listenRequested = false;
+    volatile boolean micPaused = false;
+    volatile String state = "sẵn sàng";
+    volatile String lastQ = "", lastA = "";
+    private PowerManager.WakeLock wl;
+    private WifiManager.WifiLock wifiLock;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        self = this;
+        Crash.install(this);
+        String last = Crash.takeLast(this);
+        if (last != null) L.i("Lần chạy trước app bị lỗi, gửi đoạn này để được sửa:\n" + last);
+        YouTubeSource.checkLastRun(getFilesDir());
+        cfg = new Cfg(this);
+        updater = new Updater(this, cfg);
+        updater.reportLastRun();
+        mic = new Mic(cfg);
+        stt = new Stt(cfg);
+        claude = new Claude(cfg);
+        oa = new OpenAiChat(cfg);
+        speaker = new Speaker(this, cfg);
+        music = new Music(cfg);
+        player = new Player(music);
+        am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        Tls.install();
+        xiaozhi = new Xiaozhi(this, cfg);
+        vosk = new VoskModel(this);
+        led = new Led();
+
+        Notification n = new Notification.Builder(this)
+                .setContentTitle("XLUC R1")
+                .setContentText("Trang điều khiển: cổng " + WebServer.PORT)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .build();
+        startForeground(1, n);
+
+        wl = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "r1troly");
+        wl.acquire();
+        wifiLock = ((WifiManager) getSystemService(WIFI_SERVICE)).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "r1troly");
+        wifiLock.acquire();
+
+        web = new WebServer(this);
+        web.start();
+        Thread t = new Thread(new Runnable() { @Override public void run() { micLoop(); } }, "mic-loop");
+        t.start();
+        new Thread(new Runnable() { @Override public void run() { ledLoop(); } }, "led-loop").start();
+        new Thread(new Runnable() { @Override public void run() { otaLoop(); } }, "ota").start();
+        try {
+            mcLock = ((WifiManager) getSystemService(WIFI_SERVICE)).createMulticastLock("xluc-mdns");
+            mcLock.setReferenceCounted(false);
+            mcLock.acquire();
+        } catch (Exception e) { L.i("Không bật được multicast: " + e.getMessage()); }
+        mdns = new Mdns(cfg.s("hostName"));
+        mdns.start();
+        if (cfg.b("wakeMode") && useVosk()) vosk.prepareAsync();
+        L.i("Đã khởi động (" + cfg.s("mode") + ")");
+        if (isXiaozhiMode()) xiaozhi.prepareAsync();
+    }
+
+    @Override public int onStartCommand(Intent i, int f, int id) { return START_STICKY; }
+
+    Updater updater;
+    private int otaTriedCode = 0, otaTries = 0;
+
+    /** Tự cập nhật: kiểm tra sau 3 phút rồi mỗi 6 tiếng; có bản mới thì đợi loa rảnh rồi cài. */
+    private void otaLoop() {
+        try { Thread.sleep(3 * 60 * 1000L); } catch (InterruptedException e) { return; }
+        while (running) {
+            long wait = 6 * 3600 * 1000L;
+            try {
+                if (cfg.b("autoUpdate") && !updater.url().isEmpty()) {
+                    Updater.Info i = updater.check();
+                    if (updater.hasNewer() && !(otaTriedCode == i.versionCode && otaTries >= 3)) {
+                        L.i("Có bản mới " + i.versionName + ": đợi loa rảnh để tự cập nhật");
+                        while (running && (isBusy() || player.isPlaying())) Thread.sleep(30000);
+                        if (otaTriedCode != i.versionCode) { otaTriedCode = i.versionCode; otaTries = 0; }
+                        otaTries++;
+                        sayAsync("Đang cập nhật phần mềm lên bản " + i.versionName + ". Loa sẽ khởi động lại.");
+                        Thread.sleep(7000);
+                        updater.installLatest();
+                    }
+                }
+            } catch (InterruptedException e) {
+                return;
+            } catch (Throwable e) {
+                L.i("Tự cập nhật: " + e.getMessage());
+                wait = 3600 * 1000L;
+            }
+            try { Thread.sleep(wait); } catch (InterruptedException e) { return; }
+        }
+    }
+
+    @Override public void onDestroy() {
+        running = false;
+        mic.abort = true;
+        web.stop();
+        if (mdns != null) mdns.stop();
+        if (mcLock != null && mcLock.isHeld()) mcLock.release();
+        player.stop();
+        speaker.stop();
+        if (wl.isHeld()) wl.release();
+        if (wifiLock.isHeld()) wifiLock.release();
+        super.onDestroy();
+    }
+
+    /** Yêu cầu nghe một câu (nút "Nghe" trên web hoặc API). */
+    public boolean isXiaozhiMode() { return "xiaozhi".equals(cfg.s("mode")); }
+
+    /** Gọi sau khi lưu cài đặt. */
+    public void onConfigChanged() {
+        if (isXiaozhiMode()) xiaozhi.prepareAsync();
+        if (cfg.b("wakeMode") && useVosk()) vosk.prepareAsync();
+        led.forget();
+        mic.abort = true;                 // vòng nghe đọc lại cài đặt (từ đánh thức, độ nhạy...)
+        if (mdns != null && !mdns.host().equals(new Mdns(cfg.s("hostName")).host())) {
+            mdns.stop();
+            mdns = new Mdns(cfg.s("hostName"));
+            mdns.start();
+        }
+        synchronized (lock) { lock.notifyAll(); }
+    }
+
+    /** Loa đang nghe / nghĩ / nói (bấm nút lúc này = dừng). */
+    public boolean isBusy() { return xiaozhi.isActive() || listenRequested || !"sẵn sàng".equals(state); }
+
+    /** Nút mic trên trang web: đang bận thì dừng, rảnh thì nghe. */
+    public void toggleListen() { if (isBusy()) stopAll(); else requestListen(); }
+
+    /** Nút trên đầu loa (KEYCODE_PHICOMM_OK): bận thì dừng; đang phát nhạc thì tắt nhạc; rảnh thì nghe. */
+    public void hardwareButton() {
+        if (isBusy()) { L.i("Nút trên loa: dừng"); stopAll(); }
+        else if (player.isPlaying()) { L.i("Nút trên loa: tắt nhạc"); player.stop(); }
+        else { L.i("Nút trên loa: nghe"); requestListen(); }
+    }
+
+    /** Dừng nghe, dừng nói, kết thúc phiên Xiaozhi. */
+    public void stopAll() {
+        listenRequested = false;
+        cancelReply = true;
+        mic.abort = true;
+        xiaozhi.endSession();
+        speaker.stop();
+        player.duck(false);
+        state = "sẵn sàng";
+        synchronized (lock) { lock.notifyAll(); }
+    }
+
+    public void requestListen() {
+        if (xiaozhi.isActive()) { xiaozhi.bargeIn(); return; }
+        listenRequested = true;
+        mic.abort = true;              // ngắt lượt chờ từ đánh thức hiện tại để nghe ngay
+        synchronized (lock) { lock.notifyAll(); }
+    }
+
+    private void micLoop() {
+        while (running) {
+            try {
+                mic.abort = false;             // requestListen() đặt lại true nếu người dùng bấm Nghe ngay sau đây
+                if (micPaused || (!listenRequested && !cfg.b("wakeMode"))) {
+                    synchronized (lock) { lock.wait(1000); }
+                    continue;
+                }
+                boolean manual = listenRequested;
+                listenRequested = false;
+                if (!manual && "xiaozhi".equals(cfg.s("wakeEngine")) && isXiaozhiMode()) {
+                    if (!xiaozhiWake()) continue;         // không có từ đánh thức trong câu vừa nghe
+                    manual = true;
+                } else if (!manual && useVosk()) {
+                    if (!waitWakeVosk()) continue;        // bị ngắt (bấm nút, đổi cài đặt) hoặc mô hình chưa sẵn sàng
+                    manual = true;                        // nghe thấy "loa ơi": xử lý như bấm nút
+                }
+                if (isXiaozhiMode()) { xiaozhiTurn(manual); continue; }
+                if (manual) {
+                    state = "đang nghe";
+                    player.duck(true);
+                    speaker.beep(true);
+                }
+                byte[] wav = mic.recordUtterance(manual ? 7000 : 15000, 900, 12000);
+                if (wav == null) {
+                    if (manual && !listenRequested) {
+                        L.i("Không nghe thấy tiếng nói");
+                        speaker.beep(false);
+                        state = "sẵn sàng";
+                        player.duck(false);
+                    }
+                    continue;
+                }
+                if (manual) speaker.beep(false);
+                state = "đang nhận dạng";
+                String text;
+                try { text = stt.transcribe(wav); }
+                catch (Exception e) {
+                    L.e("Nhận dạng giọng nói", e);
+                    if (manual) runAndWait("Lỗi nhận dạng giọng nói. Hãy kiểm tra khóa API trong cài đặt.", true);
+                    state = "sẵn sàng";
+                    continue;
+                }
+                L.i("Nghe được: " + text);
+                if (manual) {
+                    if (text.isEmpty()) { state = "sẵn sàng"; player.duck(false); continue; }
+                    runAndWait(text, false);
+                } else {
+                    String rest = afterWakeWord(text);
+                    if (rest == null) { state = "sẵn sàng"; continue; }
+                    L.i("Đã gọi từ đánh thức");
+                    if (rest.length() < 2) listenRequested = true;   // chỉ gọi tên: bíp và nghe câu tiếp theo
+                    else runAndWait(rest, false);
+                }
+            } catch (Throwable e) {
+                L.e("Vòng nghe", e);
+                try { Thread.sleep(1000); } catch (InterruptedException ignored) { }
+            }
+        }
+    }
+
+    /**
+     * Chờ từ đánh thức bằng Vosk ngay trên loa. Trả về true khi nghe thấy; false khi bị ngắt
+     * (bấm nút, tắt chế độ, đổi cài đặt) hoặc mô hình chưa sẵn sàng.
+     */
+    private boolean waitWakeVosk() throws Exception {
+        if (!vosk.ready()) {
+            vosk.prepareAsync();
+            wakeStatus = vosk.status;
+            synchronized (lock) { lock.wait(2000); }
+            return false;
+        }
+        String words = cfg.s("wakeWords");
+        float conf = wakeConf();
+        if (wake == null || !words.equals(wakeKey)) {
+            if (wake != null) wake.close();
+            wake = new WakeVosk(vosk.model(), Arrays.asList(words.split(",")), conf);
+            wakeKey = words;
+        }
+        wake.setMinConf(conf);
+        wake.reset();
+        AudioRecord ar = mic.openAt(16000);
+        if (ar == null) { wakeStatus = "không mở được mic"; Thread.sleep(3000); return false; }
+        short[] buf = new short[1600];                    // 100 ms
+        wakeStatus = "đang chờ “" + words.split(",")[0].trim() + "”";
+        try {
+            ar.startRecording();
+            while (running && cfg.b("wakeMode") && useVosk()
+                    && !listenRequested && !micPaused && !mic.abort) {
+                int n = ar.read(buf, 0, buf.length);
+                if (n <= 0) { L.i("Mic trả về " + n); break; }
+                if (state.contains("nói")) continue;      // loa đang nói: không nghe chính mình
+                mic.lastLevel = Mic.rms(buf, n);
+                String hit = wake.feed(buf, n);
+                if (hit != null) { L.i("Nghe thấy từ đánh thức: " + hit); return true; }
+            }
+        } finally {
+            try { ar.stop(); } catch (Exception ignored) { }
+            ar.release();
+        }
+        return false;
+    }
+
+    private String wakeStatusText() {
+        if (!cfg.b("wakeMode")) return "tắt";
+        if (useVosk()) return vosk.ready() ? wakeStatus : vosk.status;
+        if ("xiaozhi".equals(cfg.s("wakeEngine"))) return wakeStatus;
+        return "dùng Groq";
+    }
+
+    private boolean useVosk() {
+        String e = cfg.s("wakeEngine");
+        return "vosk".equals(e) || ("xiaozhi".equals(e) && !isXiaozhiMode());   // Xiaozhi chỉ dùng được ở chế độ Xiaozhi
+    }
+
+    /**
+     * Từ đánh thức nhờ máy chủ Xiaozhi (cách R1BOX làm): ghi câu vừa nói, gửi lên máy chủ nhận dạng.
+     * true = chỉ gọi tên, cần nghe câu lệnh; false = không có từ đánh thức, hoặc đã trả lời luôn câu lệnh.
+     */
+    private boolean xiaozhiWake() throws Exception {
+        if (!xiaozhi.isReady()) { wakeStatus = "chờ Xiaozhi sẵn sàng"; synchronized (lock) { lock.wait(3000); } return false; }
+        wakeStatus = "đang nghe (máy chủ Xiaozhi nhận dạng)";
+        byte[] wav = mic.recordUtterance(15000, 700, 6000);
+        if (wav == null) return false;
+        int r = xiaozhi.runPassive(wavTo16k(wav), cfg.s("wakeWords"));
+        if (r == 2) state = "sẵn sàng";
+        return r == 1;
+    }
+
+    /** WAV (16-bit mono, tần số bất kỳ) -> PCM 16 kHz. */
+    static short[] wavTo16k(byte[] wav) {
+        int rate = (wav[24] & 0xff) | (wav[25] & 0xff) << 8 | (wav[26] & 0xff) << 16 | (wav[27] & 0xff) << 24;
+        short[] s = new short[(wav.length - 44) / 2];
+        for (int i = 0; i < s.length; i++) s[i] = (short) ((wav[44 + 2 * i] & 0xff) | (wav[45 + 2 * i] << 8));
+        return Speaker.resample(s, rate, 16000);
+    }
+
+    private float wakeConf() {
+        try { return Math.max(0f, Math.min(1f, Float.parseFloat(cfg.s("wakeConf").trim()))); }
+        catch (Exception e) { return 0.45f; }
+    }
+
+    /** Đèn LED theo trạng thái loa; giữ màn hình app ở trên cùng để nhận nút bấm trên đầu loa. */
+    private void ledLoop() {
+        long lastFront = 0;
+        boolean wasOn = cfg.b("ledOn");
+        while (running) {
+            try {
+                boolean on = cfg.b("ledOn");
+                if (on) led.show(cfg.s("led" + ledState()), false);
+                else if (wasOn) led.show("505", true);    // vừa tắt tính năng đèn: tắt hết đèn
+                wasOn = on;
+                long now = System.currentTimeMillis();
+                if (cfg.b("keepFront") && !MainActivity.visible && now - lastFront > 30000) {
+                    lastFront = now;
+                    try {
+                        startActivity(new Intent(this, MainActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                    } catch (Exception e) { L.i("Không mở được màn hình app: " + e.getMessage()); }
+                }
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Throwable e) {
+                L.e("Đèn LED", e);
+                try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
+            }
+        }
+    }
+
+    String ledState() {
+        String s = (xiaozhi.isActive() ? xiaozhi.status : state).toLowerCase();
+        if (s.contains("nói")) return "Speaking";
+        if (s.contains("nghe") && !s.contains("nhận")) return "Listening";
+        if (xiaozhi.isActive() || !s.equals("sẵn sàng")) return "Thinking";
+        if (player.isPlaying()) return "Music";
+        return "Idle";
+    }
+
+    private boolean warnedNoStt = false;
+
+    /** Một lượt ở chế độ Xiaozhi: bấm nút thì vào phiên ngay; chế độ từ đánh thức thì nghe tên trước. */
+    private void xiaozhiTurn(boolean manual) throws Exception {
+        if (manual) {
+            xiaozhi.runSession(null);
+            state = "sẵn sàng";
+            return;
+        }
+        // Từ đánh thức ở chế độ Xiaozhi cần dịch vụ nhận dạng giọng nói (Groq) để nhận ra tên gọi
+        if (cfg.s("sttKey").isEmpty()) {
+            if (!warnedNoStt) { L.i("Từ đánh thức cần khóa nhận dạng giọng nói (Groq). Tạm dùng nút Nghe."); warnedNoStt = true; }
+            synchronized (lock) { lock.wait(5000); }
+            return;
+        }
+        warnedNoStt = false;
+        byte[] wav = mic.recordUtterance(15000, 900, 8000);
+        if (wav == null) return;
+        String text = stt.transcribe(wav);
+        String rest = afterWakeWord(text);
+        if (rest == null) return;
+        L.i("Đã gọi từ đánh thức: " + text);
+        xiaozhi.runSession(rest.length() < 2 ? null : rest);
+        state = "sẵn sàng";
+    }
+
+    private void runAndWait(final String text, final boolean sayOnly) {
+        Future<String> f = brain.submit(new Callable<String>() {
+            @Override public String call() { return sayOnly ? sayNow(text) : handle(text); }
+        });
+        try { f.get(); } catch (Exception ignored) { }
+    }
+
+    /** Gửi câu hỏi dạng chữ (từ web), chờ trả lời. */
+    public String askAndWait(final String text) throws Exception {
+        return brain.submit(new Callable<String>() {
+            @Override public String call() { return handle(text); }
+        }).get();
+    }
+
+    public void sayAsync(final String text) {
+        brain.submit(new Callable<String>() {
+            @Override public String call() { return sayNow(text); }
+        });
+    }
+
+    private String sayNow(String text) {
+        state = "đang nói";
+        player.duck(true);
+        speaker.say(text);
+        player.duck(false);
+        state = "sẵn sàng";
+        return text;
+    }
+
+    /** Xử lý một câu: lệnh điều khiển cục bộ trước, còn lại hỏi Claude. */
+    String handle(String text) {
+        cancelReply = false;
+        lastQ = text;
+        String answer = localCommand(text);
+        if (answer == null && isXiaozhiMode()) {
+            state = "đang hỏi Xiaozhi";
+            String a = xiaozhi.runSession(text);      // máy chủ Xiaozhi tự đọc câu trả lời
+            state = "sẵn sàng";
+            lastA = a;
+            return a.isEmpty() ? "(Không nhận được câu trả lời)" : a;
+        }
+        if (answer == null) {
+            state = "đang suy nghĩ";
+            player.duck(true);
+            try {
+                answer = "openai".equals(cfg.s("mode")) ? oa.ask(text) : claude.ask(text);
+            } catch (Exception e) {
+                L.e("Claude", e);
+                answer = "Xin lỗi, mình không kết nối được tới trợ lý. " + shortErr(e);
+            }
+        }
+        lastA = answer;
+        L.i("Trả lời: " + answer);
+        if (cancelReply) { L.i("Đã dừng: không đọc câu trả lời"); state = "sẵn sàng"; player.duck(false); return answer; }
+        sayNow(answer);
+        return answer;
+    }
+
+    private static String shortErr(Exception e) {
+        String m = String.valueOf(e.getMessage());
+        if (m.contains("401")) return "Khóa API không đúng.";
+        if (m.contains("429")) return "Hết hạn mức, thử lại sau.";
+        if (m.contains("Chưa nhập")) return m + ".";
+        if (m.contains("Không tìm thấy model")) return "Không tìm thấy model phù hợp.";
+        return "Hãy xem nhật ký trên trang web.";
+    }
+
+    String afterWakeWord(String text) { return Commands.afterWakeWord(text, cfg.s("wakeWords")); }
+
+    /** Lệnh điều khiển ngay trên loa. Trả về câu xác nhận, hoặc null nếu không phải lệnh. */
+    String localCommand(String text) {
+        Commands.Cmd c = Commands.parse(text);
+        if (c == null) return null;
+        L.i("Lệnh trên loa: " + c);
+        switch (c.type) {
+            case STOP: player.stop(); return "Đã dừng.";
+            case VOLUME_SET: setVolume(c.value); return "Âm lượng " + getVolume() + " phần trăm.";
+            case VOLUME_UP: setVolume(getVolume() + c.value); return "Đã tăng âm lượng.";
+            case VOLUME_DOWN: setVolume(getVolume() - c.value); return "Đã giảm âm lượng.";
+            case RESET: claude.reset(); oa.reset(); return "Được, mình bắt đầu cuộc trò chuyện mới.";
+            case MUSIC: {
+                String u = cfg.s("radioUrl");
+                if (u.isEmpty()) return "Bạn chưa cài nhạc mặc định trên trang web. Hãy nói, ví dụ: mở bài Lạc trôi.";
+                playAsync(u);
+                return "Đang mở nhạc.";
+            }
+            case PLAY: playAsync(c.query); return "Đang tìm bài " + c.query + ".";
+            case RADIO: playAsync("radio: " + c.query); return "Đang mở đài " + c.query + ".";
+            case NEXT: player.next(); return "Chuyển bài.";
+            default: return null;
+        }
+    }
+
+    /** Tìm và phát nhạc ở luồng riêng (tìm trên YouTube / Zing có thể mất vài giây). */
+    public void playAsync(final String input) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    String t = player.playInput(input);
+                    L.i("Đã tìm thấy: " + t);
+                } catch (Throwable e) {
+                    L.e("Không mở được nhạc \"" + input + "\"", e);
+                    sayAsync("Không mở được bài này. " + String.valueOf(e.getMessage()).replaceAll("https?://\\S+", ""));
+                }
+            }
+        }, "music-play").start();
+    }
+
+    public int getVolume() {
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        return Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+    }
+
+    public void setVolume(int pct) {
+        pct = Math.max(0, Math.min(100, pct));
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(pct * max / 100f), 0);
+    }
+
+    public JSONObject status() throws Exception {
+        return new JSONObject()
+                .put("ip", Net.ip())
+                .put("port", WebServer.port)
+                .put("state", xiaozhi.isActive() ? xiaozhi.status : state)
+                .put("volume", getVolume())
+                .put("music", player.isPlaying())
+                .put("musicUrl", player.title())
+                .put("queue", player.remaining())
+                .put("musicServer", !cfg.s("musicServer").trim().isEmpty())
+                .put("busy", isBusy())
+                .put("wakeStatus", wakeStatusText())
+                .put("led", led.available)
+                .put("front", MainActivity.visible)
+                .put("host", mdns != null ? mdns.host() : "")
+                .put("micRate", mic.lastRate)
+                .put("micLevel", mic.lastLevel)
+                .put("wakeMode", cfg.b("wakeMode"))
+                .put("mode", cfg.s("mode"))
+                .put("xzStatus", xiaozhi.status)
+                .put("xzCode", xiaozhi.activationCode)
+                .put("deviceId", xiaozhi.deviceId())
+                .put("oaModel", oa.currentModel())
+                .put("lastQ", lastQ)
+                .put("lastA", lastA)
+                .put("tls", Tls.tlsInfo)
+                .put("version", updater.currentName());
+    }
+}

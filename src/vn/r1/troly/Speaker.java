@@ -1,0 +1,345 @@
+package vn.r1.troly;
+
+import android.content.Context;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.media.MediaPlayer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import java.io.File;
+import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import java.net.HttpURLConnection;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+/** Đọc văn bản tiếng Việt (Google TTS hoặc TTS của hệ thống), phát tiếng bíp, phát file WAV. */
+public final class Speaker {
+    private final Context ctx;
+    private final Cfg cfg;
+    private final ExecutorService dl = Executors.newFixedThreadPool(2);
+    private TextToSpeech sys;
+    private volatile boolean sysReady = false;
+    private volatile boolean stopFlag = false;
+    private volatile MediaPlayer current;
+
+    public Speaker(Context ctx, Cfg cfg) {
+        this.ctx = ctx;
+        this.cfg = cfg;
+        try {
+            sys = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
+                @Override public void onInit(int st) {
+                    if (st == TextToSpeech.SUCCESS) {
+                        int r = sys.setLanguage(new Locale("vi", "VN"));
+                        sysReady = r >= TextToSpeech.LANG_AVAILABLE;
+                        L.i("TTS hệ thống: " + (sysReady ? "có tiếng Việt" : "không có tiếng Việt"));
+                    }
+                }
+            });
+        } catch (Exception e) { L.e("Không khởi tạo được TTS hệ thống", e); }
+    }
+
+    public void stop() {
+        stopFlag = true;
+        MediaPlayer mp = current;
+        if (mp != null) try { mp.stop(); } catch (Exception ignored) { }
+        if (sys != null) sys.stop();
+    }
+
+    /** Đọc và chờ đến khi đọc xong. */
+    public void say(String text) {
+        text = clean(text);
+        if (text.isEmpty()) return;
+        stopFlag = false;
+        if ("system".equals(cfg.s("ttsMode")) && sysReady) { saySystem(text); return; }
+        try { sayGoogle(text); }
+        catch (Exception e) {
+            L.e("Google TTS lỗi", e);
+            if (sysReady) saySystem(text);
+        }
+    }
+
+    /** Bỏ ký hiệu markdown để đọc cho tự nhiên. */
+    static String clean(String t) {
+        return t.replaceAll("\\[(\\d+)\\]", "")
+                .replaceAll("https?://\\S+", "")
+                .replaceAll("[*#`_>|~]", "")
+                .replaceAll("(?m)^\\s*[-•]\\s+", "")
+                .replaceAll("\\s*\\n+\\s*", ". ")
+                .replaceAll("\\.\\s*\\.", ".")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
+    }
+
+    private void saySystem(String text) {
+        final CountDownLatch done = new CountDownLatch(1);
+        sys.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) { }
+            @Override public void onDone(String id) { done.countDown(); }
+            @Override public void onError(String id) { done.countDown(); }
+        });
+        sys.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.nanoTime());
+        try { done.await(120, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+    }
+
+    /** Chia câu thành đoạn ≤ 180 ký tự, tải trước đoạn kế tiếp trong lúc đang phát. */
+    private void sayGoogle(String text) throws Exception {
+        List<String> parts = split(text, 180);
+        List<Future<File>> files = new ArrayList<>();
+        for (int i = 0; i < parts.size(); i++) {
+            final String p = parts.get(i);
+            final int idx = i;
+            files.add(dl.submit(new Callable<File>() {
+                @Override public File call() throws Exception { return fetchGoogle(p, idx); }
+            }));
+        }
+        for (Future<File> f : files) {
+            if (stopFlag) break;
+            File file = f.get(45, TimeUnit.SECONDS);
+            playFile(file.getAbsolutePath());
+            file.delete();
+        }
+    }
+
+    private static final String[] TTS_HOSTS = System.getProperty("r1.ttsHosts") != null   // đổi được khi kiểm thử
+        ? System.getProperty("r1.ttsHosts").split(",")
+        : new String[]{
+            "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&ttsspeed=1&q=",
+            "https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&ttsspeed=1&q=",
+        };
+    private volatile int goodHost = 0;     // máy chủ dùng được lần gần nhất thì thử trước
+
+    private File fetchGoogle(String text, int idx) throws Exception {
+        Exception last = null;
+        Net.Resp r = null;
+        for (int k = 0; k < TTS_HOSTS.length && r == null; k++) {
+            int h = (goodHost + k) % TTS_HOSTS.length;
+            try {
+                HttpURLConnection c = Net.open(TTS_HOSTS[h] + URLEncoder.encode(text, "UTF-8"), "GET");
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                Net.Resp x = Net.send(c, null, 6000, 15000);
+                if (x.code != 200 || x.body.length < 100) throw new Exception("Google TTS trả về " + x.code);
+                r = x;
+                goodHost = h;
+            } catch (Exception e) {
+                last = e;
+                L.i("Google TTS máy chủ " + (h + 1) + " lỗi: " + e);
+            }
+        }
+        if (r == null) throw last;
+        File f = new File(ctx.getCacheDir(), "tts_" + System.nanoTime() + "_" + idx + ".mp3");
+        FileOutputStream fo = new FileOutputStream(f);
+        fo.write(r.body);
+        fo.close();
+        return f;
+    }
+
+    static List<String> split(String text, int max) {
+        List<String> out = new ArrayList<>();
+        String[] sentences = text.split("(?<=[.!?;:,])\\s+");
+        StringBuilder cur = new StringBuilder();
+        for (String s : sentences) {
+            while (s.length() > max) {                       // câu quá dài: cắt ở khoảng trắng
+                int cut = s.lastIndexOf(' ', max);
+                if (cut <= 0) cut = max;
+                flush(out, cur);
+                out.add(s.substring(0, cut).trim());
+                s = s.substring(cut).trim();
+            }
+            if (cur.length() + s.length() + 1 > max) flush(out, cur);
+            if (cur.length() > 0) cur.append(' ');
+            cur.append(s);
+        }
+        flush(out, cur);
+        return out;
+    }
+    private static void flush(List<String> out, StringBuilder cur) {
+        if (cur.toString().trim().length() > 0) out.add(cur.toString().trim());
+        cur.setLength(0);
+    }
+
+    /** Đọc câu chữ bằng Google TTS rồi trả về âm thanh PCM 16 kHz mono (để gửi lên Xiaozhi như giọng nói). */
+    public short[] textToPcm16k(String text) throws Exception {
+        List<String> parts = split(clean(text), 180);
+        ByteArrayOutputStream all = new ByteArrayOutputStream();
+        for (int i = 0; i < parts.size(); i++) {
+            File f = fetchGoogle(parts.get(i), 900 + i);
+            try {
+                int[] rate = new int[1];
+                short[] pcm = decodeToMono(f.getAbsolutePath(), rate);
+                short[] r16 = resample(pcm, rate[0], 16000);
+                byte[] b = new byte[r16.length * 2];
+                ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(r16);
+                all.write(b, 0, b.length);
+            } finally { f.delete(); }
+        }
+        byte[] b = all.toByteArray();
+        short[] out = new short[b.length / 2];
+        ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(out);
+        if (out.length < 1600) throw new Exception("Âm thanh tạo ra quá ngắn");
+        return out;
+    }
+
+    /** Giải mã file nén (mp3...) thành PCM 16-bit mono bằng MediaCodec. */
+    static short[] decodeToMono(String path, int[] rateOut) throws Exception {
+        MediaExtractor ex = new MediaExtractor();
+        ex.setDataSource(path);
+        MediaFormat fmt = null;
+        for (int i = 0; i < ex.getTrackCount(); i++) {
+            MediaFormat f = ex.getTrackFormat(i);
+            if (f.getString(MediaFormat.KEY_MIME).startsWith("audio/")) { ex.selectTrack(i); fmt = f; break; }
+        }
+        if (fmt == null) { ex.release(); throw new Exception("File không có âm thanh"); }
+        int rate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+        int ch = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+        MediaCodec dec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME));
+        dec.configure(fmt, null, null, 0);
+        dec.start();
+        ByteBuffer[] inBufs = dec.getInputBuffers();
+        ByteBuffer[] outBufs = dec.getOutputBuffers();
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+        boolean inEos = false, outEos = false;
+        long deadline = System.currentTimeMillis() + 15000;
+        try {
+            while (!outEos && System.currentTimeMillis() < deadline) {
+                if (!inEos) {
+                    int ii = dec.dequeueInputBuffer(10000);
+                    if (ii >= 0) {
+                        ByteBuffer b = inBufs[ii];
+                        b.clear();
+                        int n = ex.readSampleData(b, 0);
+                        if (n < 0) { dec.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inEos = true; }
+                        else { dec.queueInputBuffer(ii, 0, n, ex.getSampleTime(), 0); ex.advance(); }
+                    }
+                }
+                int oi = dec.dequeueOutputBuffer(info, 10000);
+                if (oi >= 0) {
+                    ByteBuffer ob = outBufs[oi];
+                    byte[] chunk = new byte[info.size];
+                    ob.position(info.offset);
+                    ob.limit(info.offset + info.size);
+                    ob.get(chunk);
+                    pcm.write(chunk, 0, chunk.length);
+                    dec.releaseOutputBuffer(oi, false);
+                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outEos = true;
+                } else if (oi == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) {
+                    outBufs = dec.getOutputBuffers();
+                } else if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    MediaFormat of = dec.getOutputFormat();
+                    rate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                    ch = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                }
+            }
+        } finally {
+            try { dec.stop(); } catch (Exception ignored) { }
+            dec.release();
+            ex.release();
+        }
+        byte[] b = pcm.toByteArray();
+        short[] s = new short[b.length / 2];
+        ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s);
+        rateOut[0] = rate;
+        if (ch <= 1) return s;
+        short[] mono = new short[s.length / ch];
+        for (int i = 0; i < mono.length; i++) {
+            int sum = 0;
+            for (int c = 0; c < ch; c++) sum += s[i * ch + c];
+            mono[i] = (short) (sum / ch);
+        }
+        return mono;
+    }
+
+    /** Đổi tần số mẫu (nội suy tuyến tính). */
+    static short[] resample(short[] in, int from, int to) {
+        if (from == to || in.length == 0) return in;
+        int n = (int) ((long) in.length * to / from);
+        short[] out = new short[n];
+        double step = (double) from / to;
+        for (int i = 0; i < n; i++) {
+            double pos = i * step;
+            int j = (int) pos;
+            double fr = pos - j;
+            int a = in[Math.min(j, in.length - 1)], b = in[Math.min(j + 1, in.length - 1)];
+            out[i] = (short) Math.round(a + (b - a) * fr);
+        }
+        return out;
+    }
+
+    /** Phát một file âm thanh và chờ phát xong. */
+    public void playFile(String path) {
+        final CountDownLatch done = new CountDownLatch(1);
+        MediaPlayer mp = new MediaPlayer();
+        current = mp;
+        try {
+            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            mp.setDataSource(path);
+            mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(MediaPlayer m) { done.countDown(); }
+            });
+            mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                @Override public boolean onError(MediaPlayer m, int w, int e) { done.countDown(); return true; }
+            });
+            mp.prepare();
+            mp.start();
+            while (!stopFlag && !done.await(200, TimeUnit.MILLISECONDS)) { }
+        } catch (Exception e) {
+            L.e("Không phát được âm thanh", e);
+        } finally {
+            current = null;
+            try { mp.release(); } catch (Exception ignored) { }
+        }
+    }
+
+    public void playWav(byte[] wav) {
+        try {
+            File f = new File(ctx.getCacheDir(), "mictest.wav");
+            FileOutputStream fo = new FileOutputStream(f);
+            fo.write(wav);
+            fo.close();
+            stopFlag = false;
+            playFile(f.getAbsolutePath());
+        } catch (Exception e) { L.e("Không phát lại được bản ghi", e); }
+    }
+
+    /** Tiếng bíp báo hiệu: high = bắt đầu nghe, thấp = đã nghe xong. */
+    public void beep(boolean high) {
+        int rate = 22050, ms = 120;
+        int n = rate * ms / 1000;
+        short[] s = new short[n];
+        double f = high ? 1046 : 660;
+        for (int i = 0; i < n; i++) {
+            double env = Math.min(1.0, Math.min(i, n - i) / (rate * 0.01));
+            s[i] = (short) (Math.sin(2 * Math.PI * f * i / rate) * 9000 * env);
+        }
+        AudioTrack t = null;
+        try {
+            // Kiểu luồng (MODE_STREAM) chạy trên mọi máy; kiểu tĩnh có máy không hỗ trợ
+            int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            t = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, n * 2), AudioTrack.MODE_STREAM);
+            t.play();
+            t.write(s, 0, n);
+            Thread.sleep(ms + 80);
+            t.stop();
+        } catch (Exception e) {
+            L.e("Không phát được tiếng bíp", e);
+        } finally {
+            if (t != null) t.release();
+        }
+    }
+}

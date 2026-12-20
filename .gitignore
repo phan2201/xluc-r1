@@ -1,0 +1,16 @@
+# Khóa ký app: TUYỆT ĐỐI không đưa lên GitHub (ai có khóa là làm được bản "cập nhật" giả cho loa)
+keystore.jks
+*.jks
+*.keystore
+# File build, gói cài đặt (đăng ở GitHub Releases)
+build/
+*.apk
+*.idsig
+*.zip
+goi/
+HuongDan_*.docx
+# Thư viện Android SDK (tải bằng tools/fetch-sdk.sh) và thư viện kiểm thử (Maven tự tải)
+tools/android/android-*.jar
+robotest/target/
+robotest/robo-deps/
+__pycache__/

@@ -1,0 +1,123 @@
+package vn.r1.troly;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.vosk.Model;
+import org.vosk.Recognizer;
+
+/**
+ * Nhận từ đánh thức ngay trên loa bằng Vosk (mô hình tiếng Việt), không cần mạng, không cần khóa API.
+ * Bộ nhận chỉ được phép nghe ra các cụm từ đánh thức hoặc "[unk]" (từ lạ), nên chạy nhẹ và ít nhận nhầm.
+ * Không phụ thuộc Android: kiểm thử được trên máy tính với thư viện Vosk bản desktop.
+ */
+public final class WakeVosk {
+    private final Recognizer rec;
+    private final List<String[]> phrases = new ArrayList<>();
+    private volatile float minConf;
+
+    /**
+     * @param phrases các cụm từ đánh thức (ví dụ "loa ơi"); từ không có trong mô hình sẽ bị bỏ qua
+     * @param minConf độ chắc chắn tối thiểu 0..1 (cao = khó đánh thức nhầm hơn, nhưng phải nói rõ hơn)
+     */
+    public WakeVosk(Model model, List<String> phrases, float minConf) throws java.io.IOException {
+        StringBuilder g = new StringBuilder("[");
+        for (String p : phrases) {
+            String n = norm(p);
+            if (n.isEmpty()) continue;
+            this.phrases.add(n.split(" "));
+            g.append(jsonStr(n)).append(',');
+        }
+        // Từ nhiễu: câu nói thường bị "ép" thành các từ này thay vì thành từ đánh thức (thử với mô hình thật:
+        // không có từ nhiễu thì 4/6 câu thường bị nhận nhầm; có từ nhiễu thì 0/24). Bỏ các từ nghe giống "loa"/"ơi".
+        for (String w : FILLER.split(" ")) {
+            if (w.isEmpty() || NEAR.contains(" " + w + " ") || inPhrases(w)) continue;
+            g.append(jsonStr(w)).append(',');
+        }
+        g.append("\"[unk]\"]");
+        this.minConf = minConf;
+        rec = new Recognizer(model, 16000f, g.toString());
+        rec.setWords(true);
+        try {   // báo kết quả nhanh sau khi ngừng nói (hàm có từ Vosk 0.3.47; bản cũ thì bỏ qua)
+            Recognizer.class.getMethod("setEndpointerDelays", float.class, float.class, float.class).invoke(rec, 5.0f, 0.35f, 6.0f);
+        } catch (Throwable ignored) { }
+    }
+
+    static final String FILLER = "và của có không được người một những cho này đã với các trong để khi thì như ra rồi đi về làm nói biết "
+        + "muốn cần nên phải sẽ đang còn hay nhưng mà vì nếu thế nào gì đâu sao bao nhiêu ai ở đây đó kia nay mai hôm ngày giờ phút năm tháng "
+        + "tôi bạn anh chị em ông bà cô chú con cháu mình nó họ chúng ta trời đẹp quá thật nghe xem mở bật tắt bài hát nhạc trôi xin chào "
+        + "cám ơn cảm vâng dạ ừ à ạ nhé nha ô ôi a ừm kìa gà mèo chó nhà cửa xe đường nước cơm ăn uống ngủ học vui buồn tốt xấu nhỏ "
+        + "to cao thấp mới cũ nhanh chậm nóng lạnh mưa nắng gió thời tiết tin tức hà nội sài gòn việt nam hai ba bốn sáu bảy tám chín";
+    static final String NEAR = " là lại lá lo lời mười hơi tươi chơi vui lớn loại lắm la lòa ";
+
+    private boolean inPhrases(String w) {
+        for (String[] p : phrases) for (String x : p) if (x.equals(w)) return true;
+        return false;
+    }
+
+    public void setMinConf(float c) { minConf = c; }
+
+    /** Cho âm thanh PCM 16 kHz vào. Trả về cụm từ đánh thức nghe được, hoặc null. */
+    public String feed(short[] pcm, int n) {
+        if (!rec.acceptWaveForm(pcm, n)) return null;
+        return match(rec.getResult(), phrases, minConf);
+    }
+
+    public void reset() { rec.reset(); }
+
+    public void close() { rec.close(); }
+
+    // ------------------------------------------------------------------ phần thuần (kiểm thử được)
+
+    static String norm(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFC).toLowerCase(new Locale("vi"))
+                .replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private static String jsonStr(String s) { return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
+
+    private static final Pattern WORD = Pattern.compile(
+            "\\{[^{}]*?\"conf\"\\s*:\\s*([0-9.eE+-]+)[^{}]*?\"word\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"[^{}]*\\}");
+
+    /**
+     * Đọc kết quả JSON của Vosk ({"result":[{"conf":..,"word":..},...],"text":"..."}) và tìm một cụm từ đánh thức
+     * mà độ chắc chắn trung bình các từ đạt minConf. Trả về cụm từ, hoặc null.
+     */
+    static String match(String json, List<String[]> phrases, float minConf) {
+        if (json == null) return null;
+        List<String> words = new ArrayList<>();
+        List<Float> confs = new ArrayList<>();
+        Matcher m = WORD.matcher(json);
+        while (m.find()) {
+            confs.add(Float.parseFloat(m.group(1)));
+            words.add(norm(m.group(2)));
+        }
+        for (String[] p : phrases) {
+            for (int i = 0; i + p.length <= words.size(); i++) {
+                boolean ok = true;
+                float sum = 0;
+                for (int k = 0; k < p.length; k++) {
+                    if (!words.get(i + k).equals(p[k])) { ok = false; break; }
+                    sum += confs.get(i + k);
+                }
+                if (ok && sum / p.length >= minConf) return join(p);
+            }
+        }
+        return null;
+    }
+
+    private static String join(String[] p) {           // String.join chỉ có từ Android 8
+        StringBuilder b = new StringBuilder();
+        for (String w : p) { if (b.length() > 0) b.append(' '); b.append(w); }
+        return b.toString();
+    }
+
+    static List<String[]> parsePhrases(List<String> phrases) {
+        List<String[]> out = new ArrayList<>();
+        for (String p : phrases) { String n = norm(p); if (!n.isEmpty()) out.add(n.split(" ")); }
+        return out;
+    }
+}

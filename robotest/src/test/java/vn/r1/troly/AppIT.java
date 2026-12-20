@@ -1,0 +1,799 @@
+package vn.r1.troly;
+
+import static org.junit.Assert.*;
+
+
+import android.content.SharedPreferences;
+import android.os.Looper;
+import io.github.jaredmdobson.concentus.OpusApplication;
+import io.github.jaredmdobson.concentus.OpusDecoder;
+import io.github.jaredmdobson.concentus.OpusEncoder;
+import java.net.Proxy;
+import java.net.ServerSocket;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+import okhttp3.mockwebserver.Dispatcher;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
+import okio.ByteString;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.AfterClass;
+import org.junit.Before;
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowAudioRecord;
+import org.robolectric.shadows.ShadowMediaPlayer;
+
+/**
+ * Chạy toàn bộ dịch vụ của app (trang web, vòng nghe, Xiaozhi, Claude, AI miễn phí, phát nhạc)
+ * trên thư viện Android thật (Robolectric), nối vào các máy chủ giả.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34, manifest = Config.NONE)
+public class AppIT {
+    static MockWebServer mock;
+    static String base;                                     // http://127.0.0.1:PORT
+    static volatile Dispatcher route;                       // mỗi bài kiểm thử tự đặt
+    static final List<RecordedRequest> seen = new CopyOnWriteArrayList<>();
+
+    TroLyService svc;
+    final OkHttpClient http = new OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
+            .readTimeout(90, TimeUnit.SECONDS).build();
+
+    @BeforeClass public static void startMock() throws Exception {
+        mock = new MockWebServer();
+        mock.setDispatcher(new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) throws InterruptedException {
+                seen.add(r);
+                if (r.getPath().startsWith("/tts")) return new MockResponse().setResponseCode(404);  // giọng đọc: luôn lỗi
+                Dispatcher d = route;
+                return d != null ? d.dispatch(r) : new MockResponse().setResponseCode(404);
+            }
+        });
+        mock.start();
+        base = "http://127.0.0.1:" + mock.getPort();
+        System.setProperty("r1.claudeUrl", base + "/v1/messages");
+        System.setProperty("r1.ttsHosts", base + "/tts?q=");
+        System.setProperty("r1.piped", base + "/piped");
+        System.setProperty("r1.radioApi", base + "/radio");
+        System.setProperty("r1.ytOff", "1");                     // không gọi YouTube thật (đã có RealNetIT)
+        System.setProperty("r1.nctApi", base + "/nct");
+    }
+
+    @AfterClass public static void stopMock() { try { mock.shutdown(); } catch (Exception ignored) { } }   // còn WebSocket mở: bỏ qua
+
+    @Before public void setUp() {
+        seen.clear();
+        L.clear();
+        route = null;
+        ShadowMediaPlayer.setMediaInfoProvider(ds -> new ShadowMediaPlayer.MediaInfo(600000, 0));
+        ShadowAudioRecord.setSource(silence());
+    }
+
+    @After public void tearDown() {
+        if (Boolean.getBoolean("r1.printLog")) System.out.println("\n===== Nhật ký app =====\n" + L.dump());
+        if (svc != null) {
+            prefs().edit().putString("mode", "claude").commit();   // dừng vòng kích hoạt Xiaozhi
+            svc.onDestroy();
+            svc = null;
+        }
+        sleep(300);
+    }
+
+    // ------------------------------------------------------------------ tiện ích
+
+    static SharedPreferences prefs() { return RuntimeEnvironment.getApplication().getSharedPreferences("cfg", 0); }
+
+    void start(String... kv) {
+        SharedPreferences.Editor e = prefs().edit().clear();
+        for (int i = 0; i < kv.length; i += 2) e.putString(kv[i], kv[i + 1]);
+        e.commit();
+        svc = Robolectric.buildService(TroLyService.class).create().get();
+        waitFor("trang điều khiển chạy", () -> L.dump().contains("Trang điều khiển"), 5000);
+    }
+
+    static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
+
+    public interface Cond { boolean ok() throws Exception; }
+
+    static void waitFor(String what, Cond c, long ms) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            try { if (c.ok()) return; } catch (Exception ignored) { }
+            sleep(50);
+        }
+        fail("Hết thời gian chờ: " + what + "\n--- Nhật ký app ---\n" + L.dump());
+    }
+
+    String url(String path) { return "http://127.0.0.1:" + WebServer.port + path; }
+
+    JSONObject get(String path) throws Exception {
+        try (Response r = http.newCall(new Request.Builder().url(url(path)).build()).execute()) {
+            return new JSONObject(r.body().string());
+        }
+    }
+
+    JSONObject post(String path, String body) throws Exception {
+        Request req = new Request.Builder().url(url(path))
+                .post(RequestBody.create(MediaType.parse("application/json"), body)).build();
+        try (Response r = http.newCall(req).execute()) { return new JSONObject(r.body().string()); }
+    }
+
+    static MockResponse json(Object o) {
+        return new MockResponse().setHeader("Content-Type", "application/json").setBody(o.toString());
+    }
+
+    static List<RecordedRequest> seenPath(String prefix) {
+        List<RecordedRequest> out = new CopyOnWriteArrayList<>();
+        for (RecordedRequest r : seen) if (r.getPath().startsWith(prefix)) out.add(r);
+        return out;
+    }
+
+    static ShadowAudioRecord.AudioRecordSource silence() { return tone(0, 0); }
+
+    /** Mic giả: tiếng nói (sóng 300 Hz, lớn) trong speakMs đầu rồi im lặng; trả dữ liệu theo thời gian thực. */
+    static ShadowAudioRecord.AudioRecordSource tone(final int speakMs, final int amp) {
+        final long[] t0 = {0};
+        final long[] samples = {0};
+        return new ShadowAudioRecord.AudioRecordSource() {
+            @Override public int readInShortArray(short[] a, int off, int n, boolean blocking) {
+                if (t0[0] == 0) t0[0] = System.currentTimeMillis();
+                sleep(Math.max(1, n * 1000L / 16000));
+                long ms = samples[0] * 1000 / 16000;
+                for (int i = 0; i < n; i++) {
+                    a[off + i] = ms < speakMs ? (short) (amp * Math.sin(2 * Math.PI * 300 * (samples[0] + i) / 16000.0)) : 0;
+                }
+                samples[0] += n;
+                return n;
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------ 1. Trang web + cài đặt
+
+    @Test public void webPageApiAndConfig() throws Exception {
+        start("mode", "claude");
+        try (Response r = http.newCall(new Request.Builder().url(url("/")).build()).execute()) {
+            String html = r.body().string();
+            assertEquals(200, r.code());
+            assertTrue(html.contains("XLUC R1"));
+            assertTrue(html.contains("Máy chủ nhạc"));
+            assertTrue(html.contains("id=\"tab-music\"") && html.contains("id=\"tab-log\""));   // giao diện mới: đủ 4 thẻ
+            assertTrue(html.trim().endsWith("</html>"));                                 // nhúng đủ, không bị cắt
+        }
+        JSONObject st = get("/api/status");
+        assertEquals(svc.status().getString("version"), st.getString("version"));
+        assertEquals("claude", st.getString("mode"));
+
+        JSONObject c = post("/api/config", "{\"claudeKey\":\"sk-ant-test-123456\",\"effort\":\"medium\"}");
+        assertEquals("****3456", c.getString("claudeKey"));
+        assertEquals("medium", c.getString("effort"));
+        post("/api/config", "{\"claudeKey\":\"****3456\"}");                     // giá trị bị che: giữ nguyên
+        assertEquals("sk-ant-test-123456", svc.cfg.s("claudeKey"));
+
+        JSONObject bad = post("/api/ask", "đây không phải JSON {");
+        assertFalse(bad.getBoolean("ok"));
+        assertTrue(bad.getString("error").contains("Hãy nhập câu hỏi"));
+        assertFalse(get("/api/khongco").getBoolean("ok"));
+        assertFalse(post("/api/say", "{\"text\":\"\"}").getBoolean("ok"));
+        assertFalse(post("/api/led", "{\"code\":\"đỏ\"}").getBoolean("ok"));          // mã đèn phải là số
+        assertTrue(post("/api/led", "{\"code\":\"505,309,503\"}").getBoolean("ok"));
+        JSONObject c2 = get("/api/config");
+        assertEquals("vosk", c2.getString("wakeEngine"));
+        assertEquals("501", c2.getString("ledListening"));
+    }
+
+    @Test public void webPortFallbackWhen8080Busy() throws Exception {
+        try (ServerSocket busy = new ServerSocket(8080)) {
+            start("mode", "claude");
+            assertEquals(8081, WebServer.port);
+            assertTrue(L.dump().contains("chuyển sang cổng 8081"));
+            assertEquals("claude", get("/api/status").getString("mode"));
+        }
+    }
+
+    // ------------------------------------------------------------------ 2. Claude
+
+    @Test public void claudeAskWithPauseTurnRefusalAndRetry() throws Exception {
+        final AtomicInteger n = new AtomicInteger();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                if (!r.getPath().equals("/v1/messages")) return new MockResponse().setResponseCode(404);
+                try {
+                    JSONObject b = new JSONObject(r.getBody().clone().readUtf8());
+                    int k = n.incrementAndGet();
+                    int msgs = b.getJSONArray("messages").length();
+                    if (k == 1) return json(new JSONObject().put("stop_reason", "pause_turn").put("content",
+                            new JSONArray().put(new JSONObject().put("type", "text").put("text", "Hà Nội "))));
+                    if (k == 2) return json(new JSONObject().put("stop_reason", "end_turn").put("content",
+                            new JSONArray().put(new JSONObject().put("type", "thinking").put("thinking", ""))
+                                    .put(new JSONObject().put("type", "text").put("text", "hôm nay **nắng**."))));
+                    if (k == 3) return json(new JSONObject().put("stop_reason", "refusal").put("content", new JSONArray()));
+                    if (k == 4 && msgs > 1) return new MockResponse().setResponseCode(400).setBody("{\"error\":\"bad history\"}");
+                    return json(new JSONObject().put("stop_reason", "end_turn").put("content",
+                            new JSONArray().put(new JSONObject().put("type", "text").put("text", "Ok " + msgs))));
+                } catch (Exception e) { return new MockResponse().setResponseCode(500); }
+            }
+        };
+        start("mode", "claude", "claudeKey", "sk-ant-x");
+
+        assertEquals("Hà Nội hôm nay **nắng**.", post("/api/ask", "{\"text\":\"Thời tiết Hà Nội\"}").getString("answer"));
+        List<RecordedRequest> reqs = seenPath("/v1/messages");
+        assertEquals(2, reqs.size());
+        RecordedRequest r1 = reqs.get(0);
+        assertEquals("sk-ant-x", r1.getHeader("x-api-key"));
+        assertEquals("2026-10-21", r1.getHeader("anthropic-version"));
+        assertEquals("server-side-fallback-2026-07-01", r1.getHeader("anthropic-beta"));
+        JSONObject b1 = new JSONObject(r1.getBody().clone().readUtf8());
+        assertEquals("claude-opus-5-5", b1.getString("model"));
+        assertEquals("default", b1.getString("fallbacks"));
+        assertEquals("low", b1.getJSONObject("output_config").getString("effort"));
+        assertEquals("web_search_20260318", b1.getJSONArray("tools").getJSONObject(0).getString("type"));
+        assertFalse(b1.has("temperature"));
+        assertEquals("Thời tiết Hà Nội", b1.getJSONArray("messages").getJSONObject(0).getString("content"));
+        assertEquals(2, new JSONObject(reqs.get(1).getBody().clone().readUtf8()).getJSONArray("messages").length());
+
+        assertEquals("Xin lỗi, mình không thể trả lời câu này.", post("/api/ask", "{\"text\":\"câu bị từ chối\"}").getString("answer"));
+        // Lỗi 400 khi có lịch sử: làm mới hội thoại và hỏi lại chỉ với câu hiện tại
+        assertEquals("Ok 1", post("/api/ask", "{\"text\":\"câu tiếp\"}").getString("answer"));
+        assertTrue(L.dump().contains("làm mới hội thoại"));
+
+        // Model không hỗ trợ dự phòng: không gửi fallbacks
+        post("/api/config", "{\"claudeModel\":\"claude-haiku-5-5\"}");
+        seen.clear();
+        post("/api/ask", "{\"text\":\"xin chào\"}");
+        RecordedRequest rh = seenPath("/v1/messages").get(0);
+        assertNull(rh.getHeader("anthropic-beta"));
+        assertFalse(new JSONObject(rh.getBody().clone().readUtf8()).has("fallbacks"));
+    }
+
+    @Test public void claudeMissingKeyAndBadKeyGiveClearAnswer() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                return new MockResponse().setResponseCode(401).setBody("{\"error\":{\"type\":\"authentication_error\"}}");
+            }
+        };
+        start("mode", "claude");
+        assertTrue(post("/api/ask", "{\"text\":\"xin chào\"}").getString("answer").contains("Chưa nhập khóa API Claude"));
+        post("/api/config", "{\"claudeKey\":\"sk-sai\"}");
+        assertTrue(post("/api/ask", "{\"text\":\"xin chào\"}").getString("answer").contains("Khóa API không đúng"));
+    }
+
+    // ------------------------------------------------------------------ 3. AI miễn phí (API kiểu OpenAI)
+
+    @Test public void freeAiAutoPicksModelStripsThinkAndRepicks() throws Exception {
+        final AtomicInteger chats = new AtomicInteger();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().equals("/oa/v1/models")) {
+                        JSONArray d = new JSONArray();
+                        for (String id : new String[]{"whisper-large-v3", "meta-llama/llama-guard-4-12b", "llama-3.1-8b-instant",
+                                "openai/gpt-oss-120b", "models/gemini-x"}) d.put(new JSONObject().put("id", id));
+                        return json(new JSONObject().put("data", d));
+                    }
+                    if (r.getPath().equals("/oa/v1/chat/completions")) {
+                        if (chats.incrementAndGet() == 2) return new MockResponse().setResponseCode(404).setBody("{\"error\":\"model_not_found\"}");
+                        return json(new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("message",
+                                new JSONObject().put("role", "assistant").put("content", "<think>nghĩ...</think>Xin chào bạn!")))));
+                    }
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "openai", "oaUrl", base + "/oa/v1/", "oaKey", "gsk_test");
+        assertEquals("Xin chào bạn!", post("/api/ask", "{\"text\":\"chào\"}").getString("answer"));
+        RecordedRequest chat = seenPath("/oa/v1/chat/completions").get(0);
+        assertEquals("Bearer gsk_test", chat.getHeader("Authorization"));
+        JSONObject b = new JSONObject(chat.getBody().clone().readUtf8());
+        assertEquals("openai/gpt-oss-120b", b.getString("model"));
+        assertEquals("system", b.getJSONArray("messages").getJSONObject(0).getString("role"));
+        assertEquals("openai/gpt-oss-120b (tự chọn)", get("/api/status").getString("oaModel"));
+        // Lần 2 model bị gỡ (404): tự chọn lại rồi hỏi lại
+        assertEquals("Xin chào bạn!", post("/api/ask", "{\"text\":\"chào lần nữa\"}").getString("answer"));
+        assertTrue(L.dump().contains("chọn lại"));
+        JSONObject models = post("/api/models", "{}");
+        assertEquals(5, models.getJSONArray("models").length());
+        assertTrue(models.getJSONArray("models").toString().contains("\"gemini-x\""));   // bỏ tiền tố models/
+    }
+
+    // ------------------------------------------------------------------ 4. Lệnh trên loa
+
+    @Test public void localCommandsChangeVolumeAndDoNotMisfire() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    return json(new JSONObject().put("stop_reason", "end_turn").put("content",
+                            new JSONArray().put(new JSONObject().put("type", "text").put("text", "Câu trả lời của AI"))));
+                } catch (Exception e) { return new MockResponse().setResponseCode(500); }
+            }
+        };
+        start("mode", "claude", "claudeKey", "k");
+        assertEquals("Âm lượng 40 phần trăm.", post("/api/ask", "{\"text\":\"Âm lượng 40\"}").getString("answer"));
+        assertEquals(40, svc.getVolume());
+        assertEquals("Đã tăng âm lượng.", post("/api/ask", "{\"text\":\"To lên một chút\"}").getString("answer"));
+        assertTrue(svc.getVolume() > 40);
+        int v = svc.getVolume();
+        assertEquals("Câu trả lời của AI", post("/api/ask", "{\"text\":\"Bạn có nhớ lại câu chuyện hôm qua không\"}").getString("answer"));
+        assertEquals(v, svc.getVolume());
+        assertEquals(0, seenPath("/v1/messages").size() == 1 ? 0 : 1);           // chỉ câu hỏi thật đi tới AI
+    }
+
+    // ------------------------------------------------------------------ 5. Xiaozhi: kích hoạt + nói chuyện
+
+    static class XzServer extends WebSocketListener {
+        final List<JSONObject> texts = new CopyOnWriteArrayList<>();
+        final AtomicInteger frames = new AtomicInteger(), decoded = new AtomicInteger();
+        volatile String sttText = "Mấy giờ rồi";
+        OpusDecoder dec;
+        XzServer() { try { dec = new OpusDecoder(16000, 1); } catch (Exception e) { throw new RuntimeException(e); } }
+
+        @Override public void onMessage(WebSocket ws, String text) {
+            try {
+                JSONObject o = new JSONObject(text);
+                texts.add(o);
+                String type = o.optString("type");
+                if (type.equals("hello")) {
+                    ws.send(new JSONObject().put("type", "hello").put("transport", "websocket").put("session_id", "s1")
+                            .put("audio_params", new JSONObject().put("format", "opus").put("sample_rate", 24000)).toString());
+                } else if (type.equals("listen") && o.optString("state").equals("stop")) {
+                    reply(ws);
+                }
+            } catch (Exception e) { e.printStackTrace(); }
+        }
+
+        @Override public void onMessage(WebSocket ws, ByteString b) {
+            frames.incrementAndGet();
+            try {
+                short[] out = new short[5760];
+                if (dec.decode(b.toByteArray(), 0, b.size(), out, 0, out.length, false) > 0) decoded.incrementAndGet();
+            } catch (Exception ignored) { }
+        }
+
+        void reply(WebSocket ws) throws Exception {
+            ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", sttText).toString());
+            if (sttText.startsWith("mở bài")) return;
+            ws.send(new JSONObject().put("session_id", "s1").put("type", "llm").put("emotion", "happy").toString());
+            ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "start").toString());
+            OpusEncoder enc = new OpusEncoder(24000, 1, OpusApplication.OPUS_APPLICATION_AUDIO);
+            short[] pcm = new short[1440];
+            byte[] buf = new byte[1500];
+            for (int f = 0; f < 10; f++) {
+                for (int i = 0; i < pcm.length; i++) pcm[i] = (short) (5000 * Math.sin(2 * Math.PI * 440 * (f * 1440 + i) / 24000.0));
+                int n = enc.encode(pcm, 0, 1440, buf, 0, buf.length);
+                ws.send(ByteString.of(buf, 0, n));
+            }
+            ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "sentence_start")
+                    .put("text", "Bây giờ là 3 giờ chiều.").toString());
+            sleep(300);
+            ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "stop").toString());
+        }
+
+        long count(String type, String state) {
+            long c = 0;
+            for (JSONObject o : texts) if (o.optString("type").equals(type) && (state == null || o.optString("state").equals(state))) c++;
+            return c;
+        }
+    }
+
+    @Test public void xiaozhiActivationThenVoiceConversation() throws Exception {
+        final boolean[] activated = {false};
+        final XzServer xz = new XzServer();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = r.getPath();
+                    if (p.equals("/xiaozhi/ota/activate")) return new MockResponse().setResponseCode(activated[0] ? 200 : 202);
+                    if (p.equals("/xiaozhi/ota/")) {
+                        JSONObject o = new JSONObject().put("websocket",
+                                new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "tok123"));
+                        if (!activated[0]) o.put("activation", new JSONObject().put("code", "482915").put("message", "xiaozhi.me")
+                                .put("challenge", "ch-1"));
+                        return json(o);
+                    }
+                    if (p.startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "musicPiped", "true");
+
+        // --- Kích hoạt
+        waitFor("hiện mã kích hoạt", () -> "482915".equals(get("/api/status").getString("xzCode")), 8000);
+        RecordedRequest ota = seenPath("/xiaozhi/ota/").get(0);
+        assertNotNull(ota.getHeader("Device-Id"));
+        assertNotNull(ota.getHeader("Client-Id"));
+        assertEquals("phicomm-r1/1.9.4", ota.getHeader("User-Agent"));
+        JSONObject info = new JSONObject(ota.getBody().clone().readUtf8());
+        assertEquals(ota.getHeader("Device-Id"), info.getString("mac_address"));
+        assertEquals("xiaozhi", info.getJSONObject("application").getString("name"));
+        waitFor("gọi /activate", () -> !seenPath("/xiaozhi/ota/activate").isEmpty(), 8000);
+        activated[0] = true;
+        waitFor("kích hoạt xong", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+        assertTrue(L.dump().contains("Kích hoạt thành công"));
+
+        // --- Phiên nói chuyện: người dùng nói 1,2 giây rồi im
+        ShadowAudioRecord.setSource(tone(1200, 9000));
+        assertTrue(post("/api/listen", "{}").getBoolean("ok"));
+        waitFor("trợ lý trả lời", () -> L.dump().contains("Trợ lý nói xong"), 15000);
+        String log = L.dump();
+        assertTrue(log, log.contains("Nghe được: Mấy giờ rồi"));
+        assertTrue(log, log.contains("Trợ lý: Bây giờ là 3 giờ chiều."));
+        assertTrue(log, log.contains("âm thanh trả về 24000 Hz"));
+        assertFalse(log, log.contains("Giải mã Opus"));
+        assertEquals("Bây giờ là 3 giờ chiều.", get("/api/status").getString("lastA"));
+
+        JSONObject hello = xz.texts.get(0);
+        assertEquals("hello", hello.getString("type"));
+        assertEquals(16000, hello.getJSONObject("audio_params").getInt("sample_rate"));
+        assertEquals(60, hello.getJSONObject("audio_params").getInt("frame_duration"));
+        RecordedRequest wsReq = seenPath("/xiaozhi/v1").get(0);
+        assertEquals("Bearer tok123", wsReq.getHeader("Authorization"));
+        assertEquals("1", wsReq.getHeader("Protocol-Version"));
+        assertEquals(ota.getHeader("Device-Id"), wsReq.getHeader("Device-Id"));
+        assertTrue("có gửi âm thanh", xz.frames.get() >= 15);
+        assertEquals("mọi khung âm thanh giải mã được", xz.frames.get(), xz.decoded.get());
+        assertEquals(1, xz.count("listen", "stop"));                            // loa tự báo đã nói xong
+
+        // Trợ lý nói xong -> loa nghe tiếp, im lặng 8 giây -> kết thúc phiên
+        waitFor("nghe tiếp sau khi trả lời", () -> xz.count("listen", "start") >= 2, 5000);
+        waitFor("kết thúc phiên khi im lặng", () -> L.dump().contains("Im lặng, kết thúc phiên Xiaozhi"), 15000);
+
+        // --- Phiên thứ hai ngay sau đó: không được dính tín hiệu của kết nối cũ
+        int helloBefore = (int) xz.count("hello", null);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        xz.sttText = "Hôm nay thứ mấy";
+        post("/api/listen", "{}");
+        waitFor("phiên 2 trả lời", () -> L.dump().contains("Nghe được: Hôm nay thứ mấy"), 15000);
+        assertEquals(helloBefore + 1, xz.count("hello", null));
+        assertFalse(L.dump().contains("Không nhận được hello"));
+        waitFor("phiên 2 xong", () -> !svc.xiaozhi.isActive(), 20000);
+
+        // --- Bấm nút dừng giữa phiên: kết thúc ngay, báo máy chủ thôi nói
+        ShadowAudioRecord.setSource(tone(30000, 9000));                      // người dùng nói mãi
+        post("/api/listen", "{}");
+        waitFor("phiên 3 đang nghe", () -> svc.xiaozhi.isActive() && get("/api/status").getBoolean("busy"), 10000);
+        long aborts = xz.count("abort", null);
+        assertTrue(post("/api/stoplisten", "{}").getBoolean("ok"));
+        waitFor("phiên 3 dừng", () -> !svc.xiaozhi.isActive(), 5000);
+        assertTrue(xz.count("abort", null) > aborts);
+        assertTrue(L.dump().contains("Người dùng dừng phiên Xiaozhi"));
+        assertFalse(get("/api/status").getBoolean("busy"));
+
+        // --- Nút trên đầu loa (KEYCODE_PHICOMM_OK = 275): bấm để nói, bấm lần nữa để dừng
+        MainActivity act = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertTrue(MainActivity.visible);
+        act.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, 275));
+        waitFor("nút: bắt đầu nghe", () -> svc.xiaozhi.isActive(), 10000);
+        act.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, 275));
+        waitFor("nút: dừng", () -> !svc.xiaozhi.isActive(), 5000);
+        assertTrue(L.dump().contains("Nút trên loa: nghe"));
+        assertTrue(L.dump().contains("Nút trên loa: dừng"));
+
+        // --- Nói lệnh nhạc trong phiên Xiaozhi: loa tự phát, bảo máy chủ thôi trả lời
+        route = withPiped(route);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        xz.sttText = "mở bài lạc trôi";
+        post("/api/listen", "{}");
+        waitFor("phát nhạc từ lệnh nói", () -> svc.player.isPlaying(), 15000);
+        assertTrue(xz.count("abort", null) >= 1);
+        assertEquals("Lạc Trôi", svc.player.title());
+    }
+
+    @Test public void xiaozhiTypedQuestionExplainsWhenTtsUnavailable() throws Exception {
+        final XzServer xz = new XzServer();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket",
+                            new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                    if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 8000);
+        String a = post("/api/ask", "{\"text\":\"Hôm nay thứ mấy\"}").getString("answer");
+        assertTrue(a, a.contains("chỉ nhận câu hỏi bằng giọng nói"));
+        assertEquals("không gửi kiểu detect bị máy chủ từ chối", 0, xz.count("listen", "detect"));
+        assertTrue(L.dump().contains("Google TTS máy chủ 1 lỗi"));
+    }
+
+    @Test public void xiaozhiServerDownIsReportedNotHanging() throws Exception {
+        route = null;   // OTA trả 404
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/");
+        waitFor("báo lỗi máy chủ", () -> get("/api/status").getString("xzStatus").startsWith("lỗi kết nối máy chủ"), 8000);
+        assertTrue(L.dump().contains("OTA lỗi 404"));
+    }
+
+    // ------------------------------------------------------------------ 6. Nhạc
+
+    static Dispatcher withPiped(final Dispatcher inner) {
+        return new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) throws InterruptedException {
+                try {
+                    String p = r.getPath();
+                    if (p.startsWith("/piped/search")) {
+                        return json(new JSONObject().put("items", new JSONArray()
+                                .put(new JSONObject().put("type", "channel").put("url", "/channel/x"))
+                                .put(new JSONObject().put("url", "/watch?v=AAAAAAAAAAA").put("title", "Lạc Trôi"))));
+                    }
+                    if (p.startsWith("/piped/streams/AAAAAAAAAAA")) {
+                        return json(new JSONObject().put("title", "Lạc Trôi").put("audioStreams", new JSONArray()
+                                .put(new JSONObject().put("url", base + "/audio/a.webm").put("mimeType", "audio/webm").put("bitrate", 160000))
+                                .put(new JSONObject().put("url", base + "/audio/a.m4a").put("mimeType", "audio/mp4").put("bitrate", 128000))));
+                    }
+                } catch (Exception ignored) { }
+                return inner != null ? inner.dispatch(r) : new MockResponse().setResponseCode(404);
+            }
+        };
+    }
+
+    @Test public void musicByNameViaPipedPicksM4a() throws Exception {
+        route = withPiped(null);
+        start("mode", "claude", "musicPiped", "true");
+        JSONObject r = post("/api/play", "{\"url\":\"lạc trôi\"}");
+        assertTrue(r.toString(), r.getBoolean("ok"));
+        assertEquals("Lạc Trôi", r.getString("title"));
+        waitFor("đang phát", () -> svc.player.isPlaying(), 5000);
+        assertEquals("Lạc Trôi", get("/api/status").getString("musicUrl"));
+        assertTrue(seenPath("/piped/search").get(0).getPath().contains("q=l%E1%BA%A1c%20tr%C3%B4i")
+                || seenPath("/piped/search").get(0).getPath().contains("q=l%E1%BA%A1c+tr%C3%B4i"));
+        assertTrue(L.dump().contains("Đang phát: Lạc Trôi"));
+        post("/api/stop", "{}");
+        assertFalse(svc.player.isPlaying());
+    }
+
+    @Test public void zingLinkWithoutMusicServerSearchesSongName() throws Exception {
+        route = withPiped(null);
+        start("mode", "claude", "musicPiped", "true");
+        JSONObject r = post("/api/play", "{\"url\":\"https://zingmp3.vn/bai-hat/Mua-Dong-Chua-Bao-Gio-Toi-Uyen-Linh-Vu/vEeFGLlJl5F0.html\"}");
+        assertTrue(r.toString(), r.getBoolean("ok"));
+        String q = java.net.URLDecoder.decode(seenPath("/piped/search").get(0).getPath(), "UTF-8");
+        assertTrue(q, q.contains("q=Mua Dong Chua Bao Gio Toi Uyen Linh Vu"));
+    }
+
+    @Test public void musicServerPlaylistAndNext() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = java.net.URLDecoder.decode(r.getPath(), "UTF-8");
+                    if (p.startsWith("/ms/resolve?q=https://zingmp3.vn/album")) {
+                        return json(new JSONObject().put("ok", true).put("title", "Bài 1").put("stream", "/stream/k1.m4a")
+                                .put("entries", new JSONArray().put(new JSONObject().put("title", "Bài 1").put("q", "u1"))
+                                        .put(new JSONObject().put("title", "Bài 2").put("q", "u2"))));
+                    }
+                    if (p.equals("/ms/health")) return json(new JSONObject().put("ok", true).put("yt_dlp", "2026.12.12").put("ffmpeg", true));
+                    if (p.equals("/ms/resolve?q=u2")) {
+                        return json(new JSONObject().put("ok", true).put("title", "Bài 2").put("stream", "/stream/k2.m4a"));
+                    }
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "claude", "musicServer", base + "/ms/");
+        JSONObject chk = post("/api/musiccheck", "{}");                          // nút "Kiểm tra" trong Cài đặt
+        assertTrue(chk.toString(), chk.getBoolean("ok"));
+        assertTrue(chk.getBoolean("ffmpeg"));
+        assertEquals("2026.12.12", chk.getString("yt_dlp"));
+        assertTrue(get("/api/status").getBoolean("musicServer"));
+        JSONObject r = post("/api/play", "{\"url\":\"https://zingmp3.vn/album/Hay-Nhat/ZABC.html\"}");
+        assertEquals("Bài 1 (+1 bài tiếp theo)", r.getString("title"));
+        waitFor("đang phát bài 1", () -> svc.player.isPlaying(), 5000);
+        assertEquals(1, get("/api/status").getInt("queue"));
+        post("/api/next", "{}");
+        waitFor("chuyển sang bài 2", () -> svc.player.isPlaying() && "Bài 2".equals(svc.player.title()), 8000);
+        assertTrue(L.dump().contains("Đang phát: Bài 2"));
+        post("/api/next", "{}");                                                 // hết danh sách
+        waitFor("dừng khi hết danh sách", () -> !svc.player.isPlaying(), 5000);
+    }
+
+    @Test public void musicErrorsAreClear() throws Exception {
+        route = null;   // Piped hỏng hết
+        start("mode", "claude", "musicServer", "http://127.0.0.1:1");           // máy chủ nhạc không bật
+        JSONObject r = post("/api/play", "{\"url\":\"lạc trôi\"}");
+        assertFalse(r.getBoolean("ok"));
+        assertTrue(r.getString("error"), r.getString("error").contains("Không tìm được bài"));
+        assertTrue(L.dump().contains("Máy chủ nhạc lỗi"));
+        assertFalse(post("/api/play", "{\"url\":\"\"}").getBoolean("ok"));
+        JSONObject chk = post("/api/musiccheck", "{}");
+        assertFalse(chk.getBoolean("ok"));
+        assertTrue(chk.getString("error"), chk.getString("error").contains("Không kết nối được máy chủ nhạc"));
+    }
+
+    @Test public void internetRadioByButtonAndVoice() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = java.net.URLDecoder.decode(r.getPath(), "UTF-8");
+                    if (p.startsWith("/radio/json/stations/search") && p.contains("countrycode=VN")) {
+                        return json(new JSONArray()
+                                .put(new JSONObject().put("name", "VOV GT hỏng").put("url_resolved", "http://x/broken").put("lastcheckok", 0).put("codec", "MP3"))
+                                .put(new JSONObject().put("name", "VOV video").put("url_resolved", "http://x/v").put("lastcheckok", 1).put("codec", "FLV"))
+                                .put(new JSONObject().put("name", " VOV Giao Thông Hà Nội ").put("stationuuid", "uuid-1")
+                                        .put("url_resolved", base + "/stream/vovgt.aac").put("lastcheckok", 1).put("codec", "AAC+")));
+                    }
+                    if (p.startsWith("/radio/json/url/uuid-1")) return json(new JSONObject().put("ok", true));
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "claude", "claudeKey", "k");
+        JSONObject r = post("/api/play", "{\"url\":\"radio: Giao thông\"}");        // không có sẵn: tìm trong danh bạ
+        assertTrue(r.toString(), r.getBoolean("ok"));
+        assertEquals("Radio VOV Giao Thông Hà Nội", r.getString("title"));
+        waitFor("đang phát radio", () -> svc.player.isPlaying(), 5000);
+        waitFor("báo lượt nghe cho danh bạ", () -> !seenPath("/radio/json/url/uuid-1").isEmpty(), 5000);
+        RecordedRequest q = seenPath("/radio/json/stations/search").get(0);
+        assertEquals("R1TroLy/1.4", q.getHeader("User-Agent"));
+        post("/api/stop", "{}");
+        int dirCalls = seenPath("/radio/json/stations/search").size();
+        assertEquals("Đang mở đài vov giao thông.", post("/api/ask", "{\"text\":\"Mở đài VOV giao thông\"}").getString("answer"));
+        waitFor("phát radio từ lệnh nói", () -> svc.player.isPlaying(), 5000);
+        assertEquals("Radio VOV Giao thông Hà Nội", svc.player.title());               // đài VOV có sẵn
+        assertEquals(dirCalls, seenPath("/radio/json/stations/search").size());          // không cần hỏi danh bạ
+        assertEquals(0, seenPath("/v1/messages").size());
+    }
+
+    @Test public void relayServesRangesInChunks() throws Exception {
+        final byte[] data = new byte[2_600_000];                                  // 2,6 MB: phải chia 3 đoạn 1 MB
+        for (int i = 0; i < data.length; i++) data[i] = (byte) (i * 31 + (i >> 8));
+        final List<String> ranges = new CopyOnWriteArrayList<>();
+        final List<String> uas = new CopyOnWriteArrayList<>();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                if (!r.getPath().startsWith("/media/a.m4a")) return new MockResponse().setResponseCode(404);
+                String rg = r.getHeader("Range"); ranges.add(rg); uas.add(r.getHeader("User-Agent"));
+                long[] x = Relay.parseRange(rg);
+                int a = (int) x[0], b = (int) Math.min(x[1] < 0 ? data.length - 1 : x[1], data.length - 1);
+                okio.Buffer body = new okio.Buffer().write(data, a, b - a + 1);
+                return new MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes " + a + "-" + b + "/" + data.length)
+                        .setHeader("Content-Type", "audio/mp4").setBody(body);
+            }
+        };
+        start("mode", "claude");
+        java.util.Map<String, String> h = new java.util.HashMap<>();
+        h.put("User-Agent", "visionOS-test");
+        String url = Relay.register(base + "/media/a.m4a?x=1", h, "m4a");
+        assertTrue(url, url.startsWith("http://127.0.0.1:" + WebServer.port + "/relay/") && url.endsWith(".m4a"));
+        try (Response r = http.newCall(new Request.Builder().url(url).build()).execute()) {       // phát từ đầu
+            assertEquals(200, r.code());
+            assertEquals(String.valueOf(data.length), r.header("Content-Length"));
+            assertTrue(java.util.Arrays.equals(data, r.body().bytes()));
+        }
+        assertEquals(3, ranges.size());                                            // 3 đoạn 1 MB
+        assertEquals("bytes=0-1048575", ranges.get(0));
+        assertEquals("visionOS-test", uas.get(0));                                // gửi đúng header nguồn yêu cầu
+        ranges.clear();
+        try (Response r = http.newCall(new Request.Builder().url(url).header("Range", "bytes=2000000-2000999").build()).execute()) {   // tua
+            assertEquals(206, r.code());
+            assertEquals("bytes 2000000-2000999/" + data.length, r.header("Content-Range"));
+            assertTrue(java.util.Arrays.equals(java.util.Arrays.copyOfRange(data, 2000000, 2001000), r.body().bytes()));
+        }
+        assertEquals("bytes=2000000-2000999", ranges.get(0));
+        try (Response r = http.newCall(new Request.Builder().url("http://127.0.0.1:" + WebServer.port + "/relay/khongco.m4a").build()).execute()) {
+            assertEquals(404, r.code());
+        }
+    }
+
+    /** Bản 1.8: thư viện YouTube ném NoSuchMethodError trên Android 5.1 làm chết cả app. Giờ app phải sống và tìm nguồn khác. */
+    @Test public void youtubeLibraryErrorDoesNotKillAppAndFallsBack() throws Exception {
+        System.clearProperty("r1.ytOff");
+        System.setProperty("r1.ytError", "1");
+        try {
+            route = withPiped(null);
+            start("mode", "claude", "musicPiped", "true");
+            JSONObject r = post("/api/play", "{\"url\":\"lạc trôi\"}");
+            assertTrue(r.toString(), r.getBoolean("ok"));                         // YouTube lỗi -> NhacCuaTui (404) -> Piped
+            assertEquals("Lạc Trôi", r.getString("title"));
+            assertTrue(L.dump(), L.dump().contains("Thư viện YouTube lỗi trên loa"));
+            assertEquals("sẵn sàng", get("/api/status").getString("state"));     // trang điều khiển vẫn trả lời
+            post("/api/stop", "{}");
+        } finally {
+            System.clearProperty("r1.ytError");
+            System.setProperty("r1.ytOff", "1");
+        }
+    }
+
+    /** M4A chia đoạn (YouTube) -> AAC ADTS khi chuyển tiếp; M4A thường thì chuyển nguyên. */
+    @Test public void relayConvertsFragmentedM4aToAdts() throws Exception {
+        final byte[] frag = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../test/fixtures/frag-5s.m4a"));
+        final byte[] plain = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../test/fixtures/plain-5s.m4a"));
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                byte[] data = r.getPath().startsWith("/media/f.m4a") ? frag : r.getPath().startsWith("/media/p.m4a") ? plain : null;
+                if (data == null) return new MockResponse().setResponseCode(404);
+                long[] x = Relay.parseRange(r.getHeader("Range"));
+                int a = (int) x[0], b = (int) Math.min(x[1] < 0 ? data.length - 1 : x[1], data.length - 1);
+                return new MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes " + a + "-" + b + "/" + data.length)
+                        .setBody(new okio.Buffer().write(data, a, b - a + 1));
+            }
+        };
+        start("mode", "claude");
+        String url = Relay.register(base + "/media/f.m4a", new java.util.HashMap<String, String>(), "aac", Relay.TRANSMUX);
+        assertTrue(url, url.endsWith(".aac"));
+        try (Response r = http.newCall(new Request.Builder().url(url).build()).execute()) {
+            assertEquals(200, r.code());
+            assertEquals("audio/aac", r.header("Content-Type"));
+            byte[] ad = r.body().bytes();
+            int p = 0, frames = 0;
+            while (p + 7 <= ad.length) {
+                assertEquals("đồng bộ ADTS ở khung " + frames, 0xFF, ad[p] & 0xFF);
+                p += ((ad[p + 3] & 3) << 11) | ((ad[p + 4] & 0xFF) << 3) | ((ad[p + 5] & 0xFF) >> 5);
+                frames++;
+            }
+            assertEquals(ad.length, p);
+            assertEquals(217, frames);
+        }
+        try (Response r = http.newCall(new Request.Builder().url(url).header("Range", "bytes=5000-").build()).execute()) {
+            assertEquals(416, r.code());                                           // luồng đã đổi không tua được
+        }
+        String url2 = Relay.register(base + "/media/p.m4a", new java.util.HashMap<String, String>(), "m4a", Relay.AUTO);
+        try (Response r = http.newCall(new Request.Builder().url(url2).build()).execute()) {
+            assertEquals(200, r.code());
+            assertEquals(String.valueOf(plain.length), r.header("Content-Length"));
+            assertTrue(java.util.Arrays.equals(plain, r.body().bytes()));          // không chia đoạn: chuyển nguyên
+        }
+        try (Response r = http.newCall(new Request.Builder().url(url2).header("Range", "bytes=1000-1999").build()).execute()) {
+            assertEquals(206, r.code());                                           // và vẫn tua được
+        }
+    }
+
+    @Test public void xiaozhiServerWakeWordIgnoresNormalSpeech() throws Exception {
+        final XzServer xz = new XzServer();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket",
+                            new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                    if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        xz.sttText = "Hôm nay trời đẹp quá";
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "wakeMode", "true", "wakeEngine", "xiaozhi", "wakeWords", "loa ơi, ơi loa");
+        waitFor("câu thường bị hủy im lặng", () -> {
+            for (JSONObject o : xz.texts) if ("abort".equals(o.optString("type")) && "no_wake_word".equals(o.optString("reason"))) return true;
+            return false;
+        }, 20000);
+        assertFalse(L.dump().contains("Trợ lý nói xong"));
+        assertFalse(L.dump().contains("Máy chủ nghe thấy từ đánh thức"));
+        xz.sttText = "Loa ơi mấy giờ rồi";
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        waitFor("có từ đánh thức: trả lời", () -> L.dump().contains("Trợ lý nói xong"), 25000);
+        assertTrue(L.dump().contains("Máy chủ nghe thấy từ đánh thức: Loa ơi mấy giờ rồi"));
+        assertTrue(L.dump().contains("Nghe được: mấy giờ rồi"));
+    }
+
+    @Test public void voiceCommandPlaysMusicInClaudeMode() throws Exception {
+        route = withPiped(null);
+        start("mode", "claude", "claudeKey", "k", "musicPiped", "true");
+        assertEquals("Đang tìm bài lạc trôi.", post("/api/ask", "{\"text\":\"Mở bài Lạc trôi\"}").getString("answer"));
+        waitFor("phát nhạc", () -> svc.player.isPlaying(), 8000);
+        assertEquals(0, seenPath("/v1/messages").size());
+        assertEquals("Chuyển bài.", post("/api/ask", "{\"text\":\"Bài tiếp theo\"}").getString("answer"));
+        assertEquals("Đã dừng.", post("/api/ask", "{\"text\":\"Dừng\"}").getString("answer"));
+        assertFalse(svc.player.isPlaying());
+    }
+}

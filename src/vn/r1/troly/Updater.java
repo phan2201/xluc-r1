@@ -1,0 +1,323 @@
+package vn.r1.troly;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.security.MessageDigest;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+import org.json.JSONObject;
+
+/**
+ * Tự cập nhật (OTA) từ GitHub Releases, như R1BOX:
+ *  1. Tải update.json của bản mới nhất: {versionCode, versionName, apk, sha256, size, notes}.
+ *  2. Bản mới hơn thì tải APK, kiểm tra SHA-256, tên gói, versionCode và CHỮ KÝ phải trùng bản đang chạy
+ *     (chỉ APK ký bằng khóa của chính app mới cài được; Android cũng chặn khóa khác).
+ *  3. Cài bằng "pm install -r": qua cầu shell ws://127.0.0.1:8080 (có trên một số loa R1, R1BOX dùng),
+ *     hoặc ADB qua mạng của chính loa (127.0.0.1:5555), hoặc su nếu loa đã root.
+ *  Cài xong Android tắt app cũ; BootReceiver nhận MY_PACKAGE_REPLACED và mở lại app bản mới.
+ */
+final class Updater {
+    /** Kho GitHub chứa bản phát hành ("chủ/tên"). Để trống thì phải nhập địa chỉ cập nhật trong Cài đặt. */
+    static final String REPO = "";
+    static final String APK_NAME = "xluc-ota.apk";
+
+    static String defaultUrl() { return REPO.isEmpty() ? "" : "https://github.com/" + REPO + "/releases/latest/download/update.json"; }
+
+    /** Thông tin bản phát hành trong update.json. */
+    static final class Info {
+        int versionCode; String versionName = "", apk = "", sha256 = "", notes = ""; long size = -1;
+    }
+
+    private final Context ctx;
+    private final Cfg cfg;
+    private final SharedPreferences sp;
+    private OkHttpClient http;
+    volatile String status = "chưa kiểm tra";
+    volatile Info latest;
+    volatile boolean working = false;
+    volatile int percent = -1;
+
+    Updater(Context ctx, Cfg cfg) {
+        this.ctx = ctx;
+        this.cfg = cfg;
+        this.sp = ctx.getSharedPreferences("ota", Context.MODE_PRIVATE);
+    }
+
+    private synchronized OkHttpClient http() {
+        if (http == null) {
+            Tls.install();
+            OkHttpClient.Builder b = new OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS);
+            if (Tls.socketFactory != null) b.sslSocketFactory(Tls.socketFactory, Tls.trustManager);
+            http = b.build();
+        }
+        return http;
+    }
+
+    String url() { String u = cfg.s("updateUrl").trim(); return u.isEmpty() ? defaultUrl() : u; }
+
+    int currentCode() {
+        try { return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+    }
+
+    String currentName() {
+        try { String v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName; return v == null ? "?" : v; }
+        catch (Exception e) { return "?"; }
+    }
+
+    /** Chỉ nhận https, hoặc http trong mạng nhà / trên loa (để tự phát hành từ máy tính trong nhà). */
+    static boolean allowedUrl(String u) {
+        try {
+            URI x = new URI(u);
+            if ("https".equalsIgnoreCase(x.getScheme())) return x.getHost() != null;
+            if (!"http".equalsIgnoreCase(x.getScheme()) || x.getHost() == null) return false;
+            String h = x.getHost();
+            return h.equals("localhost") || h.startsWith("127.") || h.startsWith("10.") || h.startsWith("192.168.")
+                    || h.matches("172\\.(1[6-9]|2\\d|3[01])\\..*") || h.endsWith(".local");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Đọc update.json. Link APK có thể là tương đối (cùng thư mục với update.json). */
+    static Info parse(String json, String base) throws Exception {
+        JSONObject o = new JSONObject(json);
+        Info i = new Info();
+        i.versionCode = o.optInt("versionCode", 0);
+        i.versionName = o.optString("versionName", "").trim();
+        i.apk = o.optString("apk", o.optString("apkUrl", "")).trim();
+        if (!i.apk.isEmpty()) i.apk = new URI(base).resolve(i.apk).toString();
+        i.sha256 = o.optString("sha256", "").trim().toLowerCase(java.util.Locale.US);
+        i.size = o.optLong("size", -1);
+        i.notes = o.optString("notes", "").trim();
+        if (i.versionCode <= 0 || i.versionName.isEmpty() || i.apk.isEmpty()) throw new Exception("update.json thiếu versionCode, versionName hoặc apk");
+        if (!i.sha256.matches("[0-9a-f]{64}")) throw new Exception("update.json thiếu mã SHA-256 hợp lệ");
+        if (!allowedUrl(i.apk)) throw new Exception("Link APK không an toàn: " + i.apk);
+        return i;
+    }
+
+    /** Kiểm tra bản mới. Trả về thông tin bản mới nhất (có thể không mới hơn bản đang chạy). */
+    synchronized Info check() throws Exception {
+        String u = url();
+        if (u.isEmpty()) throw new Exception("Chưa có địa chỉ cập nhật (Cài đặt → Cập nhật phần mềm)");
+        if (!allowedUrl(u)) throw new Exception("Địa chỉ cập nhật phải là https (hoặc http trong mạng nhà)");
+        status = "đang kiểm tra…";
+        Request rq = new Request.Builder().url(u).header("User-Agent", "XLUC-R1/" + currentName()).header("Cache-Control", "no-cache").build();
+        try (Response r = http().newCall(rq).execute()) {
+            if (r.code() == 404) throw new Exception("Chưa có bản phát hành nào (" + r.code() + ")");
+            if (!r.isSuccessful() || r.body() == null) throw new Exception("Máy chủ cập nhật trả về " + r.code());
+            String body = r.body().string();
+            if (body.length() > 64 * 1024) throw new Exception("update.json quá lớn");
+            Info i = parse(body, r.request().url().toString());
+            latest = i;
+            status = i.versionCode > currentCode() ? "có bản mới " + i.versionName : "đang dùng bản mới nhất (" + currentName() + ")";
+            return i;
+        } catch (Exception e) {
+            status = "lỗi kiểm tra: " + e.getMessage();
+            throw e;
+        }
+    }
+
+    boolean hasNewer() { Info i = latest; return i != null && i.versionCode > currentCode(); }
+
+    /** Tải, kiểm tra và cài bản mới nhất. Cài thành công thì app bị Android tắt và mở lại ở bản mới. */
+    synchronized void installLatest() throws Exception {
+        if (working) throw new Exception("Đang cập nhật");
+        working = true;
+        try {
+            Info i = latest != null ? latest : check();
+            if (i.versionCode <= currentCode()) throw new Exception("Đang dùng bản mới nhất (" + currentName() + ")");
+            File f = download(i);
+            verify(f, i);
+            status = "đang cài bản " + i.versionName + "…";
+            L.i("Tự cập nhật: cài bản " + i.versionName + " (versionCode " + i.versionCode + ")");
+            sp.edit().putInt("expect", i.versionCode).putString("expectName", i.versionName).putLong("at", System.currentTimeMillis()).commit();
+            String out = install(f);
+            status = "cài xong bản " + i.versionName + ", đang khởi động lại";   // thường app đã bị tắt trước khi tới dòng này
+            L.i("Kết quả cài: " + out);
+        } catch (Exception e) {
+            status = "lỗi cập nhật: " + e.getMessage();
+            sp.edit().remove("expect").apply();
+            throw e;
+        } finally {
+            working = false;
+            percent = -1;
+        }
+    }
+
+    /** Gọi khi app khởi động: báo kết quả lần tự cập nhật trước (nếu có). */
+    void reportLastRun() {
+        int want = sp.getInt("expect", 0);
+        if (want == 0) return;
+        String name = sp.getString("expectName", "");
+        sp.edit().remove("expect").apply();
+        apkFile().delete();
+        if (currentCode() >= want) { status = "đã cập nhật lên bản " + currentName(); L.i("Đã tự cập nhật lên bản " + currentName()); }
+        else { status = "lần cập nhật trước (bản " + name + ") không thành công"; L.i("Lần tự cập nhật lên bản " + name + " không thành công"); }
+    }
+
+    File apkFile() {
+        File dir = ctx.getExternalCacheDir();            // /sdcard/Android/data/<gói>/cache: lệnh pm đọc được
+        if (dir == null) {                                // loa không có bộ nhớ ngoài: cho phép người khác đi qua thư mục
+            dir = ctx.getCacheDir();
+            dir.setExecutable(true, false);
+            if (dir.getParentFile() != null) dir.getParentFile().setExecutable(true, false);
+        }
+        return new File(dir, APK_NAME);
+    }
+
+    private File download(Info i) throws Exception {
+        File f = apkFile(), tmp = new File(f.getPath() + ".part");
+        f.delete();
+        status = "đang tải bản " + i.versionName + "…";
+        Request rq = new Request.Builder().url(i.apk).header("User-Agent", "XLUC-R1/" + currentName()).build();
+        try (Response r = http().newCall(rq).execute()) {
+            if (!r.isSuccessful() || r.body() == null) throw new Exception("Tải APK lỗi " + r.code());
+            if (!allowedUrl(r.request().url().toString())) throw new Exception("Link APK chuyển hướng tới địa chỉ không an toàn");
+            long total = r.body().contentLength() > 0 ? r.body().contentLength() : i.size;
+            if (total > 64L << 20) throw new Exception("APK quá lớn");
+            InputStream in = r.body().byteStream();
+            OutputStream out = new FileOutputStream(tmp);
+            try {
+                byte[] buf = new byte[64 * 1024];
+                long got = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    got += n;
+                    if (got > 64L << 20) throw new Exception("APK quá lớn");
+                    if (total > 0) { percent = (int) (got * 100 / total); status = "đang tải bản " + i.versionName + ": " + percent + "%"; }
+                }
+            } finally { out.close(); }
+        }
+        if (!tmp.renameTo(f)) throw new Exception("Không lưu được file APK");
+        f.setReadable(true, false);
+        return f;
+    }
+
+    /** Kiểm tra file tải về đúng là bản mới của chính app này, ký bằng cùng khóa. */
+    void verify(File f, Info i) throws Exception {
+        status = "đang kiểm tra file tải về…";
+        if (i.size > 0 && f.length() != i.size) { f.delete(); throw new Exception("Dung lượng APK không khớp (" + f.length() + " ≠ " + i.size + ")"); }
+        if (!sha256(f).equals(i.sha256)) { f.delete(); throw new Exception("Mã SHA-256 không khớp: file tải về bị hỏng hoặc bị sửa"); }
+        PackageManager pm = ctx.getPackageManager();
+        PackageInfo a = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNATURES);
+        if (a == null) { f.delete(); throw new Exception("File tải về không phải APK hợp lệ"); }
+        if (!ctx.getPackageName().equals(a.packageName)) { f.delete(); throw new Exception("APK của app khác (" + a.packageName + ")"); }
+        if (a.versionCode <= currentCode()) { f.delete(); throw new Exception("APK không mới hơn bản đang chạy"); }
+        PackageInfo me = pm.getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNATURES);
+        if (a.signatures == null || a.signatures.length == 0 || me.signatures == null || !a.signatures[0].equals(me.signatures[0])) {
+            f.delete();
+            throw new Exception("Chữ ký APK khác bản đang chạy: không cài");
+        }
+    }
+
+    static String sha256(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        InputStream in = new FileInputStream(f);
+        try {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        } finally { in.close(); }
+        StringBuilder sb = new StringBuilder();
+        for (byte b : md.digest()) sb.append(String.format("%02x", b & 0xff));
+        return sb.toString();
+    }
+
+    /** Cách cài đang dùng được trên loa này (để hiện trên trang điều khiển). */
+    String method() {
+        if (WebServer.port != 8080 && bridgeOpen()) return "cầu shell 8080";
+        try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 2000)) { return "ADB qua mạng của loa"; }
+        catch (Exception e) { /* thử tiếp */ }
+        if (new File("/system/xbin/su").exists() || new File("/system/bin/su").exists()) return "su (loa đã root)";
+        return "không có — phải cài bằng máy tính (adb install -r)";
+    }
+
+    /** Chạy "pm install -r" bằng cách đầu tiên dùng được. Trả về chữ in ra của lệnh. */
+    String install(File f) throws Exception {
+        String cmd = "pm install -r " + f.getAbsolutePath();
+        StringBuilder why = new StringBuilder();
+        if (WebServer.port != 8080) {                     // cổng 8080 không phải của app: có thể là cầu shell của loa
+            try { return check(bridge(cmd)); }
+            catch (Exception e) { why.append("cầu shell: ").append(e.getMessage()).append("; "); }
+        }
+        try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {
+            return check(a.shell(cmd, 180000));
+        } catch (Exception e) { why.append("ADB: ").append(e.getMessage()).append("; "); }
+        if (new File("/system/xbin/su").exists() || new File("/system/bin/su").exists()) {
+            try {
+                Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
+                return check(readAll(p.getInputStream()) + readAll(p.getErrorStream()));
+            } catch (Exception e) { why.append("su: ").append(e.getMessage()); }
+        }
+        throw new Exception("Loa không cho app tự cài (" + why + "). Cài bằng máy tính: adb install -r XLUC-R1.apk");
+    }
+
+    private static String check(String out) throws Exception {
+        String o = out == null ? "" : out.trim();
+        if (o.contains("Failure")) throw new Exception(o.replaceAll("\\s+", " "));
+        return o.isEmpty() ? "(không có kết quả: app có thể đã được thay)" : o.replaceAll("\\s+", " ");
+    }
+
+    private static String readAll(InputStream in) throws Exception {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        return b.toString("UTF-8");
+    }
+
+    private boolean bridgeOpen() {
+        final CountDownLatch done = new CountDownLatch(1);
+        final boolean[] ok = {false};
+        WebSocket ws = http().newBuilder().proxy(java.net.Proxy.NO_PROXY).connectTimeout(2, TimeUnit.SECONDS).build().newWebSocket(
+                new Request.Builder().url("ws://127.0.0.1:8080").build(), new WebSocketListener() {
+                    @Override public void onOpen(WebSocket w, Response r) { ok[0] = true; done.countDown(); }
+                    @Override public void onFailure(WebSocket w, Throwable t, Response r) { done.countDown(); }
+                });
+        try { done.await(3, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        ws.cancel();
+        return ok[0];
+    }
+
+    /** Gửi lệnh qua cầu shell của loa: {"type":"shell","type_id":"myshell","shell":lệnh} (giống R1BOX). */
+    private String bridge(final String cmd) throws Exception {
+        final CountDownLatch done = new CountDownLatch(1);
+        final AtomicReference<String> res = new AtomicReference<>();
+        final AtomicReference<String> err = new AtomicReference<>();
+        WebSocket ws = http().newBuilder().proxy(java.net.Proxy.NO_PROXY).connectTimeout(2, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build().newWebSocket(
+                new Request.Builder().url("ws://127.0.0.1:8080").build(), new WebSocketListener() {
+                    @Override public void onOpen(WebSocket w, Response r) {
+                        try { w.send(new JSONObject().put("type", "shell").put("type_id", "myshell").put("shell", cmd).toString()); }
+                        catch (Exception e) { err.set(String.valueOf(e)); done.countDown(); }
+                    }
+                    @Override public void onMessage(WebSocket w, String text) {
+                        try {
+                            JSONObject o = new JSONObject(text);
+                            if ("shell".equals(o.optString("type"))) {
+                                String d = o.optString("data", "");
+                                if (d.contains("Success") || d.contains("Failure")) { res.set(d); done.countDown(); }
+                            }
+                        } catch (Exception ignored) { }
+                    }
+                    @Override public void onFailure(WebSocket w, Throwable t, Response r) { err.set(String.valueOf(t)); done.countDown(); }
+                });
+        try { done.await(180, TimeUnit.SECONDS); } finally { ws.cancel(); }
+        if (res.get() != null) return res.get();
+        throw new Exception(err.get() != null ? "không dùng được (" + err.get() + ")" : "không có kết quả");
+    }
+}

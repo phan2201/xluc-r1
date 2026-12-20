@@ -1,1 +1,281 @@
-# xluc-r1
+# XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
+
+App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.
+
+## Tự cập nhật (OTA) từ GitHub — bản 1.9
+
+Cài bản 1.9 bằng máy tính **một lần cuối**; từ đó loa tự lên bản mới:
+
+- Mỗi 6 tiếng (và 3 phút sau khi bật) loa đọc `update.json` của bản mới nhất trên GitHub Releases.
+  Có bản mới thì đợi loa rảnh (không phát nhạc, không nói chuyện), báo bằng giọng nói rồi tự cài, tự mở lại.
+- Hoặc bấm tay: Cài đặt → **Cập nhật phần mềm** → Kiểm tra bản mới → Cập nhật ngay. Tắt “Tự cập nhật” nếu không muốn.
+- An toàn: chỉ cài khi mã SHA-256 khớp, đúng tên gói, số phiên bản lớn hơn, và **chữ ký trùng bản đang chạy**
+  (Android cũng tự chặn APK ký khóa khác). Link phải là https (hoặc http trong mạng nhà).
+- Cách cài (thử lần lượt): cầu shell `ws://127.0.0.1:8080` có trên một số loa R1 (giống R1BOX) → ADB qua mạng của
+  chính loa (`127.0.0.1:5555`, app tự nói chuyện giao thức ADB) → `su` nếu loa đã root. Không có cách nào thì báo
+  “phải cài bằng máy tính”. Cài xong, Android gửi `MY_PACKAGE_REPLACED` để app tự mở lại bản mới.
+  Xem loa của bạn dùng được cách nào: Cài đặt → Cập nhật phần mềm → Nâng cao → Kiểm tra loa có tự cài được không.
+- Đã thử trên máy ảo Android 5.1: app tự kiểm tra, tải, xác minh, cài (`pm install -r` → `Success`), tự mở lại và
+  báo “Đã tự cập nhật lên bản 1.9.1”. Máy khách ADB của app đã cài được APK qua ADB thật của Android 5.1.
+
+### Phát hành bản mới (cho người giữ mã nguồn)
+
+1. Tăng `android:versionCode` và `android:versionName` trong `AndroidManifest.xml`.
+2. Đặt `keystore.jks` (khóa ký app, **không đưa lên GitHub**) vào thư mục gốc dự án.
+3. Chạy `tools/release.sh "Ghi chú thay đổi"` (cần `gh` đã đăng nhập): build, kiểm thử, tạo GitHub Release
+   gồm `XLUC-R1.apk` và `update.json`. Loa tự cập nhật trong vòng 6 tiếng.
+
+Mất `keystore.jks` thì loa không nhận bản mới được nữa (phải gỡ app, cài lại bằng máy tính, mất cài đặt).
+Hãy cất bản sao khóa ở nơi riêng tư (USB, Google Drive cá nhân…).
+
+---
+
+Phiên bản trước: 1.8.1.
+
+### Bản 1.8.1 sửa lỗi app chết khi phát YouTube (bản 1.8)
+
+- **Nguyên nhân:** thư viện NewPipe gọi `URLEncoder.encode(String, Charset)` (Android 13 mới có). Trên Android 5.1,
+  bấm phát YouTube làm app chết (`NoSuchMethodError`). Bấm lại trong vòng 1 phút thì Android không tự mở lại app,
+  nên trang điều khiển cũng mất. Đã tái hiện đúng lỗi này trên máy ảo Android 5.1.
+- **Sửa:** khi build, `tools/compat` sửa thư viện để gọi hàm thay thế (`src-compat/.../Jdk.java`). `tools/apicheck.py`
+  dịch ngược dex, so với Android 5.1 và dừng build nếu còn chỗ nào gọi hàm thiếu.
+- **YouTube cần TLS mới:** kèm Conscrypt 2.5.2 (cùng bản và cùng file `.so` với R1BOX). Với TLS cũ của Android 5.1,
+  YouTube đòi "xác minh không phải robot" cả 3/3 lần thử. Có Conscrypt thì 2 lần đầu lấy được link âm thanh
+  (máy ảo 5.1). Sau rất nhiều lần gọi liền, máy chủ thử nghiệm (mạng trung tâm dữ liệu) bị chặn theo đợt; mạng gia đình
+  thường không bị như vậy, nhưng chưa thử được trên loa thật.
+- **Trình phát Android 5.1 không mở được M4A chia đoạn** (định dạng YouTube trả về). Cổng chuyển tiếp giờ tự đổi
+  sang luồng AAC ADTS (`Adts.java`, chỉ ghép khung, không giải mã). Đã thử trên máy ảo: trước không phát, giờ phát được.
+- **Chống chết:** mọi việc của thư viện YouTube chạy ở luồng riêng (stack 32 MB, giới hạn 60 giây, đổi mọi lỗi thành lỗi
+  thường). Lỗi ở luồng phụ không làm tắt app. Lỗi ở luồng chính thì app tự mở lại sau 3 giây, và lỗi được ghi vào Nhật ký
+  ở lần chạy sau. Kết nối chuyển tiếp nhạc chạy ở nhóm luồng riêng, không chiếm luồng của trang điều khiển. Bật `largeHeap`.
+- **Tự kiểm tra YouTube ngay trên loa** (in từng bước: mã hóa link, giải mã của Rhino, tìm bài, lấy link):
+
+```bash
+adb shell "CLASSPATH=/data/app/vn.r1.troly-1/base.apk app_process -Djava.library.path=/data/app/vn.r1.troly-1/lib/arm:/vendor/lib:/system/lib /system/bin vn.r1.troly.SelfTest"
+```
+
+  (Tên thư mục có thể là `vn.r1.troly-2`: xem bằng `adb shell pm path vn.r1.troly`.) Hai bước "giải mã chữ ký" và
+  "giải mã tham số n" hiện lỗi giống hệt khi chạy trên máy tính (NewPipe 0.27.2 chưa theo kịp mã YouTube). Link âm thanh
+  YouTube trả về (ứng dụng VISIONOS) không cần hai bước này.
+Có 2 chế độ:
+
+- **Xiaozhi (mặc định, miễn phí):** loa nói chuyện với máy chủ xiaozhi.me (dự án mã nguồn mở xiaozhi-esp32).
+  Không cần khóa API. Máy chủ lo nhận dạng giọng nói, AI và giọng đọc.
+- **AI miễn phí khác:** nói → Whisper (Groq) → Groq / Google Gemini / OpenRouter → đọc tiếng Việt.
+  Cần khóa miễn phí; dùng Groq thì **một khóa Groq** là đủ cho cả nghe lẫn trả lời.
+- **Claude (trả phí):** nói → Whisper (Groq) → Claude → đọc tiếng Việt. Cần khóa API.
+
+## Cài đặt (trên máy tính có `adb`, cùng mạng WiFi với loa)
+
+```bash
+adb connect <IP-loa>:5555
+adb install -r R1TroLy.apk
+adb shell am start -n vn.r1.troly/.MainActivity
+```
+
+Lệnh cuối bắt buộc chạy 1 lần sau khi cài: Android không cho app tự chạy khi khởi động nếu chưa từng được mở.
+Từ lần bật loa sau, app tự chạy.
+
+Nên tắt trợ lý gốc của Phicomm để nó không chiếm mic:
+
+```bash
+adb shell pm list packages | grep -i phicomm
+adb shell pm disable <tên-gói>     # hoặc: pm hide <tên-gói>
+```
+
+## Kích hoạt chế độ Xiaozhi
+
+1. Sau khi cài và mở app, loa sẽ đọc một **mã kích hoạt 6 số** (mã cũng hiện trên trang web `http://<IP-loa>:8080`).
+2. Vào **xiaozhi.me** trên điện thoại, đăng nhập, chọn thêm thiết bị và nhập mã đó.
+3. Loa báo "Kích hoạt thành công". Bấm **🎤 Nghe** trên web rồi nói.
+   Trong một phiên, trợ lý trả lời xong sẽ tự nghe tiếp; im lặng 8 giây thì kết thúc.
+4. Tính cách, giọng đọc, ngôn ngữ (chọn tiếng Việt) chỉnh trên trang xiaozhi.me.
+5. Gõ câu hỏi ở ô "Hoặc gõ câu hỏi": máy chủ Xiaozhi chính thức không nhận chữ, nên loa đọc câu đó thành giọng nói
+   (Google TTS) rồi gửi lên như khi bạn nói. Mất thêm vài giây; cần loa vào được Google.
+
+Dùng máy chủ Xiaozhi tự dựng (ví dụ xiaozhi-esp32-server): đổi "Máy chủ Xiaozhi (địa chỉ OTA)" trong Cài đặt.
+
+## Cấu hình chế độ AI miễn phí khác
+
+Trang web → Cài đặt → bấm một nút **Groq**, **Google Gemini** hoặc **OpenRouter**:
+
+| Dịch vụ | Lấy khóa | Ghi chú |
+|---|---|---|
+| Groq | console.groq.com | Nhập vào ô "Khóa API nhận dạng giọng nói" là đủ, ô khóa AI để trống |
+| Google Gemini | aistudio.google.com | Gói miễn phí có thể dùng dữ liệu để cải thiện sản phẩm |
+| OpenRouter | openrouter.ai | Chỉ dùng model đuôi ":free", khoảng 50 lượt/ngày nếu chưa nạp tiền |
+
+Ô **Model** để trống thì loa tự lấy danh sách model của dịch vụ và chọn model phù hợp
+(nếu model bị gỡ, loa tự chọn lại). Bấm "Lấy danh sách model" để tự chọn model khác.
+Vẫn cần khóa Groq ở mục nhận dạng giọng nói để loa nghe được.
+
+## Cấu hình chế độ Claude
+
+Mở `http://<IP-loa>:8080` → mục **Cài đặt** → chọn chế độ Claude:
+
+| Mục | Lấy ở đâu |
+|---|---|
+| Khóa API Claude | console.anthropic.com → API Keys |
+| Khóa API nhận dạng giọng nói | console.groq.com (có gói miễn phí) — hoặc đổi địa chỉ sang OpenAI |
+
+Sau đó vào **Kiểm tra mic** → “Ghi 3 giây rồi phát lại” để chắc mic hoạt động.
+Nếu không nghe thấy gì: đổi “Nguồn mic” sang 6 hoặc 7, “Tần số mẫu” sang 48000 rồi thử lại.
+
+## Từ đánh thức, nút trên đầu loa, đèn LED
+
+- **“Loa ơi” ngay trên loa** (Cài đặt → Từ đánh thức → Cách nhận: Ngay trên loa): dùng Vosk với mô hình tiếng Việt
+  (~32 MB, tự tải lần đầu), không cần mạng hay khóa API. Nói “loa ơi”, đợi tiếng bíp rồi nói lệnh.
+  Thử với mô hình thật: nói riêng “loa ơi”/“ơi loa” nhận đúng 9/9; 24 câu thường không bị nhận nhầm.
+- **Nhờ máy chủ Xiaozhi** (Cách nhận: Máy chủ Xiaozhi, chỉ ở chế độ Xiaozhi): mỗi câu nghe được gửi lên máy chủ Xiaozhi;
+  câu không có “loa ơi” bị hủy ngay. Nói liền “loa ơi bật nhạc” cũng được. Không cần tải mô hình.
+- **Nút trên đầu loa** (mã phím `KEYCODE_PHICOMM_OK` = 275): bấm để nói, bấm lần nữa để dừng, đang phát nhạc thì tắt nhạc.
+  App mở màn hình của nó khi bật loa và giữ ở trên cùng (Cài đặt → Giữ app ở trên cùng) để nhận được phím.
+- **Đèn LED** qua dịch vụ hệ thống `msgcenter` (không cần root): hiệu ứng theo trạng thái chờ / nghe / nghĩ / nói / phát nhạc,
+  chọn và thử ở Cài đặt → Đèn LED. Màu: 500 đỏ, 501 xanh lá, 502 xanh dương, 252 cam, 253 tím, 255 xanh ngọc,
+  202 trắng nhịp thở, 503 viền mờ, 504 tắt đèn màu, 505 tắt hết. Tắt tính năng đèn thì loa gửi 505.
+  Cách gọi tham khảo dự án db-robot-phincomR1 (Apache 2.0).
+- **Tên trong mạng** `xluc-r1.local` (mDNS, đổi ở Cài đặt → Tên loa trong mạng). Một số điện thoại Android chưa mở được tên .local.
+
+## Cách dùng
+
+- Bấm **🎤 Nghe** trên web rồi nói sau tiếng bíp.
+- Bật **Từ đánh thức** để gọi “loa ơi” mà không cần bấm (3 cách nhận, xem mục trên).
+- Lệnh xử lý ngay trên loa (chỉ nhận câu ngắn, phân biệt dấu nên “nhớ lại” không bị hiểu là “nhỏ lại”):
+  “dừng”, “to lên”, “nhỏ lại”, “âm lượng 50”, “mở nhạc”, “mở bài …”, “bài tiếp theo”, “mở đài …”, “cuộc trò chuyện mới”.
+- Nếu cổng 8080 bị app khác chiếm, trang điều khiển tự chuyển sang 8081 / 8088 / 8090 (xem trong nhật ký hoặc thử lần lượt).
+- Câu khác gửi cho trợ lý đang chọn (Xiaozhi, AI miễn phí hoặc Claude).
+
+## Phát nhạc (YouTube, NhacCuaTui, Zing MP3, radio…)
+
+Trên trang điều khiển, mục **Nhạc**: gõ tên bài hát, dán link, hoặc gõ `radio: tên đài` (hoặc bấm nút VOV / VOH).
+Hoặc nói: “mở bài Lạc trôi”, “mở đài VOV giao thông”, “bài tiếp theo”, “dừng”. Link playlist / album phát lần lượt từng bài.
+
+| Nguồn | Chỉ có loa | Có máy chủ nhạc trên máy tính |
+|---|---|---|
+| **Tên bài hát** | ✅ tìm trên YouTube (10 bài), YouTube chặn thì tìm NhacCuaTui | ✅ |
+| **Link YouTube**, playlist YouTube | ✅ | ✅ |
+| **Link NhacCuaTui** (bài, playlist; trừ bài VIP) | ✅ | ✅ (máy tính lỗi thì loa tự lấy) |
+| **Radio** VOV1/2/3/5, VOV Giao thông HN / HCM (có sẵn), VOH và đài khác qua Radio Browser | ✅ | ✅ |
+| Link file nhạc trực tiếp (.mp3, .aac, .m3u8, radio stream) | ✅ | ✅ |
+| **Link Zing MP3** | ⚠️ lấy tên bài trong link rồi tìm trên YouTube | ✅ đúng bài (bài VIP: tìm bản miễn phí cùng tên) |
+| Link SoundCloud, Mixcloud, Bandcamp, Audiomack… | ❌ | ✅ |
+| Spotify | ❌ | ❌ |
+
+**YouTube ngay trên loa** dùng thư viện NewPipe Extractor (giống app NewPipe): loa tự tìm bài, tự lấy link âm thanh,
+rồi phát qua một cổng chuyển tiếp nội bộ (`127.0.0.1/relay/…`, tải từng đoạn 1 MB) để Android 5.1 phát được ổn định.
+Đã thử với YouTube thật (12/2026): tìm “lạc trôi” và lấy được link âm thanh trong khoảng 3,7 giây. Gọi nhiều lần liền từ máy chủ
+đám mây thì YouTube chặn tạm (“Sign in to confirm you're not a bot”); khi đó loa báo “YouTube tạm chặn mạng này” và tự tìm trên
+NhacCuaTui. Mạng gia đình ít bị chặn hơn, nhưng chưa thử được trên loa thật.
+
+**NhacCuaTui** dùng API công khai của ứng dụng (`graph.nhaccuatui.com`). Máy chủ này có vẻ chỉ trả lời từ mạng Việt Nam:
+từ máy build ở nước ngoài bị ngắt kết nối nên chưa thử được thật.
+
+Thư viện NewPipe Extractor dùng giấy phép **GPLv3**: chia sẻ file APK cho người khác thì phải kèm mã nguồn.
+
+### Máy chủ nhạc trên máy tính (cho Zing MP3, SoundCloud, hoặc khi YouTube chặn mạng nhà)
+
+Chương trình nhỏ `tools/r1-music-server.py` chạy trên máy tính cùng mạng WiFi, dùng **yt-dlp** để lấy âm thanh rồi chuyển cho loa.
+Máy tính phải bật khi muốn nghe.
+
+**Windows:** cài Python từ python.org (tick “Add Python to PATH”), để `r1-music-server.py` và `chay-may-chu-nhac.bat` cùng thư mục,
+rồi bấm đúp file `.bat` (tự cài yt-dlp, Deno, ffmpeg; lần đầu cài xong thì đóng cửa sổ và bấm lại).
+
+**Mac / Linux:** cài Deno (deno.com) và ffmpeg, rồi:
+
+```bash
+pip install -U "yt-dlp[default]"
+```
+
+```bash
+python3 tools/r1-music-server.py
+```
+
+Cửa sổ hiện địa chỉ, ví dụ `http://192.168.1.10:8765` → nhập vào trang điều khiển của loa: Cài đặt → **Máy chủ nhạc** → Lưu.
+Đã nhập thì loa gửi mọi bài qua máy tính trước; máy tính tắt hoặc lỗi thì loa tự lấy nhạc ngay trên loa.
+
+- **ffmpeg nên có**: SoundCloud chỉ còn phát dạng HLS; có ffmpeg thì máy chủ chuyển thành luồng AAC mà Android 5.1 chắc chắn phát được.
+- **YouTube đòi đăng nhập** (“Sign in to confirm you're not a bot”): chạy kèm cookie của trình duyệt đã đăng nhập YouTube:
+
+```bash
+python3 tools/r1-music-server.py --cookies-from-browser chrome
+```
+
+  (hoặc `edge`, `firefox`; hoặc để file `cookies.txt` cạnh file .py). Trên Windows, sửa dòng cuối file .bat như hướng dẫn trong file.
+- Không nghe được nữa sau một thời gian: cập nhật yt-dlp (bấm lại file .bat, hoặc chạy lại lệnh pip).
+
+Chỉ dùng để nghe cá nhân; hãy tuân thủ điều khoản của các nền tảng nhạc.
+
+## API cho Home Assistant / Phím tắt điện thoại
+
+```
+POST /api/say     {"text": "Đã đến giờ uống thuốc"}   # loa đọc
+POST /api/ask     {"text": "..."}                      # hỏi Claude, trả về {"answer": ...}
+POST /api/listen                                       # bắt đầu nghe
+POST /api/play    {"url": "http://...mp3"}
+POST /api/stop
+POST /api/volume  {"percent": 60}
+GET  /api/status   GET /api/log
+```
+
+Ví dụ Home Assistant `configuration.yaml`:
+
+```yaml
+rest_command:
+  loa_noi:
+    url: "http://<IP-loa>:8080/api/say"
+    method: POST
+    content_type: "application/json"
+    payload: '{"text": "{{ text }}"}'
+```
+
+## Build lại từ mã nguồn (Ubuntu)
+
+```bash
+sudo apt install openjdk-17-jdk android-sdk-platform-23 aapt zipalign apksigner python3 curl unzip zip
+```
+
+```bash
+./build.sh
+```
+
+`build.sh` tự tải 2 file `android.jar` của Android SDK (`tools/fetch-sdk.sh`, từ dl.google.com, có kiểm tra SHA-256) nếu
+chưa có. Khóa ký: nếu chưa có `keystore.jks`, `build.sh` tạo khóa mới — bản build đó không cập nhật đè được lên loa đang
+chạy bản ký bằng khóa cũ.
+
+`build.sh` dùng D8/L8 (`tools/android/r8.jar`) với core library desugaring (`desugar_jdk_libs` 2.1.5) để chạy được
+NewPipe Extractor trên Android 5.1, và `tools/android/android-34.jar` làm thư viện tham chiếu. Sau đó nó sửa các lời gọi hàm
+Android 5.1 không có (`tools/compat`, cần ASM trong `tools/asm`), kiểm tra lại bằng `tools/apicheck.py`
+(R8 TraceReferences + baksmali, so với `tools/android/android-22.jar`), và chép thêm tài nguyên của Rhino và OkHttp.
+`TEST_X86=1 APK_OUT=build/test-x86.apk ./build.sh` tạo bản cài được lên máy ảo Android 5.1 x86 (Conscrypt bản x86,
+không có Vosk).
+
+Chạy kiểm thử phần logic (nhận lệnh, từ đánh thức, VOV, NhacCuaTui, cổng chuyển tiếp, đổi M4A sang AAC, mDNS, WAV,
+link nhạc, tự cập nhật, gói tin ADB — 149 bài): `./test.sh`
+
+Chạy thử toàn bộ app trên máy tính (Robolectric, thư viện Android thật) với máy chủ giả cho Xiaozhi, Claude,
+AI miễn phí, Piped, máy chủ nhạc, NhacCuaTui, cổng chuyển tiếp, đổi M4A sang AAC, thư viện YouTube ném lỗi,
+từ đánh thức qua Xiaozhi — 19 kịch bản: `cd robotest && mvn -q test -Dtest=AppIT`
+(lần đầu chạy `robotest/fetch-deps.sh` và để Maven tải thư viện; xem `robotest/pom.xml`).
+Thử với máy chủ thật (Xiaozhi, radio, máy chủ nhạc, Piped): `mvn -q test -Dtest=RealNetIT -Dr1.live=true`.
+
+Sửa giao diện trong `web/index.html` (tự nhúng vào `Ui.java` khi build).
+Thư viện trong `libs/`: Concentus 1.0.2 (Opus thuần Java), OkHttp 3.12.13, Okio 1.17.2, Vosk 0.3.75 + JNA 5.13.0,
+NewPipe Extractor 0.27.2 (GPLv3, JitPack) cùng nanojson, jsoup, protobuf-javalite, rhino, kotlin-stdlib;
+Conscrypt 2.5.2 (Apache 2.0, Maven Central) cho TLS 1.3.
+
+## Giấy phép
+
+GPLv3 (xem `LICENSE`), vì app dùng NewPipe Extractor (GPLv3). Thư viện khác: OkHttp, Okio, Conscrypt, Vosk, JNA
+(Apache 2.0 / LGPL), Concentus (BSD), Rhino (MPL 2.0), jsoup (MIT), protobuf (BSD), Kotlin (Apache 2.0).
+Mã hiệu ứng đèn LED và cách gọi `msgcenter` tham khảo dự án db-robot-phincomR1 (Apache 2.0).
+
+## Lưu ý
+
+- Chế độ Xiaozhi gửi giọng nói tới máy chủ Xiaozhi (đặt ở Trung Quốc). Máy chủ miễn phí, điều khoản có thể thay đổi.
+- App nhúng sẵn các chứng chỉ gốc mới (thư mục `certs/`) vì Android 5.1 có kho chứng chỉ cũ.
+
+- Trang web không có mật khẩu: ai cùng mạng WiFi cũng mở được. Khóa API được che khi hiển thị.
+- Giọng đọc mặc định dùng Google Translate TTS (miễn phí, không chính thức, có thể bị giới hạn).
+  Có thể chuyển sang TTS cài trên loa nếu đã cài engine tiếng Việt.
+- Claude tính phí theo token; tìm kiếm web tính thêm theo lượt. Đổi model hoặc effort trong Cài đặt nếu muốn.

@@ -1,0 +1,685 @@
+package vn.r1.troly;
+
+import android.content.Context;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.AudioTrack;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import io.github.jaredmdobson.concentus.OpusApplication;
+import io.github.jaredmdobson.concentus.OpusDecoder;
+import io.github.jaredmdobson.concentus.OpusEncoder;
+import io.github.jaredmdobson.concentus.OpusSignal;
+import java.util.Locale;
+import java.util.Random;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+import okio.ByteString;
+import org.json.JSONObject;
+
+/**
+ * Kết nối máy chủ Xiaozhi (xiaozhi.me hoặc máy chủ tự dựng) theo giao thức của dự án xiaozhi-esp32:
+ * OTA/kích hoạt qua HTTP, hội thoại qua WebSocket (JSON + âm thanh Opus).
+ */
+public final class Xiaozhi {
+    private static final String APP_VERSION = "1.9.4";
+    private static final String BOARD = "phicomm-r1";
+    private static final int FRAME_MS = 60;
+    private static final int IDLE_TIMEOUT_MS = 8000;   // không ai nói trong 8 giây thì kết thúc phiên
+    private static final int REPLY_TIMEOUT_MS = 25000; // đã nghe xong câu hỏi: chờ máy chủ trả lời tối đa 25 giây
+
+    private final TroLyService svc;
+    private final Cfg cfg;
+    private final OkHttpClient http;
+    private final String deviceId, clientId;
+
+    // Kết quả OTA
+    private volatile String wsUrl, wsToken;
+    public volatile String activationCode = "";
+    private volatile String activationChallenge = "";
+    public volatile String status = "chưa kết nối";
+
+    // Trạng thái phiên
+    private volatile WebSocket ws;
+    private volatile CountDownLatch helloLatch;
+    private volatile boolean active, listening, speaking, closed;
+    private volatile boolean bargeIn;
+    private volatile boolean awaitingReply;
+    private volatile boolean userStop;
+    // Từ đánh thức qua máy chủ Xiaozhi (như R1BOX): gửi câu nói, máy chủ nhận dạng, không có từ đánh thức thì hủy
+    private volatile boolean passive, suppress;
+    private volatile String passiveWords = "", passiveRest = "";
+    private volatile int passiveResult;           // người dùng bấm dừng: chỉ xóa khi bắt đầu phiên mới
+    private volatile String sessionId = "";
+    private volatile long lastActivity;
+    private AudioTrack track;
+    private OpusDecoder decoder;
+    private final StringBuffer answer = new StringBuffer();   // ghi từ luồng WebSocket
+    private volatile boolean preparing;
+    private final Object sessionLock = new Object();
+    private final Object audioLock = new Object();
+    private volatile int micRate = 16000;
+    private volatile int connGen = 0;          // mỗi kết nối một số; bỏ qua tín hiệu đến muộn từ kết nối cũ
+
+    public Xiaozhi(TroLyService svc, Cfg cfg) {
+        this.svc = svc;
+        this.cfg = cfg;
+        Tls.install();
+        OkHttpClient.Builder b = new OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.SECONDS)
+                .pingInterval(20, TimeUnit.SECONDS);
+        if (Tls.socketFactory != null) b.sslSocketFactory(Tls.socketFactory, Tls.trustManager);
+        http = b.build();
+        android.content.SharedPreferences sp = svc.getSharedPreferences("xz", Context.MODE_PRIVATE);
+        String mac = sp.getString("mac", "");
+        if (mac.isEmpty()) {
+            mac = realMac(svc);
+            if (mac == null) {
+                Random r = new Random();
+                mac = String.format(Locale.US, "02:%02x:%02x:%02x:%02x:%02x",
+                        r.nextInt(256), r.nextInt(256), r.nextInt(256), r.nextInt(256), r.nextInt(256));
+            }
+            sp.edit().putString("mac", mac).apply();
+        }
+        String uuid = sp.getString("uuid", "");
+        if (uuid.isEmpty()) { uuid = UUID.randomUUID().toString(); sp.edit().putString("uuid", uuid).apply(); }
+        deviceId = mac;
+        clientId = uuid;
+    }
+
+    private static String realMac(Context c) {
+        try {
+            WifiInfo wi = ((WifiManager) c.getSystemService(Context.WIFI_SERVICE)).getConnectionInfo();
+            String m = wi == null ? null : wi.getMacAddress();
+            if (m != null && m.matches("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}") && !m.equals("02:00:00:00:00:00")) {
+                return m.toLowerCase(Locale.US);
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    public String deviceId() { return deviceId; }
+    public boolean isActive() { return active; }
+    public boolean isReady() { return wsUrl != null && activationCode.isEmpty(); }
+
+    // ------------------------------------------------------------------ OTA / kích hoạt
+
+    private Request.Builder otaRequest(String url) {
+        return new Request.Builder().url(url)
+                .header("Activation-Version", "1")
+                .header("Device-Id", deviceId)
+                .header("Client-Id", clientId)
+                .header("User-Agent", BOARD + "/" + APP_VERSION)
+                .header("Accept-Language", "vi-VN")
+                .header("Content-Type", "application/json");
+    }
+
+    private String systemInfo() throws Exception {
+        JSONObject app = new JSONObject().put("name", "xiaozhi").put("version", APP_VERSION)
+                .put("compile_time", "2026-01-01T00:00:00Z").put("idf_version", "android-5.1")
+                .put("elf_sha256", "0000000000000000000000000000000000000000000000000000000000000000");
+        JSONObject board = new JSONObject().put("type", BOARD).put("name", BOARD)
+                .put("ip", Net.ip()).put("mac", deviceId);
+        return new JSONObject()
+                .put("version", 2).put("language", "vi-VN").put("flash_size", 4 * 1024 * 1024)
+                .put("minimum_free_heap_size", "100000").put("mac_address", deviceId).put("uuid", clientId)
+                .put("chip_model_name", "rk3229").put("application", app)
+                .put("partition_table", new org.json.JSONArray())
+                .put("ota", new JSONObject().put("label", "factory"))
+                .put("board", board).toString();
+    }
+
+    /** Hỏi máy chủ OTA: lấy địa chỉ WebSocket, token, mã kích hoạt (nếu có). */
+    public synchronized void checkVersion() throws Exception {
+        String url = cfg.s("xzOtaUrl");
+        Request req = otaRequest(url)
+                .post(RequestBody.create(MediaType.parse("application/json"), systemInfo())).build();
+        Response r = http.newCall(req).execute();
+        String body = r.body() != null ? r.body().string() : "";
+        r.close();
+        if (r.code() != 200) throw new Exception("OTA lỗi " + r.code() + ": " + body);
+        JSONObject o = new JSONObject(body);
+        JSONObject act = o.optJSONObject("activation");
+        activationCode = act != null ? act.optString("code", "") : "";
+        activationChallenge = act != null ? act.optString("challenge", "") : "";
+        JSONObject w = o.optJSONObject("websocket");
+        if (w != null) {
+            wsUrl = w.optString("url", null);
+            wsToken = w.optString("token", "");
+        } else if (o.has("mqtt")) {
+            throw new Exception("Máy chủ chỉ trả cấu hình MQTT, app này mới hỗ trợ WebSocket");
+        }
+        L.i("OTA: websocket=" + wsUrl + (activationCode.isEmpty() ? "" : ", mã kích hoạt=" + activationCode));
+    }
+
+    /** POST /activate. Trả về mã HTTP (200 = xong, 202 = đang chờ người dùng nhập mã). */
+    private int activate() throws Exception {
+        String url = cfg.s("xzOtaUrl");
+        url += url.endsWith("/") ? "activate" : "/activate";
+        Response r = http.newCall(otaRequest(url)
+                .post(RequestBody.create(MediaType.parse("application/json"), "{}")).build()).execute();
+        int code = r.code();
+        r.close();
+        return code;
+    }
+
+    /** Chạy nền: lấy cấu hình và chờ kích hoạt, đọc mã kích hoạt qua loa. */
+    public void prepareAsync() {
+        if (preparing) return;
+        preparing = true;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try { prepareBlocking(); } finally { preparing = false; }
+            }
+        }, "xz-prepare").start();
+    }
+
+    private void prepareBlocking() {
+        int spoken = 0;
+        long lastSpoken = 0;
+        int failDelay = 5000;
+        while (svc.isXiaozhiMode()) {
+            try {
+                status = "đang kết nối máy chủ";
+                checkVersion();
+                failDelay = 5000;
+                if (activationCode.isEmpty() && wsUrl != null) {
+                    status = "sẵn sàng";
+                    return;
+                }
+                if (wsUrl == null && activationCode.isEmpty()) throw new Exception("Máy chủ không trả cấu hình WebSocket");
+                status = "chờ kích hoạt — mã " + activationCode;
+                if (spoken < 5 && System.currentTimeMillis() - lastSpoken > 60000) {
+                    spoken++;
+                    lastSpoken = System.currentTimeMillis();
+                    svc.sayAsync("Để dùng trợ lý Xiaozhi, hãy vào trang xiaozhi chấm mi, thêm thiết bị và nhập mã: "
+                            + spell(activationCode));
+                }
+                if (activationChallenge.isEmpty()) {          // máy chủ không dùng /activate: hỏi lại OTA sau ít giây
+                    Thread.sleep(8000);
+                    checkVersion();
+                    if (activationCode.isEmpty()) announceActivated();
+                    continue;
+                }
+                for (int i = 0; i < 10 && svc.isXiaozhiMode(); i++) {
+                    int code = activate();
+                    if (code == 200) { announceActivated(); break; }
+                    Thread.sleep(code == 202 ? 3000 : 6000);
+                }
+            } catch (Exception e) {
+                status = "lỗi kết nối máy chủ: " + e.getMessage();
+                L.e("Xiaozhi OTA", e);
+                try { Thread.sleep(failDelay); } catch (InterruptedException ignored) { }
+                failDelay = Math.min(failDelay * 2, 120000);
+            }
+        }
+    }
+
+    private void announceActivated() {
+        L.i("Kích hoạt thành công");
+        svc.sayAsync("Kích hoạt thành công. Bấm nút nghe trên trang web để nói chuyện.");
+    }
+
+    private static String spell(String code) {
+        StringBuilder sb = new StringBuilder();
+        for (char c : code.toCharArray()) sb.append(c).append(", ");
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ Phiên hội thoại
+
+    /** Kết thúc phiên ngay (nút dừng): bảo máy chủ thôi nói rồi đóng kết nối. */
+    public void endSession() {
+        userStop = true;                          // kể cả khi phiên đang kết nối dở
+        if (!active) return;
+        try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "user_stop")); }
+        catch (Exception ignored) { }
+        L.i("Người dùng dừng phiên Xiaozhi");
+        closed = true;
+        stopTrack();
+    }
+
+    /** Người dùng bấm "Nghe" giữa phiên: ngắt lời trợ lý và nghe tiếp. */
+    public void bargeIn() { bargeIn = true; }
+
+    /**
+     * Chạy một phiên hội thoại, chặn đến khi kết thúc.
+     * @param text null = nghe từ mic; khác null = gửi câu chữ này thay cho giọng nói.
+     * @return các câu trợ lý đã nói.
+     */
+    public String runSession(String text) {
+        synchronized (sessionLock) { return runSessionLocked(text); }
+    }
+
+    private String runSessionLocked(String text) {
+        userStop = false;
+        answer.setLength(0);
+        AudioRecord ar = null;
+        short[] spoken = null;
+        try {
+            if (!isReady()) {
+                checkVersion();
+                if (!activationCode.isEmpty()) {
+                    prepareAsync();
+                    String msg = "Loa chưa được kích hoạt. Vào trang xiaozhi chấm mi và nhập mã: " + spell(activationCode);
+                    if (text == null) svc.sayAsync(msg);
+                    return msg;
+                }
+            }
+            if (wsUrl == null) throw new Exception("Chưa có địa chỉ WebSocket");
+            active = true;
+            svc.player.duck(true);
+            micRate = 16000;
+            if (text == null) {
+                ar = svc.mic.openAt(16000);
+                if (ar == null) { micRate = 48000; ar = svc.mic.openAt(48000); }
+                if (ar == null) throw new Exception("Không mở được mic ở 16000 hoặc 48000 Hz");
+            } else {
+                // Máy chủ Xiaozhi chính thức không nhận câu hỏi dạng chữ: đọc câu thành giọng nói rồi gửi như khi nói
+                status = "đang chuyển câu chữ thành giọng nói";
+                try { spoken = svc.speaker.textToPcm16k(text); }
+                catch (Exception e) {
+                    L.e("Không chuyển được câu chữ thành giọng nói", e);
+                    return "Chế độ Xiaozhi chỉ nhận câu hỏi bằng giọng nói, và loa không tạo được giọng đọc cho câu bạn gõ "
+                         + "(Google TTS lỗi). Hãy bấm nút Nghe rồi nói.";
+                }
+            }
+            if (!connect()) {
+                if (userStop) return "";
+                if (text == null) svc.sayAsync("Không kết nối được máy chủ Xiaozhi.");
+                return "Không kết nối được máy chủ Xiaozhi";
+            }
+            if (text != null) {
+                sendSpeech(spoken);
+                waitForReply(30000);
+            } else {
+                streamMic(ar, micRate);
+            }
+        } catch (Exception e) {
+            L.e("Xiaozhi", e);
+            status = "lỗi: " + e.getMessage();
+            if (text == null) svc.sayAsync("Có lỗi khi kết nối trợ lý Xiaozhi. Hãy xem nhật ký trên trang web.");
+        } finally {
+            if (ar != null) { try { ar.stop(); } catch (Exception ignored) { } ar.release(); }
+            close();
+            active = false;
+            svc.player.duck(false);
+            if (isReady()) status = "sẵn sàng";
+        }
+        return answer.toString().trim();
+    }
+
+    private boolean connect() throws Exception {
+        int gen = ++connGen;                 // từ đây mọi tín hiệu của kết nối cũ bị bỏ qua
+        closed = false;
+        speaking = false;
+        listening = false;
+        awaitingReply = false;
+        bargeIn = false;
+        suppress = false;
+        helloLatch = new CountDownLatch(1);
+        Request req = new Request.Builder().url(wsUrl)
+                .header("Authorization", "Bearer " + (wsToken == null ? "" : wsToken))
+                .header("Protocol-Version", "1")
+                .header("Device-Id", deviceId)
+                .header("Client-Id", clientId)
+                .build();
+        status = "đang kết nối";
+        ws = http.newWebSocket(req, new Conn(gen));
+        if (!helloLatch.await(10, TimeUnit.SECONDS) || closed) {
+            if (!userStop) L.i("Không nhận được hello từ máy chủ Xiaozhi");
+            return false;
+        }
+        return !userStop;
+    }
+
+    private void send(JSONObject o) {
+        WebSocket w = ws;
+        if (w != null) w.send(o.toString());
+    }
+
+    private void close() {
+        WebSocket w = ws;
+        ws = null;
+        if (w != null) try { w.close(1000, "bye"); } catch (Exception ignored) { }
+        closed = true;
+        stopTrack();
+    }
+
+    /** Chờ trợ lý nói xong (dùng khi gửi câu chữ). */
+    private void waitForReply(int maxMs) throws InterruptedException {
+        long start = System.currentTimeMillis();
+        boolean heard = false;
+        while (!closed && !userStop && System.currentTimeMillis() - start < maxMs) {
+            if (speaking) heard = true;
+            if (heard && !speaking && System.currentTimeMillis() - lastActivity > 1500) break;
+            Thread.sleep(100);
+        }
+        if (!heard) L.i("Máy chủ Xiaozhi không trả lời câu đã gửi");
+    }
+
+    /**
+     * Nghe từ đánh thức nhờ máy chủ Xiaozhi: gửi câu vừa nói (PCM 16 kHz) lên, xem chữ nhận dạng có từ đánh thức không.
+     * @return 0 = không có từ đánh thức · 1 = chỉ gọi tên (cần nghe tiếp câu lệnh) · 2 = có cả câu lệnh, đã trả lời xong
+     */
+    public int runPassive(short[] pcm, String wakeWords) {
+        synchronized (sessionLock) {
+            userStop = false;
+            passive = true;
+            passiveWords = wakeWords;
+            passiveResult = 0;
+            passiveRest = "";
+            answer.setLength(0);
+            try {
+                if (!isReady()) return 0;
+                active = true;
+                micRate = 16000;
+                if (!connect()) return 0;
+                sendSpeech(pcm);
+                long t0 = System.currentTimeMillis();
+                while (passiveResult == 0 && !closed && !userStop && System.currentTimeMillis() - t0 < 8000) Thread.sleep(50);
+                if (passiveResult != 1) return 0;
+                if (passiveRest.length() < 2) return 1;
+                waitForReply(30000);
+                return 2;
+            } catch (Exception e) {
+                L.e("Từ đánh thức qua Xiaozhi", e);
+                return 0;
+            } finally {
+                passive = false;
+                close();
+                active = false;
+                if (isReady()) status = "sẵn sàng";
+            }
+        }
+    }
+
+    private void abortQuiet() {
+        suppress = true;
+        try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "no_wake_word")); }
+        catch (Exception ignored) { }
+        closed = true;
+    }
+
+    /** Gửi một đoạn giọng nói có sẵn (PCM 16 kHz) như khi người dùng nói, rồi báo đã nói xong. */
+    private void sendSpeech(short[] pcm) throws Exception {
+        OpusEncoder enc = new OpusEncoder(16000, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+        enc.setBitrate(24000);
+        enc.setComplexity(3);
+        enc.setSignalType(OpusSignal.OPUS_SIGNAL_VOICE);
+        int frame = 16000 * FRAME_MS / 1000;
+        int total = pcm.length + 16000 * 6 / 10;               // thêm 0,6 giây im lặng ở cuối
+        short[] buf = new short[frame];
+        byte[] out = new byte[1500];
+        send(new JSONObject().put("session_id", sessionId).put("type", "listen").put("state", "start").put("mode", "manual"));
+        listening = true;
+        status = "đang gửi câu hỏi";
+        for (int off = 0; off < total && !closed; off += frame) {
+            for (int i = 0; i < frame; i++) buf[i] = off + i < pcm.length ? pcm[off + i] : 0;
+            int n = enc.encode(buf, 0, frame, out, 0, out.length);
+            WebSocket w = ws;
+            if (w != null && n > 0) w.send(ByteString.of(out, 0, n));
+            Thread.sleep(FRAME_MS / 2);                         // gửi nhanh gấp đôi thời gian thực
+        }
+        send(new JSONObject().put("session_id", sessionId).put("type", "listen").put("state", "stop"));
+        listening = false;
+        awaitingReply = true;
+        lastActivity = System.currentTimeMillis();
+    }
+
+    private void startListening() {
+        try {
+            send(new JSONObject().put("session_id", sessionId).put("type", "listen")
+                    .put("state", "start").put("mode", "auto"));
+        } catch (Exception ignored) { }
+        listening = true;
+        awaitingReply = false;
+        speechMs = 0;
+        silenceAfterMs = 0;
+        lastActivity = System.currentTimeMillis();
+        status = "đang nghe";
+    }
+
+    private int speechMs, silenceAfterMs;
+
+    /** Người dùng đã nói xong (theo mic trên loa): báo máy chủ xử lý ngay, không chờ máy chủ tự nhận ra. */
+    private void sendStopListening() {
+        try { send(new JSONObject().put("session_id", sessionId).put("type", "listen").put("state", "stop")); }
+        catch (Exception ignored) { }
+        listening = false;
+        awaitingReply = true;
+        lastActivity = System.currentTimeMillis();
+        status = "đang chờ trả lời";
+    }
+
+    /** Ghi mic, nén Opus, gửi lên máy chủ trong lúc nghe; tự kết thúc khi im lặng lâu. */
+    private void streamMic(AudioRecord ar, int rate) throws Exception {
+        OpusEncoder enc = new OpusEncoder(rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+        enc.setBitrate(24000);
+        enc.setComplexity(3);
+        enc.setSignalType(OpusSignal.OPUS_SIGNAL_VOICE);
+        int frame = rate * FRAME_MS / 1000;
+        short[] pcm = new short[frame];
+        byte[] out = new byte[1500];
+        int vadMin = cfg.i("vadMin");
+        svc.speaker.beep(true);
+        startListening();
+        ar.startRecording();
+        while (!closed && !userStop) {
+                int got = 0;
+                while (got < frame) {
+                    int n = ar.read(pcm, got, frame - got);
+                    if (n <= 0) throw new Exception("Mic trả về " + n);
+                    got += n;
+                }
+                long now = System.currentTimeMillis();
+                if (bargeIn) {
+                    bargeIn = false;
+                    if (speaking) {
+                        send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "wake_word_detected"));
+                        speaking = false;
+                        stopTrack();
+                    }
+                    svc.speaker.beep(true);
+                    startListening();
+                    continue;
+                }
+                if (speaking) { lastActivity = now; continue; }      // đang nói: không gửi mic (tránh tự nghe mình)
+                if (now - lastActivity > (awaitingReply ? REPLY_TIMEOUT_MS : IDLE_TIMEOUT_MS)) {
+                    L.i(awaitingReply ? "Máy chủ không trả lời, kết thúc phiên" : "Im lặng, kết thúc phiên Xiaozhi");
+                    break;
+                }
+                if (!listening) {
+                    if (!awaitingReply && now - lastActivity > 1200) startListening();  // trợ lý nói xong: nghe tiếp
+                    continue;
+                }
+                int lv = Mic.rms(pcm, frame);
+                svc.mic.lastLevel = lv;
+                int n = enc.encode(pcm, 0, frame, out, 0, out.length);
+                WebSocket w = ws;
+                if (w != null && n > 0) w.send(ByteString.of(out, 0, n));
+                if (lv > vadMin) { lastActivity = now; speechMs += FRAME_MS; silenceAfterMs = 0; }
+                else if (speechMs > 0) silenceAfterMs += FRAME_MS;
+                if (!awaitingReply && speechMs >= 400 && silenceAfterMs >= 1500) sendStopListening();
+        }
+    }
+
+    private void sendHello(int micRate) throws Exception {
+        send(new JSONObject().put("type", "hello").put("version", 1).put("transport", "websocket")
+                .put("features", new JSONObject())
+                .put("audio_params", new JSONObject().put("format", "opus").put("sample_rate", micRate)
+                        .put("channels", 1).put("frame_duration", FRAME_MS)));
+    }
+
+    // ------------------------------------------------------------------ Phát âm thanh
+
+    private void startTrack(int rate) {
+      synchronized (audioLock) {
+        stopTrack();
+        try {
+            decoder = new OpusDecoder(rate, 1);
+            int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            track = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min * 4, rate), AudioTrack.MODE_STREAM);
+            track.play();
+        } catch (Exception e) { L.e("Không mở được loa phát", e); }
+      }
+    }
+
+    private void stopTrack() {
+      synchronized (audioLock) {
+        if (track != null) {
+            try { track.pause(); track.flush(); track.stop(); } catch (Exception ignored) { }
+            track.release();
+            track = null;
+        }
+      }
+    }
+
+    private final short[] pcmOut = new short[5760];
+    private volatile int downRate = 24000;
+
+    private void playOpus(byte[] data) {
+        synchronized (audioLock) {
+            if (track == null) startTrack(downRate);
+            if (track == null || decoder == null) return;
+            try {
+                int n = decoder.decode(data, 0, data.length, pcmOut, 0, pcmOut.length, false);
+                if (n > 0) track.write(pcmOut, 0, n);
+            } catch (Exception e) { L.e("Giải mã Opus", e); }
+        }
+    }
+
+    // ------------------------------------------------------------------ WebSocket
+
+    /** Lắng nghe một kết nối. Tín hiệu từ kết nối cũ (đến muộn sau khi đã mở kết nối mới) bị bỏ qua. */
+    private final class Conn extends WebSocketListener {
+        private final int gen;
+        Conn(int gen) { this.gen = gen; }
+        private boolean current() { return gen == connGen; }
+
+        @Override public void onOpen(WebSocket w, Response r) {
+            if (!current()) { w.cancel(); return; }
+            try { sendHello(micRate); } catch (Exception e) { L.e("hello", e); }
+        }
+
+        @Override public void onMessage(WebSocket w, String text) {
+            if (!current()) return;
+            try { onJson(new JSONObject(text)); } catch (Exception e) { L.i("JSON lạ: " + text); }
+        }
+
+        @Override public void onMessage(WebSocket w, ByteString bytes) {
+            if (!current()) return;
+            if (suppress) return;                         // phiên nghe từ đánh thức bị hủy: không phát
+            if (listening && !speaking) return;          // theo giao thức: đang nghe thì bỏ âm thanh tới
+            lastActivity = System.currentTimeMillis();
+            playOpus(bytes.toByteArray());
+        }
+
+        @Override public void onClosing(WebSocket w, int code, String reason) {
+            try { w.close(1000, null); } catch (Exception ignored) { }
+            if (!current()) return;
+            closed = true;                               // máy chủ đóng kết nối: kết thúc phiên ngay
+            L.i("Máy chủ Xiaozhi đóng kết nối" + (code != 1000 && code != 1005 ? ": " + code + " " + reason : ""));
+        }
+
+        @Override public void onClosed(WebSocket w, int code, String reason) { if (current()) closed = true; }
+
+        @Override public void onFailure(WebSocket w, Throwable t, Response r) {
+            if (!current()) return;
+            closed = true;
+            L.e("WebSocket Xiaozhi" + (r != null ? " (HTTP " + r.code() + ")" : ""), t);
+            CountDownLatch l = helloLatch;
+            if (l != null) l.countDown();
+        }
+    }
+
+    private void onJson(JSONObject o) {
+        String type = o.optString("type");
+        switch (type) {
+            case "hello": {
+                sessionId = o.optString("session_id", "");
+                JSONObject ap = o.optJSONObject("audio_params");
+                if (ap != null) downRate = ap.optInt("sample_rate", 24000);
+                L.i("Xiaozhi đã kết nối (âm thanh trả về " + downRate + " Hz)");
+                CountDownLatch l = helloLatch;
+                if (l != null) l.countDown();
+                break;
+            }
+            case "stt": {
+                String t = o.optString("text", "");
+                if (passive) {
+                    String rest = Commands.afterWakeWord(t, passiveWords);
+                    if (rest == null) { passiveResult = -1; abortQuiet(); break; }
+                    L.i("Máy chủ nghe thấy từ đánh thức: " + t);
+                    passiveRest = rest;
+                    passiveResult = 1;
+                    if (rest.length() < 2) { abortQuiet(); break; }   // chỉ gọi tên: loa bíp rồi nghe câu lệnh
+                    passive = false;                                   // có câu lệnh: để máy chủ trả lời
+                    t = rest;                                          // lệnh trên loa đọc phần sau từ đánh thức
+                }
+                if (t.trim().isEmpty()) {                    // máy chủ không nghe ra chữ nào: nghe lại
+                    if (awaitingReply) { awaitingReply = false; lastActivity = System.currentTimeMillis(); }
+                    break;
+                }
+                L.i("Nghe được: " + t);
+                svc.lastQ = t;
+                svc.lastA = "";
+                awaitingReply = true;
+                lastActivity = System.currentTimeMillis();
+                Commands.Cmd cmd = Commands.parse(t);
+                if (cmd != null && (cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
+                        || cmd.type == Commands.Type.NEXT)) {
+                    // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
+                    try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "music")); }
+                    catch (Exception ignored) { }
+                    closed = true;
+                }
+                String local = svc.localCommand(t);       // âm lượng / dừng / nhạc xử lý ngay trên loa
+                if (local != null) L.i("Loa trả lời: " + local);
+                break;
+            }
+            case "tts": {
+                if (suppress) break;
+                String st = o.optString("state");
+                lastActivity = System.currentTimeMillis();
+                if ("start".equals(st)) {
+                    speaking = true;
+                    awaitingReply = false;
+                    listening = false;
+                    status = "đang nói";
+                    startTrack(downRate);
+                } else if ("sentence_start".equals(st)) {
+                    String t = o.optString("text", "");
+                    answer.append(t).append(' ');
+                    svc.lastA = answer.toString().trim();
+                    L.i("Trợ lý: " + t);
+                } else if ("stop".equals(st)) {
+                    speaking = false;
+                    status = "chờ";
+                    L.i("Trợ lý nói xong");
+                }
+                break;
+            }
+            case "llm": lastActivity = System.currentTimeMillis(); break;   // cảm xúc cho màn hình: chỉ ghi nhận còn hoạt động
+            case "system":
+                if ("reboot".equals(o.optString("command"))) L.i("Máy chủ yêu cầu khởi động lại (bỏ qua)");
+                break;
+            case "alert":
+                L.i("Thông báo từ máy chủ: " + o.optString("message"));
+                break;
+            default:
+                L.i("Tin nhắn Xiaozhi: " + o.toString());
+        }
+    }
+}

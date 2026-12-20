@@ -1,0 +1,299 @@
+package vn.r1.troly;
+
+import java.io.BufferedInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URLDecoder;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
+
+/** Máy chủ HTTP nhỏ trên cổng 8080: trang điều khiển + API JSON. */
+public final class WebServer {
+    public static final int PORT = 8080;
+    private static final int[] PORTS = {8080, 8081, 8088, 8090};
+    public static volatile int port = PORT;
+    private final TroLyService svc;
+    private final ExecutorService pool = Executors.newFixedThreadPool(12);
+    /** Kết nối chuyển tiếp nhạc (trình phát giữ lâu) chạy riêng, không chiếm luồng của trang điều khiển. */
+    private final ExecutorService relayPool = Executors.newCachedThreadPool();
+    private static final Set<Socket> relays = Collections.synchronizedSet(new HashSet<Socket>());
+
+    /** Đóng mọi kết nối chuyển tiếp đang mở (khi đổi bài / dừng nhạc). */
+    static void closeRelays() {
+        Socket[] all;
+        synchronized (relays) { all = relays.toArray(new Socket[0]); relays.clear(); }
+        for (Socket s : all) try { s.close(); } catch (Exception ignored) { }
+    }
+    private ServerSocket ss;
+    private volatile boolean on = true;
+
+    public WebServer(TroLyService svc) { this.svc = svc; }
+
+    public void start() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                int attempt = 0;
+                while (on) {
+                    try {
+                        ss = bind();
+                        L.i("Trang điều khiển: http://" + Net.ip() + ":" + port);
+                        attempt = 0;
+                        while (on) {
+                            final Socket s = ss.accept();
+                            pool.execute(new Runnable() { @Override public void run() { serve(s); } });
+                        }
+                    } catch (Throwable e) {
+                        if (on) { if (attempt++ < 3) L.e("Web server", e); sleep(3000); }
+                    }
+                }
+            }
+        }, "web").start();
+    }
+
+    /** Thử 8080, nếu app khác đang dùng thì thử cổng kế tiếp. */
+    private ServerSocket bind() throws java.io.IOException {
+        java.io.IOException last = null;
+        for (int p : PORTS) {
+            ServerSocket s = new ServerSocket();
+            try {
+                s.setReuseAddress(true);
+                s.bind(new InetSocketAddress(p));
+                port = p;
+                if (p != PORT) L.i("Cổng " + PORT + " đang bị app khác dùng, chuyển sang cổng " + p);
+                return s;
+            } catch (java.io.IOException e) {
+                last = e;
+                try { s.close(); } catch (Exception ignored) { }
+            }
+        }
+        throw last;
+    }
+
+    public void stop() {
+        on = false;
+        try { if (ss != null) ss.close(); } catch (Exception ignored) { }
+    }
+
+    private static void sleep(int ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
+
+    private static String readLine(InputStream in) throws java.io.IOException {
+        StringBuilder sb = new StringBuilder();
+        int c;
+        while ((c = in.read()) >= 0) {
+            if (c == '\n') break;
+            if (c != '\r') sb.append((char) c);
+            if (sb.length() > 8192) break;
+        }
+        return sb.toString();
+    }
+
+    private void serve(Socket s) {
+        try {
+            s.setSoTimeout(20000);
+            InputStream in = new BufferedInputStream(s.getInputStream());
+            String reqLine = readLine(in);
+            if (reqLine.isEmpty()) { s.close(); return; }
+            String[] parts = reqLine.split(" ");
+            String method = parts[0];
+            String target = parts.length > 1 ? parts[1] : "/";
+            int len = 0;
+            String range = null;
+            String h;
+            while (!(h = readLine(in)).isEmpty()) {
+                int i = h.indexOf(':');
+                if (i <= 0) continue;
+                String name = h.substring(0, i).trim();
+                if (name.equalsIgnoreCase("content-length")) len = Integer.parseInt(h.substring(i + 1).trim());
+                else if (name.equalsIgnoreCase("range")) range = h.substring(i + 1).trim();
+            }
+            if (target.startsWith("/relay/")) {                       // chuyển tiếp âm thanh cho trình phát
+                final String token = target.substring(7).replaceAll("[.?].*$", ""), rg = range;
+                final boolean head = "HEAD".equals(method);
+                relays.add(s);
+                relayPool.execute(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            s.setSoTimeout(60000);
+                            OutputStream o = s.getOutputStream();
+                            try { Relay.serve(token, head, rg, o); }
+                            catch (java.io.IOException ignored) { }    // trình phát ngắt (dừng / tua)
+                            o.flush();
+                        } catch (Throwable ignored) {
+                        } finally {
+                            relays.remove(s);
+                            try { s.close(); } catch (Exception ignored) { }
+                        }
+                    }
+                });
+                return;
+            }
+            byte[] body = new byte[Math.min(len, 1 << 20)];
+            int got = 0;
+            while (got < body.length) {
+                int n = in.read(body, got, body.length - got);
+                if (n < 0) break;
+                got += n;
+            }
+            String path = target, query = "";
+            int q = target.indexOf('?');
+            if (q >= 0) { path = target.substring(0, q); query = target.substring(q + 1); }
+            Map<String, String> params = parseQuery(query);
+            JSONObject json = new JSONObject();
+            String bodyStr = new String(body, 0, got, "UTF-8").trim();
+            if (bodyStr.startsWith("{")) {
+                try { json = new JSONObject(bodyStr); } catch (Exception e) { L.i("Dữ liệu gửi lên không phải JSON hợp lệ"); }
+            }
+            for (Map.Entry<String, String> e : params.entrySet()) if (!json.has(e.getKey())) json.put(e.getKey(), e.getValue());
+
+            OutputStream out = s.getOutputStream();
+            if (method.equals("OPTIONS")) { write(out, 204, "text/plain", new byte[0]); }
+            else if (path.equals("/") || path.equals("/index.html")) {
+                write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
+            } else if (path.startsWith("/api/")) {
+                JSONObject r;
+                try { r = api(path.substring(5), json); }
+                catch (Throwable e) { L.e("API " + path, e); r = new JSONObject().put("ok", false).put("error", e instanceof Exception ? String.valueOf(e.getMessage()) : "Lỗi trong app: " + e); }
+                if (r == null) write(out, 200, "text/plain; charset=utf-8", L.dump().getBytes("UTF-8"));
+                else write(out, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+            } else {
+                write(out, 404, "text/plain", "Not found".getBytes("UTF-8"));
+            }
+            out.flush();
+            s.close();
+        } catch (Throwable e) {
+            try { s.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    private static Map<String, String> parseQuery(String q) {
+        Map<String, String> m = new HashMap<>();
+        if (q.isEmpty()) return m;
+        for (String kv : q.split("&")) {
+            int i = kv.indexOf('=');
+            try {
+                if (i > 0) m.put(URLDecoder.decode(kv.substring(0, i), "UTF-8"), URLDecoder.decode(kv.substring(i + 1), "UTF-8"));
+                else m.put(URLDecoder.decode(kv, "UTF-8"), "");
+            } catch (Exception ignored) { }
+        }
+        return m;
+    }
+
+    static void write(OutputStream out, int code, String type, byte[] body) throws java.io.IOException {
+        String head = "HTTP/1.1 " + code + (code == 200 ? " OK" : code == 204 ? " No Content" : code == 502 ? " Bad Gateway" : " Not Found") + "\r\n"
+                + "Content-Type: " + type + "\r\n"
+                + "Content-Length: " + body.length + "\r\n"
+                + "Access-Control-Allow-Origin: *\r\n"
+                + "Access-Control-Allow-Headers: Content-Type\r\n"
+                + "Cache-Control: no-store\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(head.getBytes("UTF-8"));
+        out.write(body);
+    }
+
+    private static JSONObject ok() throws Exception { return new JSONObject().put("ok", true); }
+
+    /** Trả về null nghĩa là gửi nhật ký dạng văn bản. */
+    private JSONObject api(String name, JSONObject in) throws Exception {
+        switch (name) {
+            case "status": return svc.status();
+            case "config":
+                if (in.length() > 0) { svc.cfg.update(in); L.i("Đã lưu cài đặt"); svc.onConfigChanged(); }
+                return svc.cfg.toJson();
+            case "listen": svc.requestListen(); return ok();
+            case "stoplisten": svc.stopAll(); return ok();
+            case "toggle": svc.toggleListen(); return ok();
+            case "button": svc.hardwareButton(); return ok();                 // giống bấm nút trên đầu loa
+            case "led": {                                                      // xem thử một mã/hiệu ứng đèn
+                String code = in.optString("code").trim();
+                if (!code.matches("[0-9]+(\\s*,\\s*[0-9]+)*")) throw new Exception("Mã đèn phải là số, ví dụ 501 hoặc 505,309,503");
+                svc.led.show(code, true);
+                return ok().put("available", svc.led.available);
+            }
+            case "ask": {
+                String t = in.optString("text").trim();
+                if (t.isEmpty()) throw new Exception("Hãy nhập câu hỏi");
+                return ok().put("answer", svc.askAndWait(t));
+            }
+            case "say": {
+                String t = in.optString("text").trim();
+                if (t.isEmpty()) throw new Exception("Hãy nhập câu cần đọc vào ô trước khi bấm Đọc");
+                svc.sayAsync(t);
+                return ok();
+            }
+            case "play": {
+                String u = in.optString("url").trim();
+                if (u.isEmpty()) u = svc.cfg.s("radioUrl");
+                if (u.isEmpty()) throw new Exception("Hãy nhập tên bài hát hoặc dán link vào ô trước khi bấm Phát");
+                return ok().put("title", svc.player.playInput(u));
+            }
+            case "stop": svc.player.stop(); svc.speaker.stop(); return ok();
+            case "next": svc.player.next(); return ok();
+            case "musiccheck": {                                  // kiểm tra máy chủ nhạc trên máy tính
+                String ms = svc.cfg.s("musicServer").trim().replaceAll("/+$", "");
+                if (ms.isEmpty()) throw new Exception("Chưa nhập địa chỉ máy chủ nhạc");
+                try {
+                    Net.Resp r = Net.send(Net.open(ms + "/health", "GET"), null, 4000, 8000);
+                    JSONObject h = new JSONObject(r.text());
+                    return ok().put("yt_dlp", h.optString("yt_dlp")).put("ffmpeg", h.optBoolean("ffmpeg"))
+                            .put("cookies", h.optBoolean("cookies"));
+                } catch (Exception e) {
+                    throw new Exception("Không kết nối được máy chủ nhạc ở " + ms
+                            + ". Kiểm tra máy tính đang bật, đang chạy máy chủ nhạc và cùng mạng WiFi với loa.");
+                }
+            }
+            case "volume":
+                if (in.has("percent")) svc.setVolume(in.optInt("percent", svc.getVolume()));
+                return ok().put("volume", svc.getVolume());
+            case "reset": svc.claude.reset(); svc.oa.reset(); return ok();
+            case "models": {
+                org.json.JSONArray arr = new org.json.JSONArray();
+                for (String m : svc.oa.listModels()) arr.put(m);
+                return ok().put("models", arr);
+            }
+            case "mictest": {
+                svc.micPaused = true;
+                svc.mic.abort = true;
+                try {
+                    Object[] r = svc.mic.recordFixed(3000);
+                    if (r == null) throw new Exception("Không mở được mic với nguồn " + svc.cfg.s("micSource"));
+                    if (in.optBoolean("play") || "1".equals(in.optString("play"))) svc.speaker.playWav((byte[]) r[0]);
+                    return ok().put("rate", svc.mic.lastRate).put("avg", r[1]).put("max", r[2])
+                            .put("vadMin", svc.cfg.i("vadMin"));
+                } finally {
+                    svc.micPaused = false;
+                }
+            }
+            case "update": {                                       // tự cập nhật (OTA)
+                final Updater u = svc.updater;
+                String act = in.optString("action");
+                if (act.equals("check")) u.check();
+                else if (act.equals("install")) {
+                    if (!u.hasNewer()) u.check();
+                    if (!u.hasNewer()) throw new Exception("Đang dùng bản mới nhất (" + u.currentName() + ")");
+                    new Thread(new Runnable() { @Override public void run() {
+                        try { u.installLatest(); } catch (Throwable e) { L.i("Cập nhật lỗi: " + e.getMessage()); }
+                    } }, "ota-now").start();
+                } else if (act.equals("method")) {
+                    return ok().put("method", u.method());
+                }
+                Updater.Info i = u.latest;
+                JSONObject r = ok().put("current", u.currentName()).put("currentCode", u.currentCode())
+                        .put("status", u.status).put("working", u.working).put("percent", u.percent)
+                        .put("url", u.url()).put("defaultUrl", Updater.defaultUrl()).put("newer", u.hasNewer());
+                if (i != null) r.put("latest", i.versionName).put("latestCode", i.versionCode).put("notes", i.notes);
+                return r;
+            }
+            case "log": return null;
+            default: throw new Exception("Không có API: " + name);
+        }
+    }
+}
