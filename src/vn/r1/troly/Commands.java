@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
@@ -134,6 +134,8 @@ public final class Commands {
         return null;
     }
 
+    private static int words(String n) { return n.isEmpty() ? 0 : n.split(" ").length; }
+
     /** null nếu không phải lệnh điều khiển. */
     public static Cmd parse(String text) {
         if (text == null) return null;
@@ -141,6 +143,18 @@ public final class Commands {
         if (n.isEmpty()) return null;
         Cmd li = light(n);
         if (li != null) return li;
+        if (words(n) <= 9) {                                    // "phát ngẫu nhiên", "lặp lại bài này", "tắt lặp lại"
+            String p = " " + n + " ";
+            boolean off = p.contains(" tắt ") || p.contains(" thôi ") || p.contains(" bỏ ") || p.contains(" không ");
+            if (p.contains(" ngẫu nhiên ") || p.contains(" trộn bài ") || p.contains(" xáo trộn ")) {
+                if (!p.contains(" gì ") && !p.contains(" là ")) return new Cmd(Type.MODE, 0, off ? "shuffle-off" : "shuffle-on");
+            }
+            if (p.contains(" lặp lại ") || p.contains(" lặp bài ") || p.contains(" phát lại liên tục ")) {
+                if (off) return new Cmd(Type.MODE, 0, "repeat-off");
+                if (p.contains(" tất cả ") || p.contains(" cả danh sách ") || p.contains(" danh sách ")) return new Cmd(Type.MODE, 0, "repeat-all");
+                if (p.contains(" bài ") || p.contains(" này ")) return new Cmd(Type.MODE, 0, "repeat-one");
+            }
+        }
         int words = n.split(" ").length;
         if (STOP.matcher(n).matches()) return new Cmd(Type.STOP, 0);
         if (words <= 8) {

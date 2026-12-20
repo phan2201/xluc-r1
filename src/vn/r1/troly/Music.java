@@ -42,8 +42,12 @@ public final class Music {
 
     /** Tìm để hiện danh sách trên trang điều khiển (chưa lấy link phát). src: youtube | nct. */
     public List<Item> searchList(String q, String src) throws Exception {
-        if ("nct".equals(src)) return nct.search(q);
-        return yt().search(q, 20);
+        try {
+            return "nct".equals(src) ? nct.search(q) : yt().search(q, 20);
+        } catch (Exception e) {                              // mạng chập chờn: thử lại một lần
+            L.i("Tìm lỗi (" + e.getMessage() + "), thử lại");
+            return "nct".equals(src) ? nct.search(q) : yt().search(q, 20);
+        }
     }
 
     private static final String[] PIPED_BUILTIN = {

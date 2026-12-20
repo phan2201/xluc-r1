@@ -184,6 +184,17 @@ public final class WebServer {
         }
     }
 
+    /** Các cài đặt đổi nhanh (bấm là áp dụng): không cần nối lại máy chủ Xiaozhi hay khởi động lại vòng nghe. */
+    static boolean quickOnly(JSONObject in) {
+        java.util.Iterator<String> it = in.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
+                    || k.equals("wakeSound") || k.equals("autoUpdate"))) return false;
+        }
+        return true;
+    }
+
     private JSONObject wakeUpload(InputStream in, int len) throws Exception {
         if (len <= 0) throw new Exception("Chưa chọn file");
         if (len > 40 << 20) throw new Exception("File quá lớn (tối đa 40 MB)");
@@ -240,7 +251,11 @@ public final class WebServer {
         switch (name) {
             case "status": return svc.status();
             case "config":
-                if (in.length() > 0) { svc.cfg.update(in); L.i("Đã lưu cài đặt"); svc.onConfigChanged(); }
+                if (in.length() > 0) {
+                    svc.cfg.update(in);
+                    if (quickOnly(in)) svc.onQuickChange();     // đèn, ngẫu nhiên / lặp lại...: áp dụng ngay, không nối lại Xiaozhi
+                    else { L.i("Đã lưu cài đặt"); svc.onConfigChanged(); }
+                }
                 return svc.cfg.toJson();
             case "listen": svc.requestListen(); return ok();
             case "stoplisten": svc.stopAll(); return ok();

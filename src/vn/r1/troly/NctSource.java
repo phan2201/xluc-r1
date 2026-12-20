@@ -27,13 +27,40 @@ public final class NctSource {
 
     static boolean isList(String url) { return url.toLowerCase(Locale.US).matches(".*/(playlist|album)/.*"); }
 
+    private static okhttp3.OkHttpClient http;
+
+    private static synchronized okhttp3.OkHttpClient http() {
+        if (http == null) {
+            Tls.install();
+            okhttp3.OkHttpClient.Builder b = new okhttp3.OkHttpClient.Builder()
+                    .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS).readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                    .retryOnConnectionFailure(true);
+            if (Tls.socketFactory != null) b.sslSocketFactory(Tls.socketFactory, Tls.trustManager);
+            http = b.build();
+        }
+        return http;
+    }
+
+    /**
+     * Gọi API bằng OkHttp (TLS Conscrypt), như R1BOX. HttpURLConnection của Android 5.1 hay báo EOFException khi
+     * máy chủ đã đóng kết nối cũ mà máy vẫn dùng lại; thử lại một lần với kết nối mới.
+     */
     private static JSONObject get(String path) throws Exception {
-        HttpURLConnection c = Net.open(API + path, "GET");
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36");
-        c.setRequestProperty("Accept", "application/json, text/html;q=0.8");
-        Net.Resp r = Net.send(c, null, 6000, 12000);
-        String t = r.text().trim();
-        if (!t.startsWith("{")) throw new Exception("NhacCuaTui trả về " + r.code);
+        okhttp3.Request rq = new okhttp3.Request.Builder().url(API + path)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 5.1.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36")
+                .header("Accept", "application/json, text/plain, */*").build();
+        String t = null;
+        java.io.IOException last = null;
+        for (int i = 0; i < 2 && t == null; i++) {
+            try (okhttp3.Response r = http().newCall(rq).execute()) {
+                t = r.body() != null ? r.body().string().trim() : "";
+                if (!t.startsWith("{")) throw new Exception("NhacCuaTui trả về " + r.code());
+            } catch (java.io.IOException e) {
+                last = e;
+                http().connectionPool().evictAll();
+            }
+        }
+        if (t == null) throw new Exception("Không kết nối được NhacCuaTui (" + last.getClass().getSimpleName() + ")");
         JSONObject o = new JSONObject(t);
         if (o.optInt("code", -1) != 0) throw new Exception("NhacCuaTui: " + o.optString("msg", "lỗi " + o.optInt("code")));
         JSONObject d = o.optJSONObject("data");

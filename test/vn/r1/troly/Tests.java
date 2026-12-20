@@ -233,6 +233,21 @@ public class Tests {
         eq("radio: VOV một -> link VOV1", true, Music.vovUrl(Commands.radioName("VOV một")).contains("vov1"));
         eq("radio: giao thông -> link GT Hà Nội", true, Music.vovUrl(Commands.radioName("đài giao thông")).contains("gthn"));
         eq("mở bài có chữ VOV trong tên vẫn là bài", "PLAY:em yêu vov", cmd("Mở bài em yêu vov"));
+        // ---- Ngẫu nhiên / lặp lại
+        eq("phát ngẫu nhiên", "MODE:shuffle-on", cmd("Phát ngẫu nhiên"));
+        eq("tắt ngẫu nhiên", "MODE:shuffle-off", cmd("Tắt phát ngẫu nhiên"));
+        eq("lặp lại bài này", "MODE:repeat-one", cmd("Lặp lại bài này"));
+        eq("lặp lại cả danh sách", "MODE:repeat-all", cmd("lặp lại cả danh sách"));
+        eq("tắt lặp lại", "MODE:repeat-off", cmd("Tắt lặp lại"));
+        eq("câu hỏi về ngẫu nhiên: không phải lệnh", null, cmd("Số ngẫu nhiên là gì"));
+        java.util.Random rr = new java.util.Random(1);
+        eq("bài kế tiếp", 3, Player.nextIndex(2, 5, false, 0, rr));
+        eq("hết danh sách, không lặp", -1, Player.nextIndex(4, 5, false, 0, rr));
+        eq("hết danh sách, lặp cả danh sách", 0, Player.nextIndex(4, 5, false, 1, rr));
+        boolean diff = true;
+        for (int k = 0; k < 200; k++) { int x = Player.nextIndex(2, 5, true, 0, rr); if (x == 2 || x < 0 || x > 4) diff = false; }
+        eq("ngẫu nhiên: luôn bài khác, trong danh sách", true, diff);
+        eq("ngẫu nhiên danh sách 1 bài, không lặp: hết", -1, Player.nextIndex(0, 1, true, 0, rr));
         // ---- Lệnh đèn
         eq("tắt đèn", "LIGHT:off", cmd("Tắt đèn"));
         eq("bật đèn", "LIGHT:on", cmd("Bật đèn đi"));

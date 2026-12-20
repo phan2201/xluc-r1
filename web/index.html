@@ -118,6 +118,9 @@ details.card[open]>summary{margin-bottom:12px}
 .prog{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .pbar{flex:1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .4s}
 .ctl .btn.round.main{width:62px;height:62px}
+.ctl{align-items:center;gap:10px}.ctl .btn.round.mini{width:40px;height:40px;position:relative}.ctl .btn.round.mini svg{width:17px;height:17px}
+.ctl .btn.on{color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent}
+.rep1{position:absolute;right:3px;bottom:1px;font-size:10px;display:none}.rep-one .rep1{display:block}
 .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line);margin-bottom:12px;overflow-x:auto}
 .seg button{flex:1;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-weight:600;cursor:pointer;white-space:nowrap}
 .seg button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff}
@@ -243,11 +246,14 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     </div>
     <div class="prog"><span id="tPos">0:00</span><div class="pbar"><i id="pBar"></i></div><span id="tDur">0:00</span></div>
     <div class="ctl">
+      <button class="btn ghost round mini" id="shufBtn" onclick="pmode('shuffle')" title="Nghe ngẫu nhiên" aria-label="Nghe ngẫu nhiên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
       <button class="btn ghost round" onclick="api('prev').then(st)" aria-label="Bài trước"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 5.5v13L9.5 12zM5 5h3v14H5z"/></svg></button>
       <button class="btn round main" id="ppBtn" onclick="api('pause').then(st)" aria-label="Phát / tạm dừng"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
       <button class="btn ghost round" onclick="api('stop').then(st)" aria-label="Dừng"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       <button class="btn ghost round" onclick="api('next').then(st)" aria-label="Bài tiếp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.5v13l9.5-6.5zM16 5h3v14h-3z"/></svg></button>
+      <button class="btn ghost round mini" id="repBtn" onclick="pmode('repeat')" title="Lặp lại" aria-label="Lặp lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><b class="rep1">1</b></button>
     </div>
+    <div class="small mute" id="modeTxt" style="text-align:center;margin-top:6px"></div>
     <div class="vol" style="margin-top:12px">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/></svg>
       <input id="vol2" type="range" min="0" max="100" oninput="$('volv2').textContent=this.value+'%'" onchange="setVol(+this.value)">
@@ -586,6 +592,9 @@ function addRes(i){api('playitem',{items:[RES[i]],add:true}).then(function(j){if
 function loadQueue(){api('queue',{},true).then(function(j){var q=j.items||[];
   $('queueList').innerHTML=q.length?q.map(function(it,i){return itemHtml(it,i,i===j.index,i===j.index?'<span class="eq"><i></i><i></i><i></i></span>':
     '<button class="btn sm ghost" onclick="api(\'jump\',{index:'+i+'}).then(function(){st();loadQueue()})">Phát</button>')}).join(''):'<div class="empty">Danh sách chờ trống</div>'})}
+function pmode(k){var o=k==='shuffle'?{playShuffle:String(!S.shuffle)}:{playRepeat:String(((S.repeat||0)+1)%3)};
+  api('config',o).then(function(j){if(j.ok===false)return;
+    toast(k==='shuffle'?(j.playShuffle==='true'?'Bật nghe ngẫu nhiên':'Tắt nghe ngẫu nhiên'):['Tắt lặp lại','Lặp lại cả danh sách','Lặp lại một bài'][+j.playRepeat]);st()})}
 function silence(){toast('Đang dừng nhạc app kia…');api('silenceothers').then(function(j){if(j.ok)toast(j.still?'App kia vẫn phát: hãy tắt hẳn app đó (xem hướng dẫn)':'Đã dừng',j.still)})}
 var ICON_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
 ICON_RADIO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg>';
@@ -601,6 +610,8 @@ function drawMusic(){
   $('pBar').style.width=S.dur?Math.min(100,100*S.pos/S.dur)+'%':(isR&&on?'100%':'0');
   $('ppBtn').innerHTML=on?'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
   $('otherCard').classList.toggle('hidden',!S.otherMusic);
+  $('shufBtn').classList.toggle('on',!!S.shuffle);$('repBtn').classList.toggle('on',S.repeat>0);$('repBtn').classList.toggle('rep-one',S.repeat===2);
+  $('modeTxt').textContent=[S.shuffle?'Ngẫu nhiên':'',['','Lặp cả danh sách','Lặp một bài'][S.repeat||0]].filter(Boolean).join(' · ');
   if(tab==='music'&&!$('mp-queue').classList.contains('hidden')&&drawMusic._q!==S.qIndex+'|'+t){drawMusic._q=S.qIndex+'|'+t;loadQueue()}
   $('msHint').classList.toggle('hidden',!!S.musicServer)}
 

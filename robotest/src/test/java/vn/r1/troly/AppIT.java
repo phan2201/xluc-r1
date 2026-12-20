@@ -343,6 +343,7 @@ public class AppIT {
         final List<JSONObject> texts = new CopyOnWriteArrayList<>();
         final AtomicInteger frames = new AtomicInteger(), decoded = new AtomicInteger();
         volatile String sttText = "Mấy giờ rồi";
+        volatile boolean closeAfterReply = false;           // giống máy chủ xiaozhi.me thật: đóng kết nối ngay sau câu trả lời
         OpusDecoder dec;
         XzServer() { try { dec = new OpusDecoder(16000, 1); } catch (Exception e) { throw new RuntimeException(e); } }
 
@@ -385,6 +386,7 @@ public class AppIT {
                     .put("text", "Bây giờ là 3 giờ chiều.").toString());
             sleep(300);
             ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "stop").toString());
+            if (closeAfterReply) ws.close(1000, null);
         }
 
         long count(String type, String state) {
@@ -487,6 +489,18 @@ public class AppIT {
         waitFor("nút: dừng", () -> !svc.xiaozhi.isActive(), 5000);
         assertTrue(L.dump().contains("Nút trên loa: nghe"));
         assertTrue(L.dump().contains("Nút trên loa: dừng"));
+
+        // --- Máy chủ đóng kết nối ngay sau câu trả lời (như xiaozhi.me): loa nối lại và nghe tiếp, im lặng thì thôi
+        xz.closeAfterReply = true;
+        xz.sttText = "Hôm nay là thứ mấy?";
+        int helloBefore2 = (int) xz.count("hello", null);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        post("/api/listen", "{}");
+        waitFor("trả lời rồi bị đóng", () -> L.dump().contains("Máy chủ Xiaozhi đóng kết nối (mã 1000)"), 15000);
+        waitFor("nối lại để nghe tiếp", () -> L.dump().contains("nối lại để nghe tiếp") && xz.count("hello", null) >= helloBefore2 + 2, 10000);
+        waitFor("im lặng thì kết thúc", () -> !svc.xiaozhi.isActive(), 25000);
+        assertTrue(L.dump().contains("Im lặng, kết thúc phiên Xiaozhi"));
+        xz.closeAfterReply = false;
 
         // --- Nói lệnh nhạc trong phiên Xiaozhi: loa tự phát, bảo máy chủ thôi trả lời
         route = withPiped(route);

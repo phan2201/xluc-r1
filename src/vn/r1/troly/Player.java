@@ -18,6 +18,11 @@ public final class Player {
     private int gen = 0;                       // tăng mỗi lần đổi bài: bỏ qua sự kiện của bài cũ
     private volatile String title = "";
     private volatile boolean playing = false, paused = false, ducked = false;
+    /** Nghe ngẫu nhiên; lặp lại: 0 tắt, 1 cả danh sách, 2 một bài. */
+    volatile boolean shuffle = false;
+    volatile int repeat = 0;
+    private final java.util.Random rnd = new java.util.Random();
+    private final java.util.ArrayDeque<Integer> history = new java.util.ArrayDeque<>();   // để "bài trước" khi ngẫu nhiên
     private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
         @Override public void onAudioFocusChange(int change) { /* không tranh lại: chỉ cần app khác dừng khi ta phát */ }
     };
@@ -60,11 +65,31 @@ public final class Player {
         try { playInput(url); } catch (Exception e) { L.e("Không phát được", e); }
     }
 
-    public synchronized void next() { jumpTo(idx + 1); }
+    /** Bài sau (người dùng bấm): theo chế độ ngẫu nhiên / lặp cả danh sách. */
+    public synchronized void next() { advance(false); }
+
+    /** Chọn bài kế tiếp. auto = hết bài tự chuyển (khi đó lặp một bài thì phát lại bài này). */
+    synchronized void advance(boolean auto) {
+        if (auto && repeat == 2 && idx >= 0 && idx < queue.size()) { jumpTo(idx); return; }
+        int n = queue.size();
+        int to = nextIndex(idx, n, shuffle, repeat, rnd);
+        if (to >= 0 && to != idx) { history.push(idx); while (history.size() > 50) history.removeLast(); }
+        jumpTo(to < 0 ? n : to);
+    }
+
+    /** Bài kế tiếp: -1 nếu hết danh sách (không lặp). */
+    static int nextIndex(int idx, int n, boolean shuffle, int repeat, java.util.Random rnd) {
+        if (n <= 0) return -1;
+        if (shuffle && n > 1) { int r = rnd.nextInt(n - 1); return r >= idx ? r + 1 : r; }   // bài khác bài đang phát
+        if (idx + 1 < n) return idx + 1;
+        return repeat == 1 || (shuffle && n == 1 && repeat > 0) ? 0 : -1;
+    }
 
     /** Bài trước; đang phát quá 5 giây thì phát lại từ đầu bài hiện tại. */
     public synchronized void prev() {
-        if (position() > 5000 || idx <= 0) jumpTo(Math.max(0, idx));
+        if (position() > 5000 || queue.isEmpty()) { jumpTo(Math.max(0, idx)); return; }
+        if (shuffle && !history.isEmpty()) { jumpTo(history.pop()); return; }
+        if (idx <= 0) jumpTo(repeat == 1 && !queue.isEmpty() ? queue.size() - 1 : 0);
         else jumpTo(idx - 1);
     }
 
@@ -121,7 +146,7 @@ public final class Player {
             });
             mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                 @Override public void onCompletion(MediaPlayer m) {
-                    synchronized (Player.this) { if (myGen == gen) { playing = false; next(); } }
+                    synchronized (Player.this) { if (myGen == gen) { playing = false; advance(true); } }
                 }
             });
             mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
@@ -160,6 +185,7 @@ public final class Player {
         queue = new ArrayList<>();
         idx = 0;
         title = "";
+        history.clear();
         try { if (am != null) am.abandonAudioFocus(focus); } catch (Exception ignored) { }
     }
 

@@ -1,7 +1,17 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.4.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 1.9.5.
+
+### Bản 1.9.5
+
+- **Trò chuyện liên tục với Xiaozhi**: máy chủ xiaozhi.me đóng kết nối ngay sau mỗi câu trả lời, nên loa “tắt” sau một
+  câu. Giờ loa tự nối lại, bíp ngắn và nghe tiếp câu sau (tối đa 6 lượt; im lặng 8 giây hoặc bấm dừng thì thôi).
+- **Nghe ngẫu nhiên và lặp lại** (tắt / cả danh sách / một bài): nút trên thẻ đang phát, lưu lại khi tắt loa.
+  Nói: “phát ngẫu nhiên”, “lặp lại bài này”, “lặp lại cả danh sách”, “tắt lặp lại”.
+- Tìm bài NhacCuaTui dùng OkHttp (TLS Conscrypt) như R1BOX và thử lại một lần (bản trước hay báo EOFException).
+- Đổi đèn / chế độ phát không còn nối lại máy chủ Xiaozhi mỗi lần bấm.
+- Tốc độ phát: trình phát của Android 5.1 không hỗ trợ (từ Android 6 mới có); cần thay sang trình phát ExoPlayer.
 
 ### Bản 1.9.4
 

@@ -70,6 +70,7 @@ public class TroLyService extends Service {
         player = new Player(music);
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         player.setAudioManager(am);
+        applyPlayMode();
         Tls.install();
         xiaozhi = new Xiaozhi(this, cfg);
         vosk = new VoskModel(this);
@@ -154,8 +155,20 @@ public class TroLyService extends Service {
     /** Yêu cầu nghe một câu (nút "Nghe" trên web hoặc API). */
     public boolean isXiaozhiMode() { return "xiaozhi".equals(cfg.s("mode")); }
 
+    void applyPlayMode() {
+        player.shuffle = cfg.b("playShuffle");
+        player.repeat = Math.max(0, Math.min(2, cfg.i("playRepeat")));
+    }
+
+    /** Đổi nhanh (đèn, chế độ phát): áp dụng ngay. */
+    public void onQuickChange() {
+        applyPlayMode();
+        led.forget();
+    }
+
     /** Gọi sau khi lưu cài đặt. */
     public void onConfigChanged() {
+        applyPlayMode();
         if (isXiaozhiMode()) xiaozhi.prepareAsync();
         if (cfg.b("wakeMode") && useVosk()) vosk.prepareAsync();
         led.forget();
@@ -580,6 +593,22 @@ public class TroLyService extends Service {
             case PLAY: playAsync(c.query); return "Đang tìm bài " + c.query + ".";
             case RADIO: playAsync("radio: " + c.query); return "Đang mở đài " + c.query + ".";
             case NEXT: player.next(); return "Chuyển bài.";
+            case MODE: {
+                try {
+                    JSONObject u = new JSONObject();
+                    String m;
+                    switch (c.query) {
+                        case "shuffle-on": u.put("playShuffle", "true"); m = "Đã bật nghe ngẫu nhiên."; break;
+                        case "shuffle-off": u.put("playShuffle", "false"); m = "Đã tắt nghe ngẫu nhiên."; break;
+                        case "repeat-one": u.put("playRepeat", "2"); m = "Sẽ lặp lại bài này."; break;
+                        case "repeat-all": u.put("playRepeat", "1"); m = "Sẽ lặp lại cả danh sách."; break;
+                        default: u.put("playRepeat", "0"); m = "Đã tắt lặp lại."; break;
+                    }
+                    cfg.update(u);
+                    applyPlayMode();
+                    return m;
+                } catch (Exception e) { return null; }
+            }
             default: return null;
         }
     }
@@ -625,6 +654,8 @@ public class TroLyService extends Service {
                 .put("dur", player.duration())
                 .put("qIndex", player.index())
                 .put("otherMusic", otherAppPlaying())
+                .put("shuffle", player.shuffle)
+                .put("repeat", player.repeat)
                 .put("ledScan", ledScanning ? ledScanCode : "")
                 .put("queue", player.remaining())
                 .put("musicServer", !cfg.s("musicServer").trim().isEmpty())

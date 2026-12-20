@@ -6,7 +6,7 @@ var cfg={mode:'xiaozhi',xzOtaUrl:'https://api.tenclass.net/xiaozhi/ota/',oaUrl:'
  musicServer:'',musicPiped:'true',micSource:'1',sampleRate:'16000',vadMin:'300',wakeEngine:'vosk',wakeConf:'0.45',
  hostName:'xluc-r1',ledOn:'true',ledIdle:'504',ledListening:'501',ledThinking:'505,309,503',ledSpeaking:'204',ledMusic:'309',keepFront:'true',autoUpdate:'true',updateUrl:'',rimOn:'true',rgbMode:'rainbow',rgbColor:'255',rgbSpeed:'3',ledStatus:'true',wakeSound:'bakayaro',rgbColor2:'502',rgbFw:'309',rgbNight:'false',rgbNightFrom:'22',rgbNightTo:'6'};
 var st={ip:'192.168.1.3',port:8088,state:'sẵn sàng',volume:60,music:false,musicUrl:'',queue:0,micRate:16000,micLevel:0,wakeMode:false,mode:'xiaozhi',
- xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.9.4',otherMusic:true,ledScan:'',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
+ xzStatus:'chờ kích hoạt — mã 482915',xzCode:'482915',deviceId:'02:3f:a1:7c:9e:44',oaModel:'(chưa chọn)',lastQ:'',lastA:'',version:'1.9.5',shuffle:false,repeat:0,otherMusic:true,ledScan:'',musicServer:false,busy:false,wakeStatus:'tắt',led:true,front:true,host:'xluc-r1.local'};
 var logs=['05:20:01  Đã nạp 13 chứng chỉ gốc bổ sung','05:20:02  Đã khởi động (xiaozhi)','05:20:02  Cổng 8080 đang bị app khác dùng, chuyển sang cổng 8088',
  '05:20:02  Trang điều khiển: http://192.168.1.3:8088','05:20:03  OTA: websocket=wss://api.tenclass.net/xiaozhi/v1/, mã kích hoạt=482915'];
 function art(a,b,txt){return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><text x="160" y="104" font-size="40" font-family="sans-serif" font-weight="700" fill="white" text-anchor="middle">'+txt+'</text></svg>')}
@@ -28,7 +28,7 @@ function R(o,ms){return new Promise(function(res){setTimeout(function(){res({jso
  text:function(){return Promise.resolve(logs.join('\n'))}})},ms||60)})}
 window.fetch=function(url,opt){var p=url.replace(/^\/api\//,'').split('?')[0],b={};try{b=JSON.parse(opt&&opt.body||'{}')}catch(e){}
  switch(p){
- case 'status':st.pos=st.music?Math.min(st.dur||0,Date.now()-POS0):(st.pos||0);st.wakeStatus=cfg.wakeMode==='true'?(cfg.wakeEngine==='vosk'?'đang chờ “'+cfg.wakeWords.split(',')[0].trim()+'”':'dùng Groq'):'tắt';st.mode=cfg.mode;st.wakeMode=cfg.wakeMode==='true';st.musicServer=!!cfg.musicServer;
+ case 'status':st.shuffle=cfg.playShuffle==='true';st.repeat=+(cfg.playRepeat||0);st.pos=st.music?Math.min(st.dur||0,Date.now()-POS0):(st.pos||0);st.wakeStatus=cfg.wakeMode==='true'?(cfg.wakeEngine==='vosk'?'đang chờ “'+cfg.wakeWords.split(',')[0].trim()+'”':'dùng Groq'):'tắt';st.mode=cfg.mode;st.wakeMode=cfg.wakeMode==='true';st.musicServer=!!cfg.musicServer;
    if(cfg.mode==='openai')st.oaModel=cfg.oaModel||'openai/gpt-oss-120b (tự chọn)';return R(st,30);
  case 'config':if(Object.keys(b).length){for(var k in b){if(/Key$/.test(k)&&String(b[k]).indexOf('****')===0)continue;
    cfg[k]=(/Key$/.test(k)&&b[k])?'****'+String(b[k]).slice(-4):b[k]}L('Đã lưu cài đặt')}return R(cfg);
