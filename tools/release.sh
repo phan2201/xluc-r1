@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 [ -f keystore.jks ] || { echo "Thiếu keystore.jks (khóa ký app). Lấy bản sao lưu khóa và đặt vào thư mục gốc dự án."; exit 1; }
 VN=$(grep -o 'android:versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
 VC=$(grep -o 'android:versionCode="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
-REPO=${REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
+REPO=${REPO:-$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')}
 TAG="v$VN"
 NOTES=${1:-"XLUC R1 $VN"}
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then echo "Đã có bản $TAG: hãy tăng versionCode/versionName"; exit 1; fi

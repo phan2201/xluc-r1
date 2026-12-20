@@ -32,7 +32,7 @@ import org.json.JSONObject;
  */
 final class Updater {
     /** Kho GitHub chứa bản phát hành ("chủ/tên"). Để trống thì phải nhập địa chỉ cập nhật trong Cài đặt. */
-    static final String REPO = "";
+    static final String REPO = "phan2201/xluc-r1";
     static final String APK_NAME = "xluc-ota.apk";
 
     static String defaultUrl() { return REPO.isEmpty() ? "" : "https://github.com/" + REPO + "/releases/latest/download/update.json"; }
