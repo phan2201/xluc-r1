@@ -27,7 +27,7 @@ SRC=$(git rev-parse HEAD)
 # Nhánh ota (tạo mới nếu chưa có) trong một thư mục làm việc tạm
 W=$(mktemp -d)
 trap 'git -C "$ROOT" worktree remove --force "$W" >/dev/null 2>&1 || true' EXIT
-if git fetch -q origin ota 2>/dev/null; then
+if git ls-remote --exit-code origin ota >/dev/null 2>&1 && git fetch -q origin ota; then
   git worktree add -q -B ota "$W" FETCH_HEAD
   OLD=$(python3 -c "import json;print(json.load(open('$W/update.json'))['versionCode'])" 2>/dev/null || echo 0)
   [ "$VC" -gt "$OLD" ] || { echo "versionCode $VC không lớn hơn bản đang phát hành ($OLD): hãy tăng versionCode"; exit 1; }
@@ -61,6 +61,8 @@ print(open(w + '/update.json').read())
 PY
 git -C "$W" add update.json
 git -C "$W" commit -q -m "Bản $VN: update.json"
-for i in 1 2 3 4; do git -C "$W" push -q origin ota && break; sleep $((i * 4)); done
+ok=
+for i in 1 2 3 4; do if git -C "$W" push -q origin ota; then ok=1; break; fi; sleep $((i * 4)); done
+[ -n "$ok" ] || { echo "LỖI: không đẩy được nhánh ota lên GitHub"; exit 1; }
 echo "Đã phát hành bản $VN lên nhánh ota. Loa tự cập nhật trong vòng 6 tiếng (hoặc Cài đặt → Cập nhật phần mềm → Kiểm tra bản mới)."
 echo "Tải APK: https://github.com/$REPO/raw/ota/$APK"
