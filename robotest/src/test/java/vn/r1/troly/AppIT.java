@@ -714,6 +714,33 @@ public class AppIT {
         }
     }
 
+    /** Tự cập nhật: đọc update.json, báo có bản mới; update.json sai thì báo lỗi rõ, không cài gì. */
+    @Test public void updateCheckFindsNewerVersion() throws Exception {
+        final String sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                if (r.getPath().startsWith("/ota/good.json")) return new MockResponse().setBody(
+                        "{\"versionCode\":999,\"versionName\":\"9.9\",\"apk\":\"XLUC-R1-9.9.apk\",\"sha256\":\"" + sha + "\",\"notes\":\"Bản thử\"}");
+                if (r.getPath().startsWith("/ota/bad.json")) return new MockResponse().setBody("{\"versionCode\":999,\"versionName\":\"9.9\",\"apk\":\"a.apk\"}");
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "claude", "updateUrl", base + "/ota/good.json", "autoUpdate", "false");
+        JSONObject r = post("/api/update", "{\"action\":\"check\"}");
+        assertTrue(r.toString(), r.getBoolean("ok"));
+        assertTrue(r.toString(), r.getBoolean("newer"));
+        assertEquals("9.9", r.getString("latest"));
+        assertEquals("Bản thử", r.getString("notes"));
+        assertTrue(r.getString("status"), r.getString("status").contains("có bản mới 9.9"));
+        post("/api/config", "{\"updateUrl\":\"" + base + "/ota/bad.json\"}");
+        JSONObject bad = post("/api/update", "{\"action\":\"check\"}");
+        assertFalse(bad.toString(), bad.getBoolean("ok"));
+        assertTrue(bad.getString("error"), bad.getString("error").contains("SHA-256"));
+        post("/api/config", "{\"updateUrl\":\"" + base + "/ota/khongco.json\"}");
+        JSONObject none = post("/api/update", "{\"action\":\"check\"}");
+        assertTrue(none.getString("error"), none.getString("error").contains("Chưa có bản phát hành"));
+    }
+
     /** M4A chia đoạn (YouTube) -> AAC ADTS khi chuyển tiếp; M4A thường thì chuyển nguyên. */
     @Test public void relayConvertsFragmentedM4aToAdts() throws Exception {
         final byte[] frag = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../test/fixtures/frag-5s.m4a"));

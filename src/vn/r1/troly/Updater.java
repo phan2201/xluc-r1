@@ -35,8 +35,17 @@ final class Updater {
     static final String REPO = "phan2201/xluc-r1";
     static final String APK_NAME = "xluc-ota.apk";
 
-    /** Kênh cập nhật: nhánh "ota" của kho (tools/release.sh đẩy APK và update.json lên đó). */
-    static String defaultUrl() { return REPO.isEmpty() ? "" : "https://raw.githubusercontent.com/" + REPO + "/ota/update.json"; }
+    /**
+     * Kênh cập nhật mặc định, thử lần lượt: nhánh "ota" của kho (tools/release.sh đẩy APK và update.json lên đó),
+     * rồi GitHub Releases (bản phát hành mới nhất có tải lên update.json và APK).
+     */
+    static String[] defaultUrls() {
+        if (REPO.isEmpty()) return new String[0];
+        return new String[]{"https://raw.githubusercontent.com/" + REPO + "/ota/update.json",
+                "https://github.com/" + REPO + "/releases/latest/download/update.json"};
+    }
+
+    static String defaultUrl() { String[] u = defaultUrls(); return u.length == 0 ? "" : u[0]; }
 
     /** Thông tin bản phát hành trong update.json. */
     static final class Info {
@@ -110,10 +119,27 @@ final class Updater {
         return i;
     }
 
-    /** Kiểm tra bản mới. Trả về thông tin bản mới nhất (có thể không mới hơn bản đang chạy). */
+    /** Kiểm tra bản mới ở mọi kênh, lấy bản mới nhất. Trả về thông tin bản đó (có thể không mới hơn bản đang chạy). */
     synchronized Info check() throws Exception {
-        String u = url();
-        if (u.isEmpty()) throw new Exception("Chưa có địa chỉ cập nhật (Cài đặt → Cập nhật phần mềm)");
+        String own = cfg.s("updateUrl").trim();
+        String[] urls = own.isEmpty() ? defaultUrls() : new String[]{own};
+        if (urls.length == 0) throw new Exception("Chưa có địa chỉ cập nhật (Cài đặt → Cập nhật phần mềm)");
+        Info best = null;
+        Exception last = null;
+        for (String u : urls) {
+            try { Info i = checkOne(u); if (best == null || i.versionCode > best.versionCode) best = i; }
+            catch (Exception e) { last = e; }
+        }
+        if (best == null) {
+            status = "lỗi kiểm tra: " + last.getMessage();
+            throw last;
+        }
+        latest = best;
+        status = best.versionCode > currentCode() ? "có bản mới " + best.versionName : "đang dùng bản mới nhất (" + currentName() + ")";
+        return best;
+    }
+
+    private Info checkOne(String u) throws Exception {
         if (!allowedUrl(u)) throw new Exception("Địa chỉ cập nhật phải là https (hoặc http trong mạng nhà)");
         status = "đang kiểm tra…";
         Request rq = new Request.Builder().url(u).header("User-Agent", "XLUC-R1/" + currentName()).header("Cache-Control", "no-cache").build();
@@ -122,13 +148,7 @@ final class Updater {
             if (!r.isSuccessful() || r.body() == null) throw new Exception("Máy chủ cập nhật trả về " + r.code());
             String body = r.body().string();
             if (body.length() > 64 * 1024) throw new Exception("update.json quá lớn");
-            Info i = parse(body, r.request().url().toString());
-            latest = i;
-            status = i.versionCode > currentCode() ? "có bản mới " + i.versionName : "đang dùng bản mới nhất (" + currentName() + ")";
-            return i;
-        } catch (Exception e) {
-            status = "lỗi kiểm tra: " + e.getMessage();
-            throw e;
+            return parse(body, r.request().url().toString());
         }
     }
 
