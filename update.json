@@ -1,9 +1,9 @@
 {
- "versionCode": 18,
- "versionName": "1.9.5",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/ae3d2d06273a92ce02c96582b844f5ecd8a76009/XLUC-R1-1.9.5.apk",
- "sha256": "159cb558e107c35c93dfe69483037223da3d9f3c38e7da0a74f9662223b39602",
- "size": 7587124,
- "notes": "Bản 1.9.5: trò chuyện liên tục với Xiaozhi (không còn tắt sau mỗi câu), nghe ngẫu nhiên / lặp lại, sửa lỗi tìm bài NhacCuaTui.",
- "source": "296fc531e0e0c75f13900f5824448449e97cb6a3"
+ "versionCode": 19,
+ "versionName": "2.0",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/ba68b9ee14cff1e06ec4e22fcf05348e9f270665/XLUC-R1-2.0.apk",
+ "sha256": "dac639a5ff6b65cb0a41fccb2578fa7aadb8c53895fe77dbdb95fd3173665fd8",
+ "size": 9655662,
+ "notes": "Bản 2.0: trình phát ExoPlayer với tốc độ phát và tua bài; thanh % khi cập nhật; cài đặt tự lưu.",
+ "source": "13253fda006301162a2691ac287b3ed7297baf32"
 }
