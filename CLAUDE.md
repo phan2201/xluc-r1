@@ -16,7 +16,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Java 8) → `tools/compat` (ASM) sửa lời gọi hàm Android 5.1 không có trong thư viện → D8/L8 desugaring (min-api 21)
   → **`tools/apicheck.py` dừng build nếu còn gọi hàm thiếu trên API 22** → aapt + .so armeabi-v7a → ký `keystore.jks`.
 - `TEST_X86=1 APK_OUT=... ./build.sh`: bản cài lên máy ảo Android 5.1 x86 (Conscrypt x86, không có Vosk).
-- `./test.sh`: ~342 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~23 kịch bản cả app (Robolectric SDK 34,
+- `./test.sh`: ~409 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~24 kịch bản cả app (Robolectric SDK 34,
   máy chủ giả MockWebServer, `r1.engine=mp` để dùng MediaPlayer giả lập). Lần đầu: `robotest/fetch-deps.sh`.
   Thử với Internet thật: `-Dtest=RealNetIT -Dr1.live=true` (chạy riêng).
 - `android-22.jar` / `android-34.jar` không nằm trong kho (giấy phép SDK): `tools/fetch-sdk.sh` tự tải.
@@ -48,6 +48,11 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - `Timers` (hẹn giờ / báo thức / nhắc / tắt nhạc: hiểu câu nói, lưu `timers.json`, `TroLyService.timerLoop` kiểm tra mỗi giây,
   múi giờ cấu hình `timeZone` vì R1 có thể để giờ Trung Quốc), `Favorites` (`favorites.json`), `Weather` (Open-Meteo,
   đổi địa chỉ khi thử bằng `r1.geoApi`/`r1.weatherApi`). Lệnh này ở chế độ Xiaozhi: loa tự trả lời và bảo máy chủ thôi.
+- 2.2: `Lunar` (âm lịch Hồ Ngọc Đức, giờ/ngày/Tết), `News` (RSS), `Resume` (`resume.json`, phát tiếp sau mất điện),
+  `Dlna` (SSDP 1900 + `/dlna/*` trên cổng web, SOAP AVTransport/RenderingControl/ConnectionManager, sự kiện GENA bằng socket thô),
+  `Mqtt` (MQTT 3.1.1 QoS0 tự viết) + `HomeAssistant` (giọng nói → `/api/conversation/process`; MQTT discovery `xluc/<host>/…`),
+  `BtSpeaker` (bật BT + cho tìm thấy bằng phản chiếu, chưa thử trên loa), `TroLyService.watchdog` (tắt bằng `-Dr1.watchdog=off`,
+  AppIT đã tắt vì nó giết tiến trình). `Net.ip()` không bao giờ rỗng (trả "IP-cua-loa"): dùng `Net.online()`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
@@ -61,7 +66,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - OTA qua `AdbLocal`: đóng kết nối ADB là adbd gửi HUP giết `pm`. Lệnh cài phải là `trap '' HUP; … pm install -r … > log &`
   (trap ở shell NGOÀI, trước `&`), rồi đọc log tới khi có `Success`/`Failure`. Không coi hết giờ/rỗng là thành công (lỗi ≤ 2.0).
 - `build.sh` thiếu `keystore.jks` thì TỰ TẠO khóa mới (sai khóa): build thử xong phải xóa, đừng phát hành bằng nó.
-- Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate, weatherCity, timeZone) không được nối lại Xiaozhi (`WebServer.quickOnly`).
+- Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate, weatherCity, timeZone, night*, dlna*, bt*, ha*, mqtt*, resumeOnBoot, newsRss, watchdog) không được nối lại Xiaozhi (`WebServer.quickOnly`).
 - Trên loa người dùng còn app **AI BOX / R1BOX** (cổng 8081): tự phát lại nhạc cũ, tranh mic/đèn. Khuyên tắt bằng
   `adb shell pm disable-user --user 0 <gói>`.
 - Không dùng máy chủ riêng / khóa bí mật của R1BOX hay DB-Robot; chỉ tham khảo cách làm. Kho công khai, giấy phép GPLv3

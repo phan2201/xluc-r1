@@ -108,10 +108,12 @@ public final class WebServer {
             int len = 0;
             String range = null;
             String h;
+            Map<String, String> heads = new HashMap<>();
             while (!(h = readLine(in)).isEmpty()) {
                 int i = h.indexOf(':');
                 if (i <= 0) continue;
                 String name = h.substring(0, i).trim();
+                if (heads.size() < 64) heads.put(name.toLowerCase(java.util.Locale.US), h.substring(i + 1).trim());
                 if (name.equalsIgnoreCase("content-length")) len = Integer.parseInt(h.substring(i + 1).trim());
                 else if (name.equalsIgnoreCase("range")) range = h.substring(i + 1).trim();
             }
@@ -168,6 +170,16 @@ public final class WebServer {
             if (method.equals("OPTIONS")) { write(out, 204, "text/plain", new byte[0]); }
             else if (path.equals("/") || path.equals("/index.html")) {
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
+            } else if (path.startsWith("/dlna/")) {                // điện thoại truyền nhạc tới loa (DLNA / UPnP)
+                Dlna d = svc.dlna;
+                Dlna.Resp r = d == null ? new Dlna.Resp(404, "text/plain", "DLNA đang tắt") : d.handle(method, path, heads, bodyStr);
+                byte[] b = r.body.getBytes("UTF-8");
+                StringBuilder hd = new StringBuilder("HTTP/1.1 ").append(r.code).append(r.code == 200 ? " OK" : r.code == 500 ? " Internal Server Error" : " Error")
+                        .append("\r\nContent-Type: ").append(r.type).append("\r\nContent-Length: ").append(b.length)
+                        .append("\r\nServer: Android/5.1 UPnP/1.0 XLUC-R1/2\r\nEXT:\r\nConnection: close\r\n");
+                for (String x : r.headers) hd.append(x).append("\r\n");
+                out.write(hd.append("\r\n").toString().getBytes("UTF-8"));
+                if (!"HEAD".equals(method)) out.write(b);
             } else if (path.equals("/api/report")) {             // tải file nhật ký để gửi đi
                 byte[] rep = svc.report().getBytes("UTF-8");
                 String head = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + rep.length
@@ -196,7 +208,9 @@ public final class WebServer {
         while (it.hasNext()) {
             String k = it.next();
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
-                    || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone"))) return false;
+                    || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
+                    || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog"))) return false;
         }
         return true;
     }
@@ -390,6 +404,15 @@ public final class WebServer {
                 return ok().put("wakeSound", svc.cfg.s("wakeSound")).put("custom", svc.speaker.customWakeFile().exists());
             }
             case "log": return null;
+            case "ping": return ok();
+            case "hatest": {                                       // thử nối Home Assistant
+                JSONObject r = ok().put("mqtt", svc.ha.mqttStatus);
+                if (svc.ha.voiceEnabled()) r.put("voice", svc.ha.check());
+                else r.put("voice", "chưa nhập địa chỉ và mã truy cập");
+                String t = in.optString("text").trim();
+                if (!t.isEmpty()) { String a = svc.tryHome(t); r.put("answer", a == null ? "(Home Assistant không hiểu câu này)" : a); }
+                return r;
+            }
             case "errors":                                         // lỗi đã lưu (còn sau khi khởi động lại)
                 if ("clear".equals(in.optString("action"))) { L.clearErrors(); L.i("Đã xóa nhật ký lỗi"); }
                 return ok().put("text", L.errors()).put("count", L.errorCount());

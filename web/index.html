@@ -498,6 +498,52 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <small class="mute" style="display:block;margin-top:8px">Nói: “thời tiết hôm nay”, “ngày mai có mưa không”, “thời tiết ở Đà Nẵng”. Dữ liệu từ Open-Meteo, miễn phí, không cần khóa.</small>
   </div>
 
+  <div class="card" id="grp-night">
+    <h3>Phát tiếp &amp; ban đêm</h3>
+    <div class="sw"><span>Phát tiếp sau khi mất điện<small>Loa bật lại thì phát tiếp bài / đài đang nghe dở (trong vòng 12 tiếng)</small></span><label class="toggle"><input type="checkbox" id="resumeOnBoot"><i></i></label></div>
+    <div class="sw"><span>Ban đêm tự nhỏ tiếng<small>Cả nhạc và giọng đọc; hết giờ đêm thì trả lại âm lượng cũ</small></span><label class="toggle"><input type="checkbox" id="nightVol"><i></i></label></div>
+    <div class="row"><label class="f" style="flex:1">Từ<select id="nightVolFrom"><option value="0">0 giờ</option><option value="1">1 giờ</option><option value="2">2 giờ</option><option value="3">3 giờ</option><option value="4">4 giờ</option><option value="5">5 giờ</option><option value="6">6 giờ</option><option value="7">7 giờ</option><option value="8">8 giờ</option><option value="9">9 giờ</option><option value="10">10 giờ</option><option value="11">11 giờ</option><option value="12">12 giờ</option><option value="13">13 giờ</option><option value="14">14 giờ</option><option value="15">15 giờ</option><option value="16">16 giờ</option><option value="17">17 giờ</option><option value="18">18 giờ</option><option value="19">19 giờ</option><option value="20">20 giờ</option><option value="21">21 giờ</option><option value="22">22 giờ</option><option value="23">23 giờ</option></select></label><label class="f" style="flex:1">Đến<select id="nightVolTo"><option value="0">0 giờ</option><option value="1">1 giờ</option><option value="2">2 giờ</option><option value="3">3 giờ</option><option value="4">4 giờ</option><option value="5">5 giờ</option><option value="6">6 giờ</option><option value="7">7 giờ</option><option value="8">8 giờ</option><option value="9">9 giờ</option><option value="10">10 giờ</option><option value="11">11 giờ</option><option value="12">12 giờ</option><option value="13">13 giờ</option><option value="14">14 giờ</option><option value="15">15 giờ</option><option value="16">16 giờ</option><option value="17">17 giờ</option><option value="18">18 giờ</option><option value="19">19 giờ</option><option value="20">20 giờ</option><option value="21">21 giờ</option><option value="22">22 giờ</option><option value="23">23 giờ</option></select></label></div>
+    <label class="f">Âm lượng tối đa ban đêm: <b id="nightVolMaxV"></b></label>
+    <input id="nightVolMax" type="range" min="5" max="80" step="5" style="width:100%" oninput="$('nightVolMaxV').textContent=this.value+'%'">
+  </div>
+
+  <div class="card" id="grp-news">
+    <h3>Tin tức</h3>
+    <label class="f">Nguồn tin khi nói “đọc tin tức”</label>
+    <select id="newsRss"><option value="">VnExpress — tin mới nhất</option><option value="https://vnexpress.net/rss/thoi-su.rss">VnExpress — thời sự</option>
+      <option value="https://tuoitre.vn/rss/tin-moi-nhat.rss">Tuổi Trẻ — tin mới nhất</option><option value="https://thanhnien.vn/rss/home.rss">Thanh Niên — trang chủ</option>
+      <option value="https://dantri.com.vn/rss/home.rss">Dân trí — trang chủ</option><option value="https://vietnamnet.vn/rss/tin-moi-nhat.rss">VietNamNet — tin mới nhất</option></select>
+    <small class="mute" style="display:block;margin-top:8px">Nói: “đọc tin tức”, “mấy giờ rồi”, “hôm nay thứ mấy”, “hôm nay ngày bao nhiêu âm lịch”, “còn bao nhiêu ngày nữa là Tết”.</small>
+  </div>
+
+  <div class="card" id="grp-cast">
+    <h3>Phát từ điện thoại</h3>
+    <div class="sw"><span>Nhận nhạc qua DLNA<small id="dlnaSt">Trong app nhạc có nút truyền (BubbleUPnP, VLC, Windows “Cast to device”…) chọn tên loa</small></span><label class="toggle"><input type="checkbox" id="dlnaOn"><i></i></label></div>
+    <label class="f">Tên loa hiện trên điện thoại</label><input id="dlnaName" autocomplete="off">
+    <div class="sw" style="margin-top:12px"><span>Loa Bluetooth<small id="btSt">Điện thoại kết nối Bluetooth để phát nhạc. Nói “bật bluetooth” / “tắt bluetooth”</small></span><label class="toggle"><input type="checkbox" id="btOn"><i></i></label></div>
+    <label class="f">Tên Bluetooth</label><input id="btName" autocomplete="off">
+  </div>
+
+  <div class="card" id="grp-ha">
+    <h3>Home Assistant</h3>
+    <small class="mute">Điều khiển thiết bị trong nhà bằng giọng nói: “bật đèn phòng khách”, “tắt quạt”. Cần địa chỉ và mã truy cập dài hạn (Hồ sơ → Bảo mật → Mã truy cập dài hạn).</small>
+    <label class="f">Địa chỉ Home Assistant</label><input id="haUrl" placeholder="http://192.168.1.10:8123" autocomplete="off">
+    <label class="f">Mã truy cập dài hạn</label><input id="haToken" type="password" autocomplete="off">
+    <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">MQTT: để Home Assistant điều khiển loa (âm lượng, đèn, đọc câu, phát nhạc)</summary>
+      <label class="f">Máy chủ MQTT (ví dụ Mosquitto trên Home Assistant)</label><input id="mqttHost" placeholder="192.168.1.10" autocomplete="off">
+      <div class="row"><label class="f" style="flex:1">Cổng<input id="mqttPort" inputmode="numeric"></label><label class="f" style="flex:2">Tên đăng nhập<input id="mqttUser" autocomplete="off"></label></div>
+      <label class="f">Mật khẩu MQTT</label><input id="mqttPass" type="password" autocomplete="off">
+      <label class="f">Tiền tố tự nhận thiết bị</label><input id="mqttPrefix"></details>
+    <form class="ask" onsubmit="haTest();return false"><input id="haText" placeholder="Thử câu lệnh, ví dụ: bật đèn phòng khách" autocomplete="off"><button class="btn ghost">Thử</button></form>
+    <div class="res" id="haRes"></div>
+  </div>
+
+  <div class="card" id="grp-wd">
+    <h3>Tự phục hồi</h3>
+    <div class="sw"><span>Tự khởi động lại khi bị treo<small>App hoặc trang điều khiển không trả lời thì tự mở lại; nhạc đứng 1 phút thì mở lại bài / chuyển bài</small></span><label class="toggle"><input type="checkbox" id="watchdog"><i></i></label></div>
+    <div class="small mute" id="healthSt" style="margin-top:6px"></div>
+  </div>
+
   <div class="card" id="grp-ota">
     <h3>Cập nhật phần mềm</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
@@ -565,8 +611,9 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone'];
-var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog'];
+var BOOL={resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -712,6 +759,9 @@ function tmAdd(){var t=v('tmText');if(!t){$('tmText').focus();return}
 function tmQuick(t){$('tmText').value=t;tmAdd()}
 function tmDel(id){api('timers',{action:'cancel',id:id}).then(function(j){if(j.ok){toast('Đã hủy');st()}})}
 
+function haTest(){$('haRes').className='res';$('haRes').textContent='Đang thử…';
+  api('hatest',{text:v('haText')}).then(function(j){if(!j.ok)return;$('haRes').textContent='Giọng nói: '+j.voice+' · MQTT: '+j.mqtt+(j.answer?' · Trả lời: '+j.answer:'')})}
+
 /* ---------- thời tiết ---------- */
 function wxTest(){$('wxRes').className='res';$('wxRes').textContent='Đang xem thời tiết…';
   api('weather',{place:v('weatherCity')}).then(function(j){$('wxRes').textContent=j.ok?j.text:''})}
@@ -747,6 +797,7 @@ buildLed();
 function fill(j){CFG=j;F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
+  $('nightVolMaxV').textContent=$('nightVolMax').value+'%';
   drawModes();drawConf();drawLed();setDirty(false)}
 function collect(){var o={};F.forEach(function(k){
   if(k==='mode'){var r=document.querySelector('input[name=mode]:checked');if(r)o.mode=r.value;return}
@@ -790,7 +841,7 @@ function mic(p){$('micr').className='res';$('micr').textContent=p?'Đang ghi 3 g
     $('micr').textContent=(good?'✓ Mic nghe tốt':'✗ Mic nghe rất nhỏ — thử đổi “Nguồn mic” sang 6')+' · tần số '+j.rate+' Hz · trung bình '+j.avg+' · cao nhất '+j.max})}
 function inSet(e){var t=e.target;return t&&t.closest&&t.closest('#tab-set')&&(F.indexOf(t.id)>=0||t.name==='mode')}
 document.addEventListener('input',function(e){if(!inSet(e))return;var t=e.target;
-  if(/Key$/.test(t.id))return;                                   // khóa API: lưu khi rời ô
+  if(/(Key|Token|Pass)$/.test(t.id))return;                                   // khóa API: lưu khi rời ô
   if(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&!/checkbox|radio|range/.test(t.type)))saveSoon(1100)});
 document.addEventListener('change',function(e){if(inSet(e))saveSoon(150)});
 document.addEventListener('change',function(e){if(e.target.name==='mode'){drawModes();setDirty(true)}});
@@ -818,6 +869,8 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('ledSt').textContent=j.led===false?'Loa chưa điều khiển được đèn (dịch vụ msgcenter) — vẫn chọn được, sẽ thử lại khi đổi':'Đổi là áp dụng ngay trên loa';
   $('scanBtn').textContent=j.ledScan?'Dừng dò':'Bắt đầu dò';$('scanNow').textContent=j.ledScan?'Đang hiện mã: '+j.ledScan:'';
   $('frontSt').textContent=j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
+  if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('dlnaSt').textContent=j.dlna?'Đang bật — trong app nhạc có nút truyền, chọn tên loa':'Đang tắt';
+  $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
   drawState();syncChat();drawMusic();drawTimers()})
   .catch(function(){if(++failCount>1){$('conn').className='dot off';$('sub').textContent='Mất kết nối với loa — đang thử lại…'}})}

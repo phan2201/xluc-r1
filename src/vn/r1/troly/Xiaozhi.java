@@ -651,9 +651,19 @@ public final class Xiaozhi {
                 svc.lastA = "";
                 awaitingReply = true;
                 lastActivity = System.currentTimeMillis();
+                String home = svc.tryHome(t);             // "bật đèn phòng khách": Home Assistant làm, loa tự trả lời
+                if (home != null) {
+                    try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "home")); }
+                    catch (Exception ignored) { }
+                    closed = true;
+                    svc.lastA = home;
+                    svc.sayAsync(home);
+                    break;
+                }
                 Commands.Cmd cmd = Commands.parse(t);
                 boolean selfReply = cmd != null && (cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
-                        || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER);
+                        || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
+                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT);
                 if (cmd != null && (selfReply || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
                         || cmd.type == Commands.Type.NEXT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên

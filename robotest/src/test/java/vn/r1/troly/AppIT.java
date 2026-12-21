@@ -76,6 +76,7 @@ public class AppIT {
         System.setProperty("r1.engine", "mp");                   // Robolectric giả lập MediaPlayer; ExoPlayer thử trên máy ảo Android 5.1
         System.setProperty("r1.ytOff", "1");                     // không gọi YouTube thật (đã có RealNetIT)
         System.setProperty("r1.nctApi", base + "/nct");
+        System.setProperty("r1.watchdog", "off");                // tự phục hồi sẽ tắt tiến trình kiểm thử
     }
 
     @AfterClass public static void stopMock() { try { mock.shutdown(); } catch (Exception ignored) { } }   // còn WebSocket mở: bỏ qua
@@ -343,7 +344,7 @@ public class AppIT {
     static class XzServer extends WebSocketListener {
         final List<JSONObject> texts = new CopyOnWriteArrayList<>();
         final AtomicInteger frames = new AtomicInteger(), decoded = new AtomicInteger();
-        volatile String sttText = "Mấy giờ rồi";
+        volatile String sttText = "Kể chuyện vui";
         volatile boolean closeAfterReply = false;           // giống máy chủ xiaozhi.me thật: đóng kết nối ngay sau câu trả lời
         OpusDecoder dec;
         XzServer() { try { dec = new OpusDecoder(16000, 1); } catch (Exception e) { throw new RuntimeException(e); } }
@@ -438,7 +439,7 @@ public class AppIT {
         assertTrue(post("/api/listen", "{}").getBoolean("ok"));
         waitFor("trợ lý trả lời", () -> L.dump().contains("Trợ lý nói xong"), 15000);
         String log = L.dump();
-        assertTrue(log, log.contains("Nghe được: Mấy giờ rồi"));
+        assertTrue(log, log.contains("Nghe được: Kể chuyện vui"));
         assertTrue(log, log.contains("Trợ lý: Bây giờ là 3 giờ chiều."));
         assertTrue(log, log.contains("âm thanh trả về 24000 Hz"));
         assertFalse(log, log.contains("Giải mã Opus"));
@@ -463,9 +464,9 @@ public class AppIT {
         // --- Phiên thứ hai ngay sau đó: không được dính tín hiệu của kết nối cũ
         int helloBefore = (int) xz.count("hello", null);
         ShadowAudioRecord.setSource(tone(1000, 9000));
-        xz.sttText = "Hôm nay thứ mấy";
+        xz.sttText = "Kể chuyện cười đi";
         post("/api/listen", "{}");
-        waitFor("phiên 2 trả lời", () -> L.dump().contains("Nghe được: Hôm nay thứ mấy"), 15000);
+        waitFor("phiên 2 trả lời", () -> L.dump().contains("Nghe được: Kể chuyện cười đi"), 15000);
         assertEquals(helloBefore + 1, xz.count("hello", null));
         assertFalse(L.dump().contains("Không nhận được hello"));
         waitFor("phiên 2 xong", () -> !svc.xiaozhi.isActive(), 20000);
@@ -493,7 +494,7 @@ public class AppIT {
 
         // --- Máy chủ đóng kết nối ngay sau câu trả lời (như xiaozhi.me): loa nối lại và nghe tiếp, im lặng thì thôi
         xz.closeAfterReply = true;
-        xz.sttText = "Hôm nay là thứ mấy?";
+        xz.sttText = "Kể một chuyện cười nhé?";
         int helloBefore2 = (int) xz.count("hello", null);
         ShadowAudioRecord.setSource(tone(1000, 9000));
         post("/api/listen", "{}");
@@ -527,7 +528,7 @@ public class AppIT {
         };
         start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/");
         waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 8000);
-        String a = post("/api/ask", "{\"text\":\"Hôm nay thứ mấy\"}").getString("answer");
+        String a = post("/api/ask", "{\"text\":\"Kể chuyện cười đi\"}").getString("answer");
         assertTrue(a, a.contains("chỉ nhận câu hỏi bằng giọng nói"));
         assertEquals("không gửi kiểu detect bị máy chủ từ chối", 0, xz.count("listen", "detect"));
         assertTrue(L.dump().contains("Google TTS máy chủ 1 lỗi"));
@@ -848,6 +849,73 @@ public class AppIT {
             assertTrue(body, body.contains("LỖI ĐÃ LƯU") && body.contains("Lỗi thử nghiệm") && body.contains("NHẬT KÝ GẦN ĐÂY"));
         }
         assertEquals(0, post("/api/errors", "{\"action\":\"clear\"}").getInt("count"));
+    }
+
+    /** 2.2: hỏi nhanh (giờ, Tết, tin tức), Home Assistant, DLNA, phát tiếp sau mất điện, âm lượng ban đêm. */
+    @Test public void infoNewsHomeAssistantDlnaAndResume() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = r.getPath();
+                    if (p.startsWith("/rss")) return new MockResponse().setBody("<rss><channel><item><title><![CDATA[Tin một]]></title></item>"
+                            + "<item><title>Tin hai</title></item></channel></rss>");
+                    if (p.startsWith("/ha/api/conversation/process")) {
+                        assertEquals("Bearer tok", r.getHeader("Authorization"));
+                        String text = new JSONObject(r.getBody().readUtf8()).getString("text");
+                        if (text.contains("phòng khách")) return json(new JSONObject("{\"response\":{\"response_type\":\"action_done\","
+                                + "\"speech\":{\"plain\":{\"speech\":\"Đã bật đèn phòng khách\"}}}}"));
+                        return json(new JSONObject("{\"response\":{\"response_type\":\"error\",\"data\":{\"code\":\"no_intent_match\"}}}"));
+                    }
+                    if (p.startsWith("/ha/api/")) return json(new JSONObject().put("message", "API running."));
+                    if (p.startsWith("/v1/messages")) return json(new JSONObject().put("stop_reason", "end_turn").put("content",
+                            new JSONArray().put(new JSONObject().put("type", "text").put("text", "Trợ lý trả lời"))));
+                    if (p.startsWith("/audio/")) return new MockResponse().setHeader("Content-Type", "audio/mpeg").setBody("ID3");
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        // Lần trước loa đang phát VOV1 thì mất điện
+        java.io.File rf = new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "resume.json");
+        java.util.List<Music.Item> q = new java.util.ArrayList<>();
+        q.add(new Music.Item("Radio VOV1", "radio: VOV1", null));
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(rf)) {
+            o.write(Resume.json(q, 0, 0, 40, true, System.currentTimeMillis() - 60000).toString().getBytes("UTF-8"));
+        }
+        start("mode", "claude", "claudeKey", "k", "newsRss", base + "/rss", "haUrl", base + "/ha", "haToken", "tok", "dlnaName", "Loa thử");
+        waitFor("phát tiếp sau khi mất điện", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 20000);
+        assertTrue(L.dump().contains("Phát tiếp sau khi loa khởi động lại: Radio VOV1"));
+        post("/api/stop", "{}");
+        // ---- Hỏi nhanh
+        assertTrue(post("/api/ask", "{\"text\":\"Mấy giờ rồi\"}").getString("answer").startsWith("Bây giờ là "));
+        assertTrue(post("/api/ask", "{\"text\":\"còn bao nhiêu ngày nữa là tết\"}").getString("answer").contains("là Tết"));
+        assertEquals("Tin mới trên báo. Một: Tin một. Hai: Tin hai.", post("/api/ask", "{\"text\":\"đọc tin tức\"}").getString("answer"));
+        // ---- Home Assistant: hiểu thì HA làm, không hiểu thì trợ lý trả lời
+        assertEquals("Đã bật đèn phòng khách", post("/api/ask", "{\"text\":\"Bật đèn phòng khách\"}").getString("answer"));
+        assertEquals("Trợ lý trả lời", post("/api/ask", "{\"text\":\"bật mí cho tôi một bí mật\"}").getString("answer"));
+        assertEquals("Đã tắt đèn.", post("/api/ask", "{\"text\":\"tắt đèn\"}").getString("answer"));   // đèn của loa
+        assertTrue(post("/api/hatest", "{}").getString("voice").contains("kết nối được"));
+        // ---- DLNA: mô tả + điện thoại gửi bài tới loa
+        try (Response r = http.newCall(new Request.Builder().url(url("/dlna/desc.xml")).build()).execute()) {
+            assertTrue(r.body().string().contains("<friendlyName>Loa thử</friendlyName>"));
+        }
+        String meta = "&lt;DIDL-Lite&gt;&lt;item&gt;&lt;dc:title&gt;Bài từ điện thoại&lt;/dc:title&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;";
+        Request soap = new Request.Builder().url(url("/dlna/AVTransport/control"))
+                .header("SOAPACTION", "\"urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI\"")
+                .post(RequestBody.create(MediaType.parse("text/xml"), "<s:Envelope><s:Body><u:SetAVTransportURI><InstanceID>0</InstanceID><CurrentURI>"
+                        + base + "/audio/dt.mp3</CurrentURI><CurrentURIMetaData>" + meta + "</CurrentURIMetaData></u:SetAVTransportURI></s:Body></s:Envelope>")).build();
+        try (Response r = http.newCall(soap).execute()) { assertEquals(200, r.code()); }
+        waitFor("phát bài từ điện thoại", () -> svc.player.isPlaying() && "Bài từ điện thoại".equals(svc.player.title()), 8000);
+        Request info = new Request.Builder().url(url("/dlna/AVTransport/control"))
+                .header("SOAPACTION", "\"urn:schemas-upnp-org:service:AVTransport:1#GetTransportInfo\"")
+                .post(RequestBody.create(MediaType.parse("text/xml"), "<InstanceID>0</InstanceID>")).build();
+        try (Response r = http.newCall(info).execute()) { assertTrue(r.body().string().contains("<CurrentTransportState>PLAYING</CurrentTransportState>")); }
+        post("/api/stop", "{}");
+        // ---- Âm lượng ban đêm (cả ngày là "đêm" để thử)
+        svc.setVolume(80);
+        int h = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(java.util.Calendar.HOUR_OF_DAY);
+        post("/api/config", new JSONObject().put("nightVol", "true").put("nightVolFrom", String.valueOf(h))
+                .put("nightVolTo", String.valueOf((h + 2) % 24)).put("nightVolMax", "30").toString());
+        waitFor("ban đêm giảm âm lượng", () -> svc.getVolume() <= 34, 35000);
     }
 
     /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */

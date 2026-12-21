@@ -75,6 +75,12 @@ final class Crash {
         }
     }
 
+    /** Tự phục hồi: hẹn mở lại app sau 3 giây rồi tắt tiến trình. */
+    static void restartApp(Context ctx) {
+        try { scheduleRestart(ctx.getApplicationContext()); } catch (Throwable ignored) { }
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
     private static void scheduleRestart(Context app) {
         Intent i = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(app, 7, i, PendingIntent.FLAG_CANCEL_CURRENT);

@@ -1,7 +1,19 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.1.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.2.
+
+### Bản 2.2
+
+- **Phát tiếp sau khi mất điện**: loa bật lại thì phát tiếp bài / đài đang nghe dở, đúng âm lượng cũ (trong vòng 12 tiếng).
+- **Hỏi nhanh không cần AI**: “mấy giờ rồi”, “hôm nay thứ mấy”, “hôm nay ngày bao nhiêu âm lịch”, “còn bao nhiêu ngày nữa là Tết”,
+  “đọc tin tức” (VnExpress, Tuổi Trẻ, Thanh Niên, Dân trí, VietNamNet).
+- **Ban đêm tự nhỏ tiếng** (chọn giờ và mức tối đa), **báo thức bằng nhạc to dần** trong 1 phút.
+- **Phát từ điện thoại qua DLNA**: trong app nhạc có nút truyền (BubbleUPnP, VLC, Windows “Cast to device”…) chọn “XLUC R1”.
+- **Loa Bluetooth**: “bật bluetooth” để điện thoại kết nối (chưa thử trên loa thật, tùy phần mềm gốc của R1).
+- **Home Assistant**: nói “bật đèn phòng khách”, “tắt quạt” (Assist của HA); qua MQTT, HA tự nhận loa: âm lượng, đèn, đọc câu, phát nhạc, dừng.
+- **Tự phục hồi**: app / trang điều khiển treo thì tự mở lại; nhạc đứng 1 phút thì mở lại bài hoặc chuyển bài; sau khi cập nhật tự kiểm tra.
+- Đèn chế độ đêm dùng múi giờ trong Cài đặt (trước đây theo giờ hệ thống của loa).
 
 ### Bản 2.1
 

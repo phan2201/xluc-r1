@@ -65,10 +65,28 @@ public final class Cfg {
         {"playSpeed", "1"},             // tốc độ phát 0.5 – 2 (cần ExoPlayer)
         {"weatherCity", "Hà Nội"},      // nơi xem thời tiết khi không nói tên nơi
         {"timeZone", "Asia/Ho_Chi_Minh"},   // múi giờ cho hẹn giờ / báo thức (loa R1 có thể để giờ Trung Quốc)
+        {"resumeOnBoot", "true"},       // mất điện, bật lại thì phát tiếp bài / đài đang nghe
+        {"nightVol", "false"},          // ban đêm tự nhỏ tiếng
+        {"nightVolFrom", "22"},
+        {"nightVolTo", "6"},
+        {"nightVolMax", "30"},          // âm lượng tối đa ban đêm (%)
+        {"newsRss", ""},                // để trống = VnExpress tin mới nhất
+        {"dlnaOn", "true"},             // nhận nhạc từ điện thoại qua DLNA / UPnP
+        {"dlnaName", "XLUC R1"},
+        {"btOn", "false"},              // chế độ loa Bluetooth
+        {"btName", "XLUC R1"},
+        {"haUrl", ""},                  // http://IP-Home-Assistant:8123 — nói "bật đèn phòng khách"
+        {"haToken", ""},                // mã truy cập dài hạn của Home Assistant
+        {"mqttHost", ""},               // máy chủ MQTT (Mosquitto của Home Assistant): HA tự nhận loa
+        {"mqttPort", "1883"},
+        {"mqttUser", ""},
+        {"mqttPass", ""},
+        {"mqttPrefix", "homeassistant"},
+        {"watchdog", "true"},           // tự phục hồi khi app / nhạc bị treo
         {"autoUpdate", "true"},         // tự cập nhật khi có bản mới (lúc loa rảnh)
         {"updateUrl", ""},              // để trống = update.json trên GitHub của app (Updater.REPO)
     };
-    static final String[] SECRET = {"claudeKey", "sttKey", "oaKey"};
+    static final String[] SECRET = {"claudeKey", "sttKey", "oaKey", "haToken", "mqttPass"};
 
     private final SharedPreferences sp;
 

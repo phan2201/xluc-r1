@@ -10,14 +10,15 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
         Cmd(Type t, int v) { this(t, v, null); }
         Cmd(Type t, int v, String q) { type = t; value = v; query = q; }
         @Override public String toString() {
-            return type + (type == Type.VOLUME_SET || type == Type.FAV || type == Type.WEATHER ? "=" + value : "")
+            return type + (type == Type.VOLUME_SET || type == Type.FAV || type == Type.WEATHER || type == Type.BT
+                    || type == Type.INFO && value != 0 ? "=" + value : "")
                     + (query != null && type != Type.TIMER ? ":" + query : "");
         }
     }
@@ -179,6 +180,32 @@ public final class Commands {
         return new Cmd(Type.WEATHER, day, (rain ? "rain:" : ":") + (place == null ? "" : place));
     }
 
+    // ---- Hỏi nhanh: giờ, ngày, âm lịch, Tết, tin tức. value = lệch ngày (0 hôm nay, 1 mai, -1 hôm qua)
+    private static final String Q_END = "(?: (?:vậy|thế|nhỉ|nhé|nha|ạ|rồi|hả|bạn|đấy|không))*";
+    private static final Pattern I_TIME = Pattern.compile("^" + POLITE + "(?:(?:bây giờ|hiện tại|bây giờ đang|giờ) )?(?:là )?mấy giờ(?: rồi)?" + Q_END + "$");
+    private static final Pattern I_DATE = Pattern.compile("^" + POLITE + "(?:(hôm nay|ngày mai|mai|hôm qua) )?(?:là )?(?:thứ mấy|ngày bao nhiêu|ngày mấy|mùng mấy|ngày gì|"
+            + "thứ mấy ngày (?:bao nhiêu|mấy)|ngày (?:bao nhiêu|mấy) tháng (?:bao nhiêu|mấy))(?: (?:dương lịch))?" + Q_END + "$");
+    private static final Pattern I_LUNAR = Pattern.compile("(?:^| )(?:âm lịch|lịch âm|ngày âm)(?: |$)");
+    private static final Pattern I_TET = Pattern.compile("(?:còn )?(?:bao nhiêu|mấy) ngày(?: nữa)?(?: thì| là| đến| tới)* tết|bao giờ(?: thì)?(?: đến| tới| là)? tết|"
+            + "tết(?: năm nay| năm sau)?(?: là| vào)? (?:ngày nào|khi nào|bao giờ|hôm nào)");
+    private static final Pattern I_NEWS = Pattern.compile("^" + POLITE + "(?:(?:đọc|nghe|xem|điểm|cho (?:tôi|mình|em) nghe|có) )?(?:các |những |vài )?"
+            + "(?:tin tức|tin mới|bản tin|thời sự|báo|tin)(?: (?:gì|mới nhất|mới|hôm nay|nóng|sáng nay|tối nay|trong ngày|đi|nhé|nha|nào|với|không|cho tôi nghe))*$");
+    private static final Pattern BT_ON = Pattern.compile("^" + POLITE + "(?:bật|mở|chuyển sang|vào|kết nối|dùng)(?: chế độ)?(?: loa)? (?:bluetooth|bluetooth đi|blue tooth|bờ lu tút)" + END + "$");
+    private static final Pattern BT_OFF = Pattern.compile("^" + POLITE + "(?:tắt|thoát|ngắt)(?: chế độ)?(?: loa)? (?:bluetooth|blue tooth|bờ lu tút)" + END + "$");
+
+    static Cmd info(String n) {
+        if (words(n) > 14) return null;
+        String p = " " + n + " ";
+        int day = p.contains(" ngày mai ") || p.startsWith(" mai ") ? 1 : p.contains(" hôm qua ") ? -1 : 0;
+        if (I_TET.matcher(n).find() && !p.contains(" là gì ")) return new Cmd(Type.INFO, 0, "tet");
+        if (I_LUNAR.matcher(n).find() && (p.contains(" bao nhiêu ") || p.contains(" mấy ") || p.contains(" là ngày ") || p.contains(" hôm nay ")
+                || p.contains(" ngày mai ") || p.contains(" hôm qua ") || n.startsWith("âm lịch") || n.startsWith("xem"))) return new Cmd(Type.INFO, day, "lunar");
+        if (I_TIME.matcher(n).matches()) return new Cmd(Type.INFO, 0, "time");
+        if (I_DATE.matcher(n).matches()) return new Cmd(Type.INFO, day, "date");
+        if (I_NEWS.matcher(n).matches() && !n.matches("(?:tin|báo)(?: (?:đi|nhé|nha|nào|với))*")) return new Cmd(Type.INFO, 0, "news");
+        return null;
+    }
+
     private static int words(String n) { return n.isEmpty() ? 0 : n.split(" ").length; }
 
     /** null nếu không phải lệnh điều khiển. */
@@ -190,6 +217,10 @@ public final class Commands {
         if (FAV_ADD.matcher(n).matches()) return new Cmd(Type.FAV, 0);
         if (FAV_DEL.matcher(n).matches()) return new Cmd(Type.FAV, 1);
         if (FAV_PLAY.matcher(n).matches()) return new Cmd(Type.FAV, 2);
+        if (BT_ON.matcher(n).matches()) return new Cmd(Type.BT, 1);
+        if (BT_OFF.matcher(n).matches()) return new Cmd(Type.BT, 0);
+        Cmd in = info(n);
+        if (in != null) return in;
         Cmd we = weather(n);
         if (we != null) return we;
         Cmd li = light(n);

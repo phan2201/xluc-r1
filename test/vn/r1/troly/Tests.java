@@ -574,6 +574,131 @@ public class Tests {
             } catch (Exception e) { eq("file lỗi", "ok", String.valueOf(e)); }
         }
 
+        // ---- 2.2: âm lịch, giờ, ngày, Tết
+        eq("Tết 2026 = mùng 1/1", "1,1,2026,0", join(Lunar.fromSolar(17, 2, 2026)));
+        eq("Tết 2025", "1,1,2025,0", join(Lunar.fromSolar(29, 1, 2025)));
+        eq("Tết 2027", "1,1,2027,0", join(Lunar.fromSolar(6, 2, 2027)));
+        eq("rằm trung thu 2025", "15,8,2025,0", join(Lunar.fromSolar(6, 10, 2025)));
+        eq("tháng 6 nhuận 2025", "1,6,2025,1", join(Lunar.fromSolar(25, 7, 2025)));
+        eq("can chi 2026", "Bính Ngọ", Lunar.canChi(2026));
+        eq("can chi 2027", "Đinh Mùi", Lunar.canChi(2027));
+        eq("đọc giờ", "Bây giờ là 3 giờ đúng chiều.", Lunar.time(NOW, VN));
+        eq("đọc giờ có phút", "Bây giờ là 8 giờ 5 phút tối.", Lunar.time(vnTime(21, 20, 5), VN));
+        eq("đọc ngày", true, Lunar.date(NOW, VN, 0).startsWith("Hôm nay là thứ Hai, ngày 21 tháng 12 năm 2026, tức ngày "));
+        eq("còn bao nhiêu ngày đến Tết", "Còn 47 ngày nữa là Tết Đinh Mùi, ngày 6 tháng 2 năm 2027.", Lunar.tet(NOW, VN));
+        eq("lệnh: mấy giờ rồi", "INFO:time", cmd("Mấy giờ rồi"));
+        eq("lệnh: bây giờ là mấy giờ", "INFO:time", cmd("bây giờ là mấy giờ vậy"));
+        eq("lệnh: hôm nay thứ mấy", "INFO:date", cmd("hôm nay thứ mấy"));
+        eq("lệnh: ngày mai ngày bao nhiêu", "INFO=1:date", cmd("ngày mai là ngày bao nhiêu"));
+        eq("lệnh: âm lịch hôm nay", "INFO:lunar", cmd("hôm nay ngày bao nhiêu âm lịch"));
+        eq("lệnh: Tết", "INFO:tet", cmd("còn bao nhiêu ngày nữa là tết"));
+        eq("lệnh: bao giờ đến Tết", "INFO:tet", cmd("bao giờ đến tết"));
+        eq("lệnh: đọc tin tức", "INFO:news", cmd("đọc tin tức"));
+        eq("lệnh: có tin gì mới không", "INFO:news", cmd("có tin gì mới không"));
+        eq("lệnh: tin tức hôm nay", "INFO:news", cmd("tin tức hôm nay"));
+        eq("lệnh: bật bluetooth", "BT=1", cmd("bật bluetooth"));
+        eq("lệnh: tắt chế độ bluetooth", "BT=0", cmd("tắt chế độ bluetooth"));
+        eq("Tết là gì: không", null, cmd("tết nguyên đán là gì"));
+        eq("lịch sử: không", null, cmd("kể cho tôi nghe lịch sử ngày tết"));
+        // ---- Tin tức
+        String rss = "<rss><channel><title>VnExpress</title><item><title><![CDATA[Giá vàng tăng &amp; giảm]]></title></item>"
+                + "<item><title>Bão số 9 đổ bộ</title></item><item><title>Tin &#273;&#7847;u</title></item></channel></rss>";
+        eq("đọc tiêu đề RSS", "[Giá vàng tăng & giảm, Bão số 9 đổ bộ, Tin đầu]", News.titles(rss, 5).toString());
+        eq("đọc tin", "Tin mới trên VnExpress. Một: Giá vàng tăng & giảm. Hai: Bão số 9 đổ bộ.",
+                News.speak(News.titles(rss, 2), News.source("https://vnexpress.net/rss/tin-moi-nhat.rss")));
+        // ---- Phát tiếp sau mất điện
+        try {
+            java.util.List<Music.Item> q = new java.util.ArrayList<>();
+            q.add(new Music.Item("A", "yt:aaa", "http://tam"));
+            q.add(new Music.Item("Radio VOV1", "radio: VOV1", "http://vov").meta("VOV", "", 0));
+            Resume.State st = Resume.parse(Resume.json(q, 1, 12000, 40, true, NOW).toString());
+            eq("phát tiếp: bài", "radio: VOV1", st.queue.get(st.index).q);
+            eq("phát tiếp: không giữ link tạm", null, st.queue.get(0).url);
+            eq("phát tiếp: âm lượng", 40, st.volume);
+            eq("phát tiếp: mới mất điện", true, Resume.shouldResume(st, NOW + 3600000));
+            eq("phát tiếp: quá 12 tiếng thì thôi", false, Resume.shouldResume(st, NOW + 13 * 3600000L));
+            eq("phát tiếp: đã dừng thì thôi", false, Resume.shouldResume(Resume.parse(Resume.json(q, 0, 0, 40, false, NOW).toString()), NOW + 1000));
+        } catch (Exception e) { eq("phát tiếp", "ok", String.valueOf(e)); }
+        // ---- DLNA
+        {
+            final String[] played = {""};
+            final int[] vol = {50};
+            Dlna.Target tg = new Dlna.Target() {
+                public void play(String url, String title, String artist, String thumb) { played[0] = url + "|" + title + "|" + artist; }
+                public void resume() { } public void pause() { } public void stop() { played[0] = "stop"; }
+                public void seek(long ms) { played[0] = "seek " + ms; } public void next() { } public void prev() { }
+                public int volume() { return vol[0]; } public void setVolume(int p) { vol[0] = p; }
+                public String state() { return "PLAYING"; } public long position() { return 65000; } public long duration() { return 200000; }
+                public String currentUrl() { return "http://192.168.1.5/a.mp3"; }
+            };
+            Dlna d = new Dlna(tg, "Loa phòng khách", null);
+            java.util.List<String> ssdpAns = d.answers("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n", "192.168.1.3", 8080);
+            eq("SSDP: trả lời MediaRenderer", 1, ssdpAns.size());
+            eq("SSDP: địa chỉ mô tả", true, ssdpAns.get(0).contains("LOCATION: http://192.168.1.3:8080/dlna/desc.xml"));
+            eq("SSDP: ssdp:all trả lời đủ", 6, d.answers("M-SEARCH * HTTP/1.1\r\nST: ssdp:all\r\n\r\n", "1.2.3.4", 8080).size());
+            eq("SSDP: hỏi loại khác thì im", 0, d.answers("M-SEARCH * HTTP/1.1\r\nST: urn:schemas-upnp-org:device:MediaServer:1\r\n\r\n", "1.2.3.4", 8080).size());
+            eq("mô tả có tên loa", true, d.description().contains("<friendlyName>Loa phòng khách</friendlyName>"));
+            eq("SCPD có Play", true, Dlna.scpd(Dlna.AVT_ACTIONS, Dlna.AVT_VARS).contains("<name>Play</name>"));
+            java.util.Map<String, String> h = new java.util.HashMap<>();
+            h.put("soapaction", "\"urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI\"");
+            String meta = Dlna.esc("<DIDL-Lite><item><dc:title>Lạc Trôi</dc:title><upnp:artist>Sơn Tùng</upnp:artist></item></DIDL-Lite>");
+            Dlna.Resp r = d.handle("POST", "/dlna/AVTransport/control", h, "<s:Envelope><s:Body><u:SetAVTransportURI><InstanceID>0</InstanceID>"
+                    + "<CurrentURI>http://192.168.1.5/a.mp3</CurrentURI><CurrentURIMetaData>" + meta + "</CurrentURIMetaData></u:SetAVTransportURI></s:Body></s:Envelope>");
+            eq("DLNA: nhận bài", 200, r.code);
+            eq("DLNA: phát đúng bài, tên, ca sĩ", "http://192.168.1.5/a.mp3|Lạc Trôi|Sơn Tùng", played[0]);
+            h.put("soapaction", "urn:schemas-upnp-org:service:AVTransport:1#GetPositionInfo");
+            String pos = d.handle("POST", "/dlna/AVTransport/control", h, "<InstanceID>0</InstanceID>").body;
+            eq("DLNA: vị trí", true, pos.contains("<RelTime>0:01:05</RelTime>") && pos.contains("<TrackDuration>0:03:20</TrackDuration>"));
+            h.put("soapaction", "urn:schemas-upnp-org:service:AVTransport:1#Seek");
+            d.handle("POST", "/dlna/AVTransport/control", h, "<Unit>REL_TIME</Unit><Target>0:02:03.500</Target>");
+            eq("DLNA: tua", "seek 123500", played[0]);
+            h.put("soapaction", "urn:schemas-upnp-org:service:RenderingControl:1#SetVolume");
+            d.handle("POST", "/dlna/RenderingControl/control", h, "<DesiredVolume>35</DesiredVolume>");
+            eq("DLNA: âm lượng", 35, vol[0]);
+            h.put("soapaction", "urn:schemas-upnp-org:service:RenderingControl:1#SetMute");
+            d.handle("POST", "/dlna/RenderingControl/control", h, "<DesiredMute>1</DesiredMute>");
+            eq("DLNA: tắt tiếng", 0, vol[0]);
+            d.handle("POST", "/dlna/RenderingControl/control", h, "<DesiredMute>0</DesiredMute>");
+            eq("DLNA: bật tiếng lại", 35, vol[0]);
+            h.put("soapaction", "urn:schemas-upnp-org:service:AVTransport:1#Foo");
+            eq("DLNA: lệnh lạ", 500, d.handle("POST", "/dlna/AVTransport/control", h, "").code);
+            h.put("soapaction", "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI");
+            eq("DLNA: không nhận file://", 500, d.handle("POST", "/dlna/AVTransport/control", h, "<CurrentURI>file:///etc/passwd</CurrentURI>").code);
+            java.util.Map<String, String> sub = new java.util.HashMap<>();
+            sub.put("callback", "<http://127.0.0.1:1/cb>");
+            Dlna.Resp sr = d.handle("SUBSCRIBE", "/dlna/AVTransport/event", sub, "");
+            eq("DLNA: đăng ký sự kiện", true, sr.code == 200 && sr.headers[0].startsWith("SID: uuid:"));
+            eq("DLNA: sự kiện có trạng thái", true, d.lastChange("AVTransport").contains("TransportState val=&quot;PLAYING&quot;"));
+        }
+        // ---- MQTT + Home Assistant
+        try {
+            byte[] pk = Mqtt.publishPacket("xluc/a/state", "{}", true);
+            eq("MQTT: gói PUBLISH giữ lại", 0x31, pk[0] & 0xff);
+            eq("MQTT: độ dài", 2 + 12 + 2, (int) pk[1]);
+            String[] m = Mqtt.parsePublish(0x30, java.util.Arrays.copyOfRange(pk, 2, pk.length));
+            eq("MQTT: đọc lại", "xluc/a/state={}", m[0] + "=" + m[1]);
+            byte[] big = Mqtt.packet(0x30, new byte[200]);
+            eq("MQTT: độ dài 2 byte", "200,1", (big[1] & 0xff) + "," + big[2]);
+            byte[] mc = Mqtt.connectPacket("xluc-r1", "u", "p", "w", "offline", 60);
+            eq("MQTT: CONNECT", 0x10, mc[0] & 0xff);
+            eq("MQTT: cờ (tên, mật khẩu, di chúc giữ lại, phiên mới)", 0xe6, mc[2 + 6 + 1] & 0xff);
+        } catch (Exception e) { eq("MQTT", "ok", String.valueOf(e)); }
+        eq("HA: bật đèn phòng khách", true, HomeAssistant.homeLike("Bật đèn phòng khách"));
+        eq("HA: tắt quạt", true, HomeAssistant.homeLike("tắt quạt"));
+        eq("HA: mở rèm", true, HomeAssistant.homeLike("mở rèm cửa sổ"));
+        eq("HA: tắt đèn (đèn loa)", false, HomeAssistant.homeLike("tắt đèn"));
+        eq("HA: đèn màu đỏ (đèn loa)", false, HomeAssistant.homeLike("đổi đèn sang màu đỏ"));
+        eq("HA: mở bài hát", false, HomeAssistant.homeLike("mở bài Lạc trôi"));
+        eq("HA: bật bluetooth", false, HomeAssistant.homeLike("bật bluetooth"));
+        eq("HA: tắt nhạc", false, HomeAssistant.homeLike("tắt nhạc"));
+        eq("HA: câu hỏi", false, HomeAssistant.homeLike("thời tiết hôm nay"));
+        try {
+            eq("HA: làm xong", "Đã bật đèn", HomeAssistant.parse(new org.json.JSONObject(
+                    "{\"response\":{\"response_type\":\"action_done\",\"speech\":{\"plain\":{\"speech\":\"Đã bật đèn\"}}}}")));
+            eq("HA: không hiểu -> để trợ lý khác", null, HomeAssistant.parse(new org.json.JSONObject(
+                    "{\"response\":{\"response_type\":\"error\",\"data\":{\"code\":\"no_intent_match\"},\"speech\":{\"plain\":{\"speech\":\"Sorry\"}}}}")));
+        } catch (Exception e) { eq("HA", "ok", String.valueOf(e)); }
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

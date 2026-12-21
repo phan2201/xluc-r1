@@ -10,6 +10,11 @@ import java.net.URL;
 import java.util.Collections;
 
 public final class Net {
+    /** Đã có mạng (có địa chỉ IP thật). */
+    public static boolean online() { return !NO_IP.equals(ip()); }
+
+    static final String NO_IP = "IP-cua-loa";
+
     public static String ip() {
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -19,7 +24,7 @@ public final class Net {
                 }
             }
         } catch (Exception ignored) { }
-        return "IP-cua-loa";
+        return NO_IP;
     }
 
     public static byte[] readAll(InputStream in) throws java.io.IOException {
