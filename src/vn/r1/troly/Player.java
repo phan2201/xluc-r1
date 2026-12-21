@@ -28,6 +28,11 @@ public final class Player {
         @Override public void onAudioFocusChange(int change) { /* không tranh lại: chỉ cần app khác dừng khi ta phát */ }
     };
 
+    /** Hỏi chỗ bắt đầu khi mở một bài (nghe tiếp podcast / truyện đang nghe dở). */
+    public interface StartAt { long at(Music.Item it); }
+    private volatile StartAt startAt;
+    void setStartAt(StartAt s) { startAt = s; }
+
     public Player(Music music) { this.music = music; engine.setCallbacks(callbacks); }
 
     void setAudioManager(AudioManager am) { this.am = am; }
@@ -59,6 +64,13 @@ public final class Player {
                 playing = true;
                 paused = false;
                 t = title;
+                StartAt sa = startAt;
+                if (sa != null && idx >= 0 && idx < queue.size()) {
+                    try {
+                        long at = sa.at(queue.get(idx));
+                        if (at > 0) { engine.seek(at); L.i("Nghe tiếp từ " + at / 60000 + " phút " + at / 1000 % 60 + " giây"); }
+                    } catch (Throwable e) { L.e("Nghe tiếp", e); }
+                }
             }
             L.i("Đang phát: " + t);
         }

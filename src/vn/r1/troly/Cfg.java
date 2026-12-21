@@ -88,7 +88,8 @@ public final class Cfg {
         {"mqttPass", ""},
         {"mqttPrefix", "homeassistant"},
         {"watchdog", "true"},           // tự phục hồi khi app / nhạc bị treo
-        {"autoUpdate", "true"},         // tự cập nhật khi có bản mới (lúc loa rảnh)
+        {"autoUpdate", "true"},
+        {"updateChannel", "stable"},    // stable = bản ổn định | beta = nhận cả bản thử nghiệm         // tự cập nhật khi có bản mới (lúc loa rảnh)
         {"updateUrl", ""},              // để trống = update.json trên GitHub của app (Updater.REPO)
     };
     static final String[] SECRET = {"claudeKey", "sttKey", "oaKey", "haToken", "mqttPass"};

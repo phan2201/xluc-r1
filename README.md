@@ -1,7 +1,18 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.3.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.4.
+
+### Bản 2.4
+
+- **Danh sách phát tự tạo**: “lưu danh sách này là nhạc ngủ”, “mở danh sách nhạc ngủ”, “thêm bài này vào danh sách nhạc ngủ”,
+  “xóa danh sách…”; nhập playlist YouTube / NhacCuaTui bằng link (trang Nhạc → Danh sách).
+- **Nghe tiếp podcast / truyện audio / video dài** (từ 10 phút): mở lại là phát tiếp đúng chỗ dở; nói “nghe tiếp”, “nghe lại từ đầu”.
+- **Kênh cập nhật**: Ổn định (mặc định) hoặc Thử nghiệm. Bản mới phát cho kênh thử trước (`CHANNEL=beta tools/release.sh`),
+  chạy ổn thì đưa sang kênh ổn định (`tools/promote.sh`).
+- **Tự quay về bản trước**: trước khi cập nhật, loa giữ lại bản đang chạy; nếu bản mới làm app khởi động lại liên tục
+  (4 lần trong 30 phút) thì tự cài lại bản trước và không tự cập nhật lại bản lỗi. Có nút “Quay về bản trước” trong Cài đặt.
+  (Hạ phiên bản bằng `pm install -r -d`: chưa thử trên loa thật.)
 
 ### Bản 2.3
 

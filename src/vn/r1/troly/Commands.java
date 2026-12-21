@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
@@ -18,7 +18,7 @@ public final class Commands {
         Cmd(Type t, int v, String q) { type = t; value = v; query = q; }
         @Override public String toString() {
             return type + (type == Type.VOLUME_SET || type == Type.FAV || type == Type.WEATHER || type == Type.BT
-                    || type == Type.INFO && value != 0 ? "=" + value : "")
+                    || type == Type.PLIST || type == Type.INFO && value != 0 ? "=" + value : "")
                     + (query != null && type != Type.TIMER ? ":" + query : "");
         }
     }
@@ -222,6 +222,30 @@ public final class Commands {
         return Pattern.compile("(?:^| )(?:tạm biệt|hẹn gặp lại)(?: |$)").matcher(norm(text)).find();
     }
 
+    // ---- Danh sách phát tự tạo / nghe tiếp. value: 0 lưu danh sách đang phát, 1 thêm bài này vào danh sách,
+    //      2 mở danh sách, 3 xóa danh sách, 4 nghe tiếp chỗ dở, 5 nghe lại từ đầu
+    private static final String PL = "(?:danh sách phát|danh sách|playlist|play list)";
+    private static final Pattern PL_SAVE = Pattern.compile("^" + POLITE + "(?:lưu|tạo|lưu lại)(?: lại)? (?:" + PL + "|những bài|các bài)(?: (?:này|hiện tại|đang phát|đang nghe))?"
+            + "(?: (?:là|tên là|với tên|thành|vào|tên))? (.+)$");
+    private static final Pattern PL_ADD = Pattern.compile("^" + POLITE + "(?:thêm|cho|lưu|bỏ) (?:" + SONG + " (?:này|đang phát|đang nghe)|nó) (?:vào|sang) " + PL + " (.+)$");
+    private static final Pattern PL_PLAY = Pattern.compile("^" + POLITE + WANT + "(?:mở|phát|bật|nghe|cho nghe)" + TO_ME + " (?:lại )?" + PL + " (.+?)" + END + "$");
+    private static final Pattern PL_DEL = Pattern.compile("^" + POLITE + "(?:xóa|xoá|bỏ|hủy|huỷ) " + PL + " (.+)$");
+    private static final Pattern RESUME = Pattern.compile("^" + POLITE + "(?:nghe tiếp|phát tiếp|mở tiếp|đọc tiếp|kể tiếp|tiếp tục(?: nghe| phát)?)"
+            + "(?: (?:truyện|podcast|bài|chương trình|phần|tập|video|sách nói|sách|cái))*(?: (?:đang nghe dở|nghe dở|đang dở|dở|hôm qua|lúc nãy|hôm trước|trước|cũ|lần trước|đi|nhé|nha|nào|tôi đang nghe))*$");
+    private static final Pattern RESTART = Pattern.compile("^" + POLITE + "(?:nghe|phát|mở|đọc) lại từ đầu(?: (?:bài này|đi|nhé|nha))*$");
+
+    static Cmd playlist(String n) {
+        if (words(n) > 16) return null;
+        Matcher m;
+        if ((m = PL_SAVE.matcher(n)).matches()) return new Cmd(Type.PLIST, 0, m.group(1).trim());
+        if ((m = PL_ADD.matcher(n)).matches()) return new Cmd(Type.PLIST, 1, m.group(1).trim());
+        if ((m = PL_DEL.matcher(n)).matches()) return new Cmd(Type.PLIST, 3, m.group(1).trim());
+        if ((m = PL_PLAY.matcher(n)).matches() && !questiony(m.group(1))) return new Cmd(Type.PLIST, 2, m.group(1).trim());
+        if (RESUME.matcher(n).matches()) return new Cmd(Type.PLIST, 4);
+        if (RESTART.matcher(n).matches()) return new Cmd(Type.PLIST, 5);
+        return null;
+    }
+
     private static int words(String n) { return n.isEmpty() ? 0 : n.split(" ").length; }
 
     /** null nếu không phải lệnh điều khiển. */
@@ -237,6 +261,8 @@ public final class Commands {
         if (BT_OFF.matcher(n).matches()) return new Cmd(Type.BT, 0);
         Cmd in = info(n);
         if (in != null) return in;
+        Cmd pl = playlist(n);
+        if (pl != null) return pl;
         Cmd we = weather(n);
         if (we != null) return we;
         Cmd li = light(n);

@@ -672,7 +672,7 @@ public final class Xiaozhi {
                 Commands.Cmd cmd = Commands.parse(t);
                 boolean selfReply = cmd != null && (cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
                         || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
-                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT);
+                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST);
                 if (cmd != null && (selfReply || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
                         || cmd.type == Commands.Type.NEXT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên

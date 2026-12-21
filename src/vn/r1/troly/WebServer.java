@@ -210,7 +210,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel"))) return false;
         }
         return true;
     }
@@ -389,13 +389,19 @@ public final class WebServer {
                     new Thread(new Runnable() { @Override public void run() {
                         try { u.installLatest(); } catch (Throwable e) { L.i("Cập nhật lỗi: " + e.getMessage()); }
                     } }, "ota-now").start();
+                } else if (act.equals("rollback")) {
+                    if (!u.canRollback()) throw new Exception("Không có bản trước để quay về");
+                    new Thread(new Runnable() { @Override public void run() {
+                        try { u.rollback("người dùng bấm quay về"); } catch (Throwable e) { L.i("Quay về bản trước lỗi: " + e.getMessage()); }
+                    } }, "rollback-now").start();
                 } else if (act.equals("method")) {
                     return ok().put("method", u.method());
                 }
                 Updater.Info i = u.latest;
                 JSONObject r = ok().put("current", u.currentName()).put("currentCode", u.currentCode())
                         .put("status", u.status).put("working", u.working).put("percent", u.percent)
-                        .put("url", u.url()).put("defaultUrl", Updater.defaultUrl()).put("newer", u.hasNewer());
+                        .put("url", u.url()).put("defaultUrl", Updater.urlsFor(svc.cfg.s("updateChannel"))[0]).put("newer", u.hasNewer())
+                        .put("channel", svc.cfg.s("updateChannel")).put("canRollback", u.canRollback()).put("prevName", u.prevName());
                 if (i != null) r.put("latest", i.versionName).put("latestCode", i.versionCode).put("notes", i.notes);
                 return r;
             }
@@ -405,6 +411,45 @@ public final class WebServer {
             }
             case "log": return null;
             case "ping": return ok();
+            case "playlists": {                                    // danh sách phát tự tạo + nghe dở
+                String act = in.optString("action"), plName = in.optString("name").trim();
+                String msg = null;
+                switch (act) {
+                    case "save": {
+                        java.util.List<Music.Item> q = svc.player.queue();
+                        if (q.isEmpty() || svc.player.title().isEmpty()) throw new Exception("Chưa có bài nào đang phát để lưu");
+                        msg = "Đã lưu " + q.size() + " bài vào “" + svc.playlists.put(plName, q) + "”";
+                        break;
+                    }
+                    case "import": {
+                        String link = in.optString("url").trim();
+                        if (!link.matches("(?i)https?://.+")) throw new Exception("Hãy dán link playlist YouTube hoặc NhacCuaTui");
+                        java.util.List<Music.Item> items = svc.music.resolve(link);
+                        if (plName.isEmpty()) plName = items.size() > 0 ? "Playlist " + (svc.playlists.json().length() + 1) : "";
+                        msg = "Đã nhập " + items.size() + " bài vào “" + svc.playlists.put(plName, items) + "”";
+                        break;
+                    }
+                    case "play": {
+                        java.util.List<Music.Item> l = svc.playlists.get(plName);
+                        if (l == null) throw new Exception("Không có danh sách này");
+                        svc.player.playList(l, in.optInt("index", 0));
+                        break;
+                    }
+                    case "delete": svc.playlists.remove(plName); break;
+                    case "resume": {
+                        Music.Item m = svc.playlists.markItem(in.optString("q"));
+                        if (m == null) throw new Exception("Không còn bài này");
+                        java.util.List<Music.Item> one = new java.util.ArrayList<>();
+                        one.add(m);
+                        svc.player.playList(one, 0);
+                        break;
+                    }
+                    case "unmark": svc.playlists.unmark(in.optString("q")); break;
+                    default: break;
+                }
+                JSONObject r = ok().put("lists", svc.playlists.json()).put("marks", svc.playlists.marksJson());
+                return msg == null ? r : r.put("message", msg);
+            }
             case "eq": {                                           // bộ chỉnh âm
                 org.json.JSONArray b = in.optJSONArray("bands");
                 if (b != null) {

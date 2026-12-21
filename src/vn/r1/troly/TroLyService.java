@@ -43,6 +43,7 @@ public class TroLyService extends Service {
     HomeAssistant ha;
     BtSpeaker bt;
     final Eq eq = new Eq();
+    Playlists playlists;
     volatile String health = "";
     private volatile long mainBeat = System.currentTimeMillis();
     private boolean justUpdated = false;
@@ -83,6 +84,12 @@ public class TroLyService extends Service {
         updater.reportLastRun();
         L.version = updater.currentName();
         justUpdated = String.valueOf(updater.status).startsWith("đã cập nhật");
+        if (updater.startupCheck()) {                      // bản mới khởi động lại liên tục: tự quay về bản trước
+            new Thread(new Runnable() { @Override public void run() {
+                try { Thread.sleep(3000); updater.rollback("bản mới khởi động lại liên tục sau khi cập nhật"); }
+                catch (Throwable e) { L.e("Quay về bản trước", e); }
+            } }, "rollback").start();
+        }
         mic = new Mic(cfg);
         stt = new Stt(cfg);
         claude = new Claude(cfg);
@@ -93,6 +100,8 @@ public class TroLyService extends Service {
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         player.setAudioManager(am);
         player.initEngine(this);
+        playlists = new Playlists(new java.io.File(getFilesDir(), "playlists.json"));
+        player.setStartAt(new Player.StartAt() { @Override public long at(Music.Item it) { return playlists.position(it); } });
         resume = new Resume(new java.io.File(getFilesDir(), "resume.json"));
         resumeState = resume.load();
         news = new News(cfg);
@@ -158,7 +167,9 @@ public class TroLyService extends Service {
             try {
                 if (cfg.b("autoUpdate") && !updater.url().isEmpty()) {
                     Updater.Info i = updater.check();
-                    if (updater.hasNewer() && !(otaTriedCode == i.versionCode && otaTries >= 3)) {
+                    if (updater.hasNewer() && i.versionCode == updater.skipCode()) {
+                        L.i("Bỏ qua bản " + i.versionName + ": lần trước bản này lỗi, loa đã quay về bản cũ (cài tay vẫn được)");
+                    } else if (updater.hasNewer() && !(otaTriedCode == i.versionCode && otaTries >= 3)) {
                         L.i("Có bản mới " + i.versionName + ": đợi loa rảnh để tự cập nhật");
                         while (running && (isBusy() || player.isPlaying())) Thread.sleep(30000);
                         if (otaTriedCode != i.versionCode) { otaTriedCode = i.versionCode; otaTries = 0; }
@@ -660,6 +671,7 @@ public class TroLyService extends Service {
                 }
             }
             case FAV: return favCommand(c.value);
+            case PLIST: return playlistCommand(c);
             case WEATHER: {
                 String q = c.query;
                 final boolean rain = q.startsWith("rain:");
@@ -948,8 +960,9 @@ public class TroLyService extends Service {
                 tick++;
                 for (Timers.Entry e : timers.due(System.currentTimeMillis(), tz())) fire(e);
                 if (tick % 2 == 0 && dlna != null) dlna.tick();
-                if (tick % 10 == 0) saveResume();
+                if (tick % 10 == 0) { saveResume(); markListening(); }
                 if (tick % 30 == 1) nightCheck();
+                if (tick == 600) updater.markHealthy();             // chạy ổn 10 phút sau khi cập nhật
             } catch (InterruptedException e) { return;
             } catch (Throwable e) { L.e("Hẹn giờ", e); }
         }
@@ -986,6 +999,58 @@ public class TroLyService extends Service {
                 return msg;
             }
         });
+    }
+
+    /** Ghi chỗ đang nghe của podcast / truyện / video dài. */
+    private void markListening() {
+        try {
+            Music.Item cur = player.current();
+            if (player.isPlaying() && Playlists.isLong(cur)) playlists.mark(cur, player.position(), System.currentTimeMillis());
+        } catch (Throwable e) { L.e("Nghe dở", e); }
+    }
+
+    String playlistCommand(Commands.Cmd c) {
+        String name = c.query;
+        switch (c.value) {
+            case 0: {
+                java.util.List<Music.Item> q = player.queue();
+                if (q.isEmpty() || player.title().isEmpty()) return "Chưa có bài nào đang phát để lưu.";
+                try { String n = playlists.put(name, q); return "Đã lưu " + q.size() + " bài thành danh sách " + n + "."; }
+                catch (Exception e) { return e.getMessage() + "."; }
+            }
+            case 1: {
+                Music.Item cur = player.current();
+                if (cur == null) return "Chưa có bài nào đang phát.";
+                try { int k = playlists.add(name, cur); return "Đã thêm " + cur.title + " vào danh sách " + Playlists.cleanName(name) + ", giờ có " + k + " bài."; }
+                catch (Exception e) { return e.getMessage() + "."; }
+            }
+            case 2: {
+                java.util.List<Music.Item> l = playlists.get(name);
+                if (l == null) { playAsync(name); return "Đang tìm " + name + "."; }   // chưa lưu danh sách này: tìm như bài hát
+                player.playList(l, player.shuffle ? new java.util.Random().nextInt(l.size()) : 0);
+                return "Đang mở danh sách " + playlists.find(name) + ", " + l.size() + " bài.";
+            }
+            case 3: {
+                String n = playlists.find(name);
+                return n != null && playlists.remove(n) ? "Đã xóa danh sách " + n + "." : "Không có danh sách tên " + Playlists.cleanName(name) + ".";
+            }
+            case 4: {
+                if (player.isPaused()) { player.togglePause(); return "Phát tiếp."; }
+                Music.Item m = playlists.lastMark();
+                if (m == null) return "Chưa có bài nào đang nghe dở.";
+                java.util.List<Music.Item> one = new java.util.ArrayList<>();
+                one.add(m);
+                player.playList(one, 0);
+                return "Nghe tiếp " + m.title + ".";
+            }
+            default: {
+                Music.Item cur = player.current();
+                if (cur == null) return "Chưa có bài nào đang phát.";
+                playlists.unmark(cur.q);
+                player.seek(0);
+                return "Nghe lại từ đầu.";
+            }
+        }
     }
 
     String favCommand(int what) {

@@ -729,6 +729,47 @@ public class Tests {
             eq("kết quả dạng chữ", true, WebSearch.asText(h).startsWith("1. Giá vàng hôm nay — Giá vàng SJC"));
         }
 
+        // ---- 2.4: danh sách phát, nghe dở, kênh cập nhật, quay về bản trước
+        eq("lưu danh sách", "PLIST=0:nhạc ngủ", cmd("Lưu danh sách này là nhạc ngủ"));
+        eq("lưu danh sách phát tên", "PLIST=0:nhạc buổi sáng", cmd("lưu danh sách phát tên là nhạc buổi sáng"));
+        eq("thêm bài vào danh sách", "PLIST=1:nhạc ngủ", cmd("thêm bài này vào danh sách nhạc ngủ"));
+        eq("mở danh sách", "PLIST=2:nhạc ngủ", cmd("mở danh sách nhạc ngủ"));
+        eq("cho tôi nghe playlist", "PLIST=2:bolero", cmd("cho tôi nghe playlist bolero"));
+        eq("xóa danh sách", "PLIST=3:nhạc ngủ", cmd("xóa danh sách nhạc ngủ"));
+        eq("nghe tiếp", "PLIST=4", cmd("nghe tiếp"));
+        eq("mở tiếp truyện hôm qua", "PLIST=4", cmd("mở tiếp truyện hôm qua"));
+        eq("phát tiếp podcast đang nghe dở", "PLIST=4", cmd("phát tiếp podcast đang nghe dở"));
+        eq("nghe lại từ đầu", "PLIST=5", cmd("nghe lại từ đầu"));
+        eq("mở nhạc yêu thích vẫn là yêu thích", "FAV=2", cmd("mở danh sách yêu thích"));
+        {
+            Playlists pl = new Playlists(null);
+            List<Music.Item> q = new java.util.ArrayList<>();
+            q.add(new Music.Item("A", "yt:aaaaaaa", "http://tam").meta("X", "", 200));
+            q.add(new Music.Item("B", "yt:bbbbbbb", null));
+            eq("lưu danh sách: tên", "Nhạc ngủ", pl.put("là Nhạc ngủ", q));
+            eq("tìm không dấu", "Nhạc ngủ", pl.find("nhac ngu"));
+            eq("tìm một phần", "Nhạc ngủ", pl.find("ngủ"));
+            eq("không giữ link tạm", null, pl.get("nhạc ngủ").get(0).url);
+            eq("thêm bài (trùng thì thôi)", 2, pl.add("nhạc ngủ", q.get(1)));
+            eq("thêm vào danh sách mới", 1, pl.add("Bolero", q.get(0)));
+            eq("xóa", true, pl.remove("bolero"));
+            eq("còn 1 danh sách", 1, pl.get("Nhạc ngủ") != null && pl.find("bolero") == null ? 1 : 0);
+            Music.Item pod = new Music.Item("Truyện ma", "yt:ppppppp", null).meta("", "", 3600);
+            pl.mark(pod, 125000, NOW);
+            eq("nghe dở: nhớ chỗ", 125000L, pl.position(pod));
+            eq("nghe dở: bài gần nhất", "yt:ppppppp", pl.lastMark().q);
+            eq("bài ngắn không nhớ", 0L, pl.position(q.get(0)));
+            pl.mark(pod, 3590000, NOW);
+            eq("nghe gần hết thì quên", 0L, pl.position(pod));
+            eq("hết bài nghe dở", null, pl.lastMark());
+        }
+        eq("kênh ổn định: chỉ update.json", true, Updater.urlsFor("stable")[0].endsWith("/ota/update.json"));
+        eq("kênh thử: update-beta.json trước", true, Updater.urlsFor("beta")[0].endsWith("/ota/update-beta.json") && Updater.urlsFor("beta").length == 3);
+        eq("lỗi liên tục sau cập nhật: quay về", true, Updater.failing(4, 10 * 60000L));
+        eq("khởi động lại 2 lần: chưa", false, Updater.failing(2, 60000L));
+        eq("quá 30 phút: không tính", false, Updater.failing(5, 40 * 60000L));
+        eq("lệnh hạ phiên bản", true, Updater.detachedInstall("/a.apk", true).contains("pm install -r -d /a.apk"));
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

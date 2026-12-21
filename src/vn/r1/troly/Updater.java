@@ -47,6 +47,20 @@ final class Updater {
 
     static String defaultUrl() { String[] u = defaultUrls(); return u.length == 0 ? "" : u[0]; }
 
+    static final String BETA_URL = "https://raw.githubusercontent.com/" + REPO + "/ota/update-beta.json";
+
+    /** Kênh thử nghiệm: nhận cả bản thử (update-beta.json) lẫn bản ổn định, lấy bản mới nhất. */
+    static String[] urlsFor(String channel) {
+        String[] d = defaultUrls();
+        if (!"beta".equals(channel) || REPO.isEmpty()) return d;
+        String[] out = new String[d.length + 1];
+        out[0] = BETA_URL;
+        System.arraycopy(d, 0, out, 1, d.length);
+        return out;
+    }
+
+    boolean beta() { return "beta".equals(cfg.s("updateChannel")); }
+
     /** Thông tin bản phát hành trong update.json. */
     static final class Info {
         int versionCode; String versionName = "", apk = "", sha256 = "", notes = ""; long size = -1;
@@ -77,7 +91,7 @@ final class Updater {
         return http;
     }
 
-    String url() { String u = cfg.s("updateUrl").trim(); return u.isEmpty() ? defaultUrl() : u; }
+    String url() { String u = cfg.s("updateUrl").trim(); return u.isEmpty() ? urlsFor(cfg.s("updateChannel"))[0] : u; }
 
     int currentCode() {
         try { return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
@@ -122,7 +136,7 @@ final class Updater {
     /** Kiểm tra bản mới ở mọi kênh, lấy bản mới nhất. Trả về thông tin bản đó (có thể không mới hơn bản đang chạy). */
     synchronized Info check() throws Exception {
         String own = cfg.s("updateUrl").trim();
-        String[] urls = own.isEmpty() ? defaultUrls() : new String[]{own};
+        String[] urls = own.isEmpty() ? urlsFor(cfg.s("updateChannel")) : new String[]{own};
         if (urls.length == 0) throw new Exception("Chưa có địa chỉ cập nhật (Cài đặt → Cập nhật phần mềm)");
         Info best = null;
         Exception last = null;
@@ -166,6 +180,7 @@ final class Updater {
             status = "đang cài bản " + i.versionName + "…";
             L.i("Tự cập nhật: cài bản " + i.versionName + " (versionCode " + i.versionCode + ")");
             sp.edit().putInt("expect", i.versionCode).putString("expectName", i.versionName).putLong("at", System.currentTimeMillis()).commit();
+            backupCurrent();
             String out = install(f);
             status = "cài xong bản " + i.versionName + ", đang khởi động lại";   // thường app đã bị tắt trước khi tới dòng này
             L.i("Kết quả cài: " + out);
@@ -186,8 +201,98 @@ final class Updater {
         String name = sp.getString("expectName", "");
         sp.edit().remove("expect").apply();
         apkFile().delete();
-        if (currentCode() >= want) { status = "đã cập nhật lên bản " + currentName(); L.i("Đã tự cập nhật lên bản " + currentName()); }
+        if (currentCode() >= want) {
+            status = "đã cập nhật lên bản " + currentName();
+            L.i("Đã tự cập nhật lên bản " + currentName());
+            sp.edit().putInt("probeCode", currentCode()).putLong("probeAt", System.currentTimeMillis()).putInt("probeStarts", 0).commit();
+        }
         else { status = "lần cập nhật trước (bản " + name + ") không thành công"; L.i("Lần tự cập nhật lên bản " + name + " không thành công"); }
+    }
+
+    // ------------------------------------------------------------------ tự quay về bản trước
+
+    static final long PROBE_MS = 30 * 60 * 1000L;      // theo dõi 30 phút đầu sau khi cập nhật
+    static final int PROBE_MAX_STARTS = 4;               // khởi động lại từng này lần trong lúc đó = bản mới lỗi
+
+    /** Bản mới có bị lỗi liên tục không: app khởi động lại nhiều lần ngay sau khi cập nhật. */
+    static boolean failing(int starts, long sinceUpdateMs) {
+        return starts >= PROBE_MAX_STARTS && sinceUpdateMs >= 0 && sinceUpdateMs < PROBE_MS;
+    }
+
+    /** Gọi mỗi lần app khởi động. true = nên quay về bản trước. */
+    boolean startupCheck() {
+        int pc = sp.getInt("probeCode", 0);
+        if (pc == 0) return false;
+        if (pc != currentCode()) { clearProbe(); return false; }
+        long since = System.currentTimeMillis() - sp.getLong("probeAt", 0);
+        int starts = sp.getInt("probeStarts", 0) + 1;
+        sp.edit().putInt("probeStarts", starts).commit();
+        if (since > PROBE_MS) { clearProbe(); return false; }
+        if (starts > 1) L.i("Bản mới khởi động lại lần " + starts + " sau khi cập nhật");
+        // lệnh quay về đã chạy (pm cài tách khỏi app, app chết giữa chừng vẫn cài tiếp): đợi 10 phút rồi mới thử lại
+        if (sp.getInt("skipCode", 0) == currentCode() && System.currentTimeMillis() - sp.getLong("rollbackAt", 0) < 10 * 60000L) return false;
+        return failing(starts, since) && canRollback();
+    }
+
+    /** Chạy ổn 10 phút: thôi theo dõi. */
+    void markHealthy() {
+        if (sp.getInt("probeCode", 0) == 0) return;
+        clearProbe();
+        L.i("Bản " + currentName() + " chạy ổn sau khi cập nhật");
+    }
+
+    private void clearProbe() { sp.edit().remove("probeCode").remove("probeAt").remove("probeStarts").commit(); }
+
+    /** Bản bị lỗi đã quay về: không tự cập nhật lại bản này nữa (cài tay vẫn được). */
+    int skipCode() { return sp.getInt("skipCode", 0); }
+
+    File prevFile() {
+        File dir = ctx.getExternalFilesDir(null);
+        if (!writable(dir)) {
+            dir = ctx.getFilesDir();
+            dir.setExecutable(true, false);
+            if (dir.getParentFile() != null) dir.getParentFile().setExecutable(true, false);
+        }
+        return new File(dir, "xluc-prev.apk");
+    }
+
+    String prevName() { return sp.getString("prevName", ""); }
+
+    boolean canRollback() {
+        int pc = sp.getInt("prevCode", 0);
+        return pc > 0 && pc < currentCode() && prevFile().length() > 100000;
+    }
+
+    /** Giữ lại APK đang chạy trước khi cài bản mới (để quay về được). */
+    void backupCurrent() {
+        try {
+            File src = new File(ctx.getApplicationInfo().sourceDir), dst = prevFile(), tmp = new File(dst.getPath() + ".part");
+            InputStream in = new FileInputStream(src);
+            OutputStream out = new FileOutputStream(tmp);
+            try { byte[] b = new byte[64 * 1024]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n); }
+            finally { in.close(); out.close(); }
+            if (!tmp.renameTo(dst)) throw new Exception("không lưu được");
+            dst.setReadable(true, false);
+            sp.edit().putInt("prevCode", currentCode()).putString("prevName", currentName()).commit();
+        } catch (Exception e) { L.e("Không giữ được bản đang chạy để quay về", e); }
+    }
+
+    /** Cài lại bản trước (hạ phiên bản: pm install -r -d). */
+    synchronized void rollback(String why) throws Exception {
+        if (!canRollback()) throw new Exception("Không có bản trước để quay về");
+        if (working) throw new Exception("Đang cập nhật");
+        working = true;
+        try {
+            sp.edit().putInt("skipCode", currentCode()).putString("skipName", currentName())
+                    .putLong("rollbackAt", System.currentTimeMillis()).commit();
+            status = "đang quay về bản " + prevName() + "…";
+            L.e("Quay về bản " + prevName() + " (" + why + ")", null);
+            String out = install(prevFile(), true);
+            L.i("Kết quả quay về: " + out);
+        } catch (Exception e) {
+            status = "quay về bản trước lỗi: " + e.getMessage();
+            throw e;
+        } finally { working = false; }
     }
 
     /** Thử tạo và xóa một file trong thư mục: có loa trả về thư mục bộ nhớ ngoài nhưng không cho ghi (EACCES). */
@@ -284,15 +389,17 @@ final class Updater {
     }
 
     /** Chạy "pm install -r" bằng cách đầu tiên dùng được. Trả về chữ in ra của lệnh. */
-    String install(File f) throws Exception {
-        String cmd = "pm install -r " + f.getAbsolutePath();
+    String install(File f) throws Exception { return install(f, false); }
+
+    String install(File f, boolean downgrade) throws Exception {
+        String cmd = "pm install -r " + (downgrade ? "-d " : "") + f.getAbsolutePath();
         StringBuilder why = new StringBuilder();
         if (WebServer.port != 8080) {                     // cổng 8080 không phải của app: có thể là cầu shell của loa
             try { return check(bridge(cmd)); }
             catch (Exception e) { why.append("cầu shell: ").append(e.getMessage()).append("; "); }
         }
         try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {
-            return adbInstall(a, f.getAbsolutePath());
+            return adbInstall(a, f.getAbsolutePath(), downgrade);
         } catch (InstallFailed e) {
             throw e;                                       // Android đã chạy lệnh cài và báo lỗi: không thử cách khác
         } catch (Exception e) { why.append("ADB: ").append(e.getMessage()).append("; "); }
@@ -312,18 +419,20 @@ final class Updater {
     static final long INSTALL_WAIT_MS = 15 * 60 * 1000L;
 
     /** Lệnh chạy tách khỏi phiên ADB (bỏ qua SIGHUP): đóng kết nối thì pm vẫn cài tiếp. */
-    static String detachedInstall(String apk) {
+    static String detachedInstall(String apk) { return detachedInstall(apk, false); }
+
+    static String detachedInstall(String apk, boolean downgrade) {
         // trap phải đặt ở shell ngoài, TRƯỚC khi chạy nền: tiến trình con thừa hưởng "bỏ qua HUP" ngay từ đầu.
         // (Đặt trap bên trong sh -c thì adbd ngắt kết nối kịp gửi HUP trước khi trap chạy → pm chết, đã thử trên máy ảo 5.1.)
-        return "trap '' HUP; rm -f " + ADB_LOG + "; pm install -r " + apk + " > " + ADB_LOG + " 2>&1 < /dev/null &";
+        return "trap '' HUP; rm -f " + ADB_LOG + "; pm install -r " + (downgrade ? "-d " : "") + apk + " > " + ADB_LOG + " 2>&1 < /dev/null &";
     }
 
     /**
      * Cài qua ADB nội bộ. Bản 1.9–2.0 chờ đúng 3 phút rồi coi như xong, trong khi Android 5.1 trên RK3229 có thể cần lâu hơn
      * để dịch lại mã APK; đóng kết nối thì pm bị dừng, loa vẫn ở bản cũ dù báo thành công. Giờ chạy tách và chờ tới 15 phút.
      */
-    private String adbInstall(AdbLocal a, String apk) throws Exception {
-        a.shell(detachedInstall(apk), 15000);
+    private String adbInstall(AdbLocal a, String apk, boolean downgrade) throws Exception {
+        a.shell(detachedInstall(apk, downgrade), 15000);
         status = "Android đang cài bản mới (có thể mất vài phút, loa sẽ tự khởi động lại)…";
         long end = System.currentTimeMillis() + INSTALL_WAIT_MS;
         while (System.currentTimeMillis() < end) {

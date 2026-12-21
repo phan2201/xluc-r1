@@ -298,6 +298,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <button data-p="radio" onclick="mtab('radio')">Radio</button>
       <button data-p="fav" onclick="mtab('fav')">Yêu thích</button>
       <button data-p="queue" onclick="mtab('queue')">Đang chờ</button>
+      <button data-p="pl" onclick="mtab('pl')">Danh sách</button>
     </div>
     <div id="mp-search">
       <form class="ask" style="margin-top:0" onsubmit="msearch();return false">
@@ -319,6 +320,13 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <small class="mute" style="display:block;margin-top:10px">Nói: “mở đài VOV giao thông”, “nghe VOV một”, “bật đài âm nhạc”, “mở VOH”.</small>
     </div>
     <div id="mp-queue" class="hidden"><div class="list" id="queueList"></div></div>
+    <div id="mp-pl" class="hidden">
+      <div id="markBox"></div>
+      <div class="list" id="plList"></div>
+      <form class="ask" onsubmit="plSave();return false"><input id="plName" placeholder="Tên danh sách, ví dụ: nhạc ngủ" autocomplete="off"><button class="btn">Lưu bài đang chờ</button></form>
+      <form class="ask" onsubmit="plImport();return false"><input id="plUrl" placeholder="Dán link playlist YouTube / NhacCuaTui" autocomplete="off"><button class="btn ghost">Nhập</button></form>
+      <small class="mute" style="display:block;margin-top:8px">Nói: “lưu danh sách này là nhạc ngủ”, “mở danh sách nhạc ngủ”, “thêm bài này vào danh sách nhạc ngủ”, “xóa danh sách nhạc ngủ”, “nghe tiếp” (podcast, truyện dài đang nghe dở), “nghe lại từ đầu”.</small>
+    </div>
     <div id="mp-fav" class="hidden">
       <div class="row" id="favAll"><button class="btn sm" onclick="favPlay(0)">▶ Phát tất cả</button><small class="mute">Nói: “mở nhạc yêu thích”, “thích bài này”, “bỏ thích bài này”.</small></div>
       <div class="list" id="favList"></div>
@@ -563,7 +571,11 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
     <div class="res" id="otaBox"><span class="mute">Bản đang chạy: <b id="otaCur">…</b> · Bản mới nhất: <b id="otaNew">chưa kiểm tra</b></span><br><span class="small" id="otaSt"></span>
       <div class="pbar hidden" id="otaPb" style="margin-top:8px;height:8px"><i id="otaBar"></i></div></div>
-    <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="ota('check')">Kiểm tra bản mới</button><button class="btn" id="otaBtn" onclick="ota('install')" disabled>Cập nhật ngay</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="ota('check')">Kiểm tra bản mới</button><button class="btn" id="otaBtn" onclick="ota('install')" disabled>Cập nhật ngay</button>
+      <button class="btn ghost hidden" id="rbBtn" onclick="rollback()">Quay về bản trước</button></div>
+    <label class="f">Kênh cập nhật</label>
+    <select id="updateChannel"><option value="stable">Ổn định — chỉ nhận bản đã chạy tốt trên loa thử</option><option value="beta">Thử nghiệm — nhận bản mới sớm nhất</option></select>
+    <small class="mute" style="display:block;margin-top:6px">Sau khi cập nhật, nếu bản mới làm app khởi động lại liên tục (4 lần trong 30 phút), loa tự cài lại bản trước và không tự cập nhật lại bản lỗi đó.</small>
     <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">Nâng cao: địa chỉ cập nhật, cách cài trên loa này</summary>
       <label class="f">Địa chỉ file update.json (để trống = GitHub của app)</label><input id="updateUrl" placeholder="https://raw.githubusercontent.com/…/ota/update.json">
       <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="otaMethod()">Kiểm tra loa có tự cài được không</button></div>
@@ -626,7 +638,7 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass'];
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel'];
 var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -693,7 +705,7 @@ var MSRC='youtube',RES=[];
 function theme(){var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
   document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}}
 function mtab(p){document.querySelectorAll('#mSeg button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-p')===p)});
-  $('mp-search').classList.toggle('hidden',p==='radio'||p==='queue'||p==='fav');$('mp-radio').classList.toggle('hidden',p!=='radio');
+  $('mp-search').classList.toggle('hidden',p==='radio'||p==='queue'||p==='fav'||p==='pl');$('mp-pl').classList.toggle('hidden',p!=='pl');if(p==='pl')plLoad();$('mp-radio').classList.toggle('hidden',p!=='radio');
   $('mp-queue').classList.toggle('hidden',p!=='queue');$('mp-fav').classList.toggle('hidden',p!=='fav');if(p==='fav')loadFav();if(p==='youtube'||p==='nct'){if(MSRC!==p){MSRC=p;RES=[];if(v('url'))msearch()}}
   if(p==='queue')loadQueue()}
 function fmt(ms){ms=Math.max(0,Math.round((ms||0)/1000));var h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),x=ms%60;
@@ -742,6 +754,23 @@ function drawMusic(){
   if(tab==='music'&&!$('mp-queue').classList.contains('hidden')&&drawMusic._q!==S.qIndex+'|'+t){drawMusic._q=S.qIndex+'|'+t;loadQueue()}
   $('favBtn').classList.toggle('hidden',!t);$('favBtn').classList.toggle('on',!!S.fav);
   $('msHint').classList.toggle('hidden',!!S.musicServer)}
+
+/* ---------- danh sách phát / nghe dở ---------- */
+var PL=[],MK=[];
+function plLoad(){api('playlists',{},true).then(plDraw)}
+function plDraw(j){if(!j||!j.ok)return;PL=j.lists||[];MK=j.marks||[];if(j.message)toast(j.message);
+  $('markBox').innerHTML=MK.length?'<label class="f">Đang nghe dở</label><div class="list">'+MK.map(function(m,i){return itemHtml(m,i,false,
+    '<button class="btn sm ico ghost" onclick="mkDel('+i+')" title="Bỏ">✕</button><button class="btn sm red" onclick="mkPlay('+i+')">▶ '+fmt(m.pos)+'</button>')}).join('')+'</div><label class="f">Danh sách của bạn</label>':'';
+  $('plList').innerHTML=PL.length?PL.map(function(l,i){var t=(l.items||[])[0]||{};return itemHtml({title:l.name,artist:l.count+' bài',thumb:t.thumb},i,false,
+    '<button class="btn sm ico ghost" onclick="plDel('+i+')" title="Xóa danh sách">✕</button><button class="btn sm red" onclick="plPlay('+i+')">▶ Phát</button>')}).join('')
+    :'<div class="empty">Chưa có danh sách nào. Đặt tên rồi bấm “Lưu bài đang chờ”, hoặc dán link playlist để nhập.</div>'}
+function plSave(){var n=v('plName');if(!n){$('plName').focus();return}api('playlists',{action:'save',name:n}).then(function(j){if(j.ok){$('plName').value='';plDraw(j)}})}
+function plImport(){var u=v('plUrl');if(!u){$('plUrl').focus();return}toast('Đang nhập playlist…');
+  api('playlists',{action:'import',url:u,name:v('plName')}).then(function(j){if(j.ok){$('plUrl').value='';plDraw(j)}})}
+function plPlay(i){api('playlists',{action:'play',name:PL[i].name}).then(function(j){if(j.ok){toast('▶ '+PL[i].name);st()}})}
+function plDel(i){if(!confirm('Xóa danh sách “'+PL[i].name+'”?'))return;api('playlists',{action:'delete',name:PL[i].name}).then(plDraw)}
+function mkPlay(i){api('playlists',{action:'resume',q:MK[i].q}).then(function(j){if(j.ok){toast('▶ Nghe tiếp '+MK[i].title);st()}})}
+function mkDel(i){api('playlists',{action:'unmark',q:MK[i].q}).then(plDraw)}
 
 /* ---------- bài yêu thích ---------- */
 var FAV=[];
@@ -847,10 +876,13 @@ function drawOta(j){if(!j||j.ok===false)return;$('otaCur').textContent=j.current
   $('otaNew').textContent=j.latest?j.latest+(j.newer?' (mới hơn)':''):'chưa kiểm tra';
   $('otaSt').textContent=(j.status||'')+(j.notes&&j.newer?' — '+j.notes:'');$('otaBtn').disabled=!j.newer||j.working;
   if(j.defaultUrl)$('updateUrl').placeholder=j.defaultUrl;
+  $('rbBtn').classList.toggle('hidden',!j.canRollback);if(j.prevName)$('rbBtn').textContent='Quay về bản '+j.prevName;
   $('otaPb').classList.toggle('hidden',!j.working);$('otaBar').style.width=(j.percent>=0?j.percent:(/cài/.test(j.status||'')?100:8))+'%';
   if(j.working){clearTimeout(drawOta._t);drawOta._t=setTimeout(function(){api('update',{},true).then(drawOta)},1500)}}
 function ota(a){$('otaSt').textContent=a==='check'?'Đang kiểm tra…':'Bắt đầu cập nhật…';
   return api('update',{action:a}).then(function(j){drawOta(j);if(j.ok!==false&&a==='install')toast('Đang tải và cài bản mới — loa sẽ tự khởi động lại')})}
+function rollback(){if(!confirm('Cài lại bản trước? Loa sẽ khởi động lại.'))return;
+  api('update',{action:'rollback'}).then(function(j){if(j.ok!==false){drawOta(j);toast('Đang quay về bản trước — loa sẽ tự khởi động lại')}})}
 function otaMethod(){$('otaMethod').textContent='Đang thử…';api('update',{action:'method'}).then(function(j){if(j.ok!==false)$('otaMethod').textContent='Cách cài trên loa này: '+j.method})}
 function save(){return api('config',collect()).then(function(j){if(j.ok!==false){fill(j);toast('Đã lưu cài đặt ✓');st()}})}
 function preset(u){$('oaUrl').value=u;$('oaModel').value='';$('oaKey').value='';

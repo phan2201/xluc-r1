@@ -966,6 +966,30 @@ public class AppIT {
         assertEquals("custom", svc.cfg.s("eqPreset"));
     }
 
+    /** 2.4: danh sách phát tự tạo bằng giọng nói, nghe tiếp, kênh cập nhật thử nghiệm, nút quay về bản trước. */
+    @Test public void playlistsChannelAndRollback() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        assertEquals("Chưa có bài nào đang nghe dở.", post("/api/ask", "{\"text\":\"nghe tiếp\"}").getString("answer"));
+        post("/api/ask", "{\"text\":\"Mở đài VOV một\"}");
+        waitFor("phát VOV1", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 5000);
+        assertEquals("Đã lưu 1 bài thành danh sách radio sáng.", post("/api/ask", "{\"text\":\"lưu danh sách này là radio sáng\"}").getString("answer"));
+        post("/api/stop", "{}");
+        assertEquals("Đang mở danh sách radio sáng, 1 bài.", post("/api/ask", "{\"text\":\"mở danh sách radio sáng\"}").getString("answer"));
+        waitFor("phát lại danh sách", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 5000);
+        JSONObject pl = get("/api/playlists");
+        assertEquals("radio sáng", pl.getJSONArray("lists").getJSONObject(0).getString("name"));
+        assertEquals("Đã xóa danh sách radio sáng.", post("/api/ask", "{\"text\":\"xóa danh sách radio sáng\"}").getString("answer"));
+        post("/api/stop", "{}");
+        // Kênh cập nhật + quay về bản trước
+        JSONObject u = get("/api/update");
+        assertEquals("stable", u.getString("channel"));
+        assertTrue(u.getString("url").endsWith("/ota/update.json"));
+        assertFalse(u.getBoolean("canRollback"));
+        post("/api/config", "{\"updateChannel\":\"beta\"}");
+        assertTrue(get("/api/update").getString("url").endsWith("/ota/update-beta.json"));
+        assertFalse(post("/api/update", "{\"action\":\"rollback\"}").getBoolean("ok"));
+    }
+
     /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */
     @Test public void voiceLightAndDefaultMusic() throws Exception {
         route = withPiped(null);
