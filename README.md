@@ -1,7 +1,17 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.6.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.7.
+
+### Bản 2.7 — giao diện mới
+
+- **Biểu tượng và chữ XLUC R1 mới** (loa R1 cách điệu với sóng âm, chữ chuyển màu tím → xanh); biểu tượng tab trình duyệt / màn hình chính.
+- **Máy tính, máy tính bảng: bố cục 2 cột** (trình phát nhạc đứng yên bên phải khi cuộn danh sách).
+- **Thanh “đang phát” nhỏ** ở mọi trang: tên bài, tạm dừng, bài tiếp; bấm vào để mở trang Nhạc.
+- **Sóng nhạc** nhảy khi đang phát, vòng sáng quanh nút mic khi loa nghe / nói.
+- **Nút nhanh** ở trang Trợ lý: Radio VOV, Nhạc yêu thích, Thời tiết, Tin tức, Bật/tắt đèn, Ngủ sau 30 phút.
+- **Hướng dẫn lần đầu**: chọn trợ lý (kích hoạt Xiaozhi / nhập khóa), bật “loa ơi”, địa chỉ mở trang, mẹo dùng; xem lại ở Cài đặt → Hệ thống.
+- **Ô tìm trong Cài đặt**: gõ “bluetooth”, “báo thức”, “wifi”… là lọc ra đúng mục.
 
 ### Bản 2.6
 
