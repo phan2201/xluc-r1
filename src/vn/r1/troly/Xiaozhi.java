@@ -53,7 +53,9 @@ public final class Xiaozhi {
     private volatile CountDownLatch helloLatch;
     private volatile boolean active, listening, speaking, closed;
     private volatile boolean replied, idleEnded;      // phiên này đã trả lời xong / kết thúc vì im lặng
-    private volatile boolean bye;                      // người dùng / trợ lý đã chào tạm biệt: thôi nghe tiếp
+    private volatile boolean bye;
+    /** Loa tự trả lời (thời tiết, giờ, báo thức, tìm trên mạng…): trả lời xong vẫn nghe tiếp câu sau như khi máy chủ trả lời. */
+    private volatile boolean localReplied;                      // người dùng / trợ lý đã chào tạm biệt: thôi nghe tiếp
     static final int MAX_FOLLOW_UPS = 6;
     private volatile boolean bargeIn;
     private volatile boolean awaitingReply;
@@ -313,7 +315,13 @@ public final class Xiaozhi {
                 talked = true;
                 // Máy chủ Xiaozhi hay tự đóng kết nối ngay sau câu trả lời: nối lại để nghe tiếp câu sau,
                 // như trò chuyện liên tục (im lặng 8 giây, hoặc bấm dừng, thì thôi).
-                for (int k = 0; k < MAX_FOLLOW_UPS && closed && replied && !idleEnded && !userStop && !bye; k++) {
+                for (int k = 0; k < MAX_FOLLOW_UPS && closed && (replied || localReplied) && !idleEnded && !userStop && !bye; k++) {
+                    if (localReplied) {                           // đợi loa nói xong câu tự trả lời rồi mới nghe tiếp (không tự nghe mình)
+                        long until = System.currentTimeMillis() + 60000;
+                        Thread.sleep(300);
+                        while (!userStop && svc.speakingLocal() && System.currentTimeMillis() < until) Thread.sleep(200);
+                        if (userStop) break;
+                    }
                     L.i("Máy chủ đóng phiên sau câu trả lời: nối lại để nghe tiếp");
                     close();
                     if (!connect()) break;
@@ -342,6 +350,7 @@ public final class Xiaozhi {
         int gen = ++connGen;                 // từ đây mọi tín hiệu của kết nối cũ bị bỏ qua
         closed = false;
         replied = false;
+        localReplied = false;
         idleEnded = false;
         speaking = false;
         listening = false;
@@ -688,6 +697,10 @@ public final class Xiaozhi {
                 String local = svc.localCommand(t, true); // âm lượng / dừng / nhạc / hẹn giờ / thời tiết xử lý ngay trên loa
                 if (local != null && !local.isEmpty()) L.i("Loa trả lời: " + local);
                 if (local != null && !local.isEmpty() && selfReply) { svc.lastA = local; svc.sayAsync(local); }   // máy chủ đã thôi trả lời: loa tự xác nhận
+                // Trả lời xong vẫn nghe tiếp (bản 2.5.3 tự trả lời xong là kết thúc phiên, trông như loa tắt luôn);
+                // lệnh mở nhạc thì thôi, để nhạc phát.
+                if (local != null && selfReply && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
+                        && !(cmd.type == Commands.Type.PLIST && (cmd.value == 2 || cmd.value == 4))) localReplied = true;
                 break;
             }
             case "tts": {

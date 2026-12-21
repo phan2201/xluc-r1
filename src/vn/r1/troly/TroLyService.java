@@ -598,11 +598,24 @@ public class TroLyService extends Service {
         }).get();
     }
 
+    /** Số câu loa còn phải tự nói (đang chờ đọc / đang tìm câu trả lời): Xiaozhi đợi nói xong mới nghe tiếp. */
+    final java.util.concurrent.atomic.AtomicInteger pendingSay = new java.util.concurrent.atomic.AtomicInteger();
+
     public void sayAsync(final String text) {
+        pendingSay.incrementAndGet();
         brain.submit(new Callable<String>() {
-            @Override public String call() { return sayNow(text); }
+            @Override public String call() { try { return sayNow(text); } finally { pendingSay.decrementAndGet(); } }
         });
     }
+
+    /** Việc trả lời chạy nền (thời tiết, tin tức, tìm trên mạng…): tính là "loa còn phải nói" tới khi xong. */
+    Runnable tracked(final Runnable r) {
+        pendingSay.incrementAndGet();
+        return new Runnable() { @Override public void run() { try { r.run(); } finally { pendingSay.decrementAndGet(); } } };
+    }
+
+    /** Loa đang / sắp tự nói câu trả lời. */
+    boolean speakingLocal() { return pendingSay.get() > 0 || state.startsWith("đang nói"); }
 
     private String sayNow(String text) {
         state = "đang nói";
@@ -739,22 +752,22 @@ public class TroLyService extends Service {
                 if (!isXiaozhiMode()) return null;                 // Claude / AI miễn phí tự tìm trên mạng
                 final String q = c.query;
                 if (!async) return searchAnswer(q);
-                new Thread(new Runnable() { @Override public void run() {
+                new Thread(tracked(new Runnable() { @Override public void run() {
                     String a = searchAnswer(q);
                     lastA = a;
                     sayAsync(a);
-                } }, "search").start();
+                } }), "search").start();
                 return "";
             }
             case BT: {
                 final boolean on = c.value == 1;
                 if (!async) return setBluetooth(on);
-                new Thread(new Runnable() { @Override public void run() {
+                new Thread(tracked(new Runnable() { @Override public void run() {
                     if (on) sayAsync("Đang bật Bluetooth.");
                     String m = setBluetooth(on);
                     lastA = m;
                     sayAsync(m);
-                } }, "bt-voice").start();
+                } }), "bt-voice").start();
                 return "";
             }
             case INFO: {
@@ -766,11 +779,11 @@ public class TroLyService extends Service {
                     case "tet": return Lunar.tet(now, tz());
                     default: {
                         if (!async) return news.answer();
-                        new Thread(new Runnable() { @Override public void run() {
+                        new Thread(tracked(new Runnable() { @Override public void run() {
                             String a = news.answer();
                             lastA = a;
                             sayAsync(a);
-                        } }, "news").start();
+                        } }), "news").start();
                         return "";
                     }
                 }
@@ -783,12 +796,12 @@ public class TroLyService extends Service {
                 final String place = q.substring(q.indexOf(':') + 1);
                 final int day = c.value;
                 if (!async) return weather.answer(place, day, rain);
-                new Thread(new Runnable() { @Override public void run() {
+                new Thread(tracked(new Runnable() { @Override public void run() {
                     String a = weather.answer(place, day, rain);
                     lastA = a;
                     L.i("Thời tiết: " + a);
                     sayAsync(a);
-                } }, "weather").start();
+                } }), "weather").start();
                 return "";
             }
             case VOLUME_SET: setVolume(c.value); return "Âm lượng " + getVolume() + " phần trăm.";

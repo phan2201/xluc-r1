@@ -375,7 +375,7 @@ public class AppIT {
 
         void reply(WebSocket ws) throws Exception {
             ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", sttText).toString());
-            if (sttText.startsWith("mở bài") || sttText.startsWith("tắt nhạc")) return;
+            if (sttText.startsWith("mở bài") || sttText.startsWith("tắt nhạc") || sttText.startsWith("Mấy giờ")) return;
             ws.send(new JSONObject().put("session_id", "s1").put("type", "llm").put("emotion", "happy").toString());
             ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "start").toString());
             OpusEncoder enc = new OpusEncoder(24000, 1, OpusApplication.OPUS_APPLICATION_AUDIO);
@@ -525,6 +525,15 @@ public class AppIT {
         assertTrue(xz.count("abort", null) > ab);
         waitFor("kết thúc phiên ngay, không treo", () -> !svc.xiaozhi.isActive(), 6000);
         assertEquals("sẵn sàng", svc.state);
+
+        // --- Câu loa tự trả lời (giờ): trả lời xong vẫn nghe tiếp câu sau (bản 2.5.3 kết thúc phiên luôn)
+        long hello0 = xz.count("hello", null);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        xz.sttText = "Mấy giờ rồi";
+        post("/api/listen", "{}");
+        waitFor("loa tự trả lời giờ", () -> L.dump().contains("Loa trả lời: Bây giờ là"), 15000);
+        waitFor("nối lại nghe tiếp sau khi tự trả lời", () -> xz.count("hello", null) >= hello0 + 2, 20000);
+        waitFor("im lặng thì kết thúc", () -> !svc.xiaozhi.isActive(), 30000);
     }
 
     @Test public void xiaozhiTypedQuestionExplainsWhenTtsUnavailable() throws Exception {
