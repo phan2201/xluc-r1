@@ -1,9 +1,9 @@
 {
- "versionCode": 32,
- "versionName": "2.6",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/303cfa20e3c77a32b10773d264c6526f671fc203/XLUC-R1-2.6.apk",
- "sha256": "173a809161478dc38c5aca9150cf3f9e2a675096a7fc988775618939fb290ab4",
- "size": 9758189,
- "notes": "Tìm và kết nối WiFi từ trang điều khiển; nút trên loa khi đang nói: ngắt lời và nghe tiếp, không tắt hẳn.",
- "source": "9a16f3dd86a7b80df0bfe580fcbb54d5d842e631"
+ "versionCode": 33,
+ "versionName": "2.7",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/5906b5fff49cf458fbf31c49ae4725949fedd308/XLUC-R1-2.7.apk",
+ "sha256": "25a49b5515fb229d8751e109905012df3f8d0431cb51856a2d5a7cf59b524dcd",
+ "size": 9770477,
+ "notes": "Giao diện mới: biểu tượng và chữ XLUC R1, bố cục 2 cột trên máy tính, thanh đang phát, sóng nhạc, nút nhanh, hướng dẫn lần đầu, tìm trong cài đặt.",
+ "source": "ea2700fc10b866f8a24513bb398d866caa3d69f1"
 }
