@@ -1,9 +1,9 @@
 {
- "versionCode": 25,
- "versionName": "2.4.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/404a13e2ff750674e3e719c9761f9fada4390188/XLUC-R1-2.4.1.apk",
- "sha256": "06d327b6456007ef46fa23719246c87988105b9e419d5e30fbe2aefff030ff18",
- "size": 9733486,
- "notes": "Sửa lỗi nói tắt nhạc xong loa như bị đơ; đèn trạng thái dùng màu đơn sắc.",
- "source": "8dc70f826dec501626e863a4721b8d4748ebbf6c"
+ "versionCode": 26,
+ "versionName": "2.5",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/6096f529e57b1844f0a29c634ccc40ccbaa87212/XLUC-R1-2.5.apk",
+ "sha256": "92c78397b2b1816659d3770c21d24f2762e06f520823461bb635e643ab0d1ef0",
+ "size": 9745901,
+ "notes": "Nút trên loa chạy cả khi app khác che, bấm 3 lần bật/tắt Bluetooth, bấm khi loa đang nói để ngắt lời; sửa Bluetooth; sửa đặt báo thức; âm lượng báo thức riêng; tin tức; tìm trên mạng; cài đặt gọn; hình nền.",
+ "source": "826b0034bb596cb66cc72845eac8da2db5975e4d"
 }
