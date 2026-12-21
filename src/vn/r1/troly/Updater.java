@@ -292,7 +292,9 @@ final class Updater {
             catch (Exception e) { why.append("cầu shell: ").append(e.getMessage()).append("; "); }
         }
         try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {
-            return check(a.shell(cmd, 180000));
+            return adbInstall(a, f.getAbsolutePath());
+        } catch (InstallFailed e) {
+            throw e;                                       // Android đã chạy lệnh cài và báo lỗi: không thử cách khác
         } catch (Exception e) { why.append("ADB: ").append(e.getMessage()).append("; "); }
         if (new File("/system/xbin/su").exists() || new File("/system/bin/su").exists()) {
             try {
@@ -303,10 +305,48 @@ final class Updater {
         throw new Exception("Loa không cho app tự cài (" + why + "). Cài bằng máy tính: adb install -r XLUC-R1.apk");
     }
 
+    /** Android đã chạy lệnh cài và báo lỗi. */
+    static final class InstallFailed extends Exception { InstallFailed(String m) { super(m); } }
+
+    static final String ADB_LOG = "/data/local/tmp/xluc-ota.log";
+    static final long INSTALL_WAIT_MS = 15 * 60 * 1000L;
+
+    /** Lệnh chạy tách khỏi phiên ADB (bỏ qua SIGHUP): đóng kết nối thì pm vẫn cài tiếp. */
+    static String detachedInstall(String apk) {
+        // trap phải đặt ở shell ngoài, TRƯỚC khi chạy nền: tiến trình con thừa hưởng "bỏ qua HUP" ngay từ đầu.
+        // (Đặt trap bên trong sh -c thì adbd ngắt kết nối kịp gửi HUP trước khi trap chạy → pm chết, đã thử trên máy ảo 5.1.)
+        return "trap '' HUP; rm -f " + ADB_LOG + "; pm install -r " + apk + " > " + ADB_LOG + " 2>&1 < /dev/null &";
+    }
+
+    /**
+     * Cài qua ADB nội bộ. Bản 1.9–2.0 chờ đúng 3 phút rồi coi như xong, trong khi Android 5.1 trên RK3229 có thể cần lâu hơn
+     * để dịch lại mã APK; đóng kết nối thì pm bị dừng, loa vẫn ở bản cũ dù báo thành công. Giờ chạy tách và chờ tới 15 phút.
+     */
+    private String adbInstall(AdbLocal a, String apk) throws Exception {
+        a.shell(detachedInstall(apk), 15000);
+        status = "Android đang cài bản mới (có thể mất vài phút, loa sẽ tự khởi động lại)…";
+        long end = System.currentTimeMillis() + INSTALL_WAIT_MS;
+        while (System.currentTimeMillis() < end) {
+            Thread.sleep(3000);
+            String r = verdict(a.shell("cat " + ADB_LOG + " 2>/dev/null", 10000));
+            if (r != null) return r;
+        }
+        throw new Exception("Android chưa cài xong sau 15 phút");
+    }
+
+    /** "Success" -> trả lại; "Failure" -> ném InstallFailed; chưa có kết quả -> null. */
+    static String verdict(String out) throws InstallFailed {
+        String o = out == null ? "" : out.trim().replaceAll("\\s+", " ");
+        if (o.contains("Failure")) throw new InstallFailed(o);
+        if (o.contains("Success")) return o;
+        return null;
+    }
+
+    /** Kết quả của cầu shell / su (chạy đồng bộ): chỉ nhận là xong khi Android báo Success. */
     private static String check(String out) throws Exception {
-        String o = out == null ? "" : out.trim();
-        if (o.contains("Failure")) throw new Exception(o.replaceAll("\\s+", " "));
-        return o.isEmpty() ? "(không có kết quả: app có thể đã được thay)" : o.replaceAll("\\s+", " ");
+        String r = verdict(out);
+        if (r == null) throw new Exception("Android không báo cài xong (" + (out == null || out.trim().isEmpty() ? "không có kết quả" : out.trim()) + ")");
+        return r;
     }
 
     private static String readAll(InputStream in) throws Exception {

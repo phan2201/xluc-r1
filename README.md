@@ -3,6 +3,12 @@
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
 (hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.0.
 
+### Bản 2.0.1
+
+- Sửa lỗi cập nhật OTA báo "thành công" nhưng loa vẫn là bản cũ: trước đây app coi lệnh cài chạy quá 3 phút (hoặc không
+  có kết quả) là thành công, và khi đóng kết nối ADB thì Android dừng luôn việc cài. Giờ lệnh cài chạy tách khỏi kết nối,
+  app đợi tối đa 15 phút và chỉ báo thành công khi Android trả về `Success`.
+
 ### Bản 2.0
 
 - **Trình phát ExoPlayer** (Media3 1.8.1, bản cuối hỗ trợ Android 5; R1BOX cũng dùng ExoPlayer trên R1): **tốc độ phát**

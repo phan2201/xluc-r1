@@ -6,6 +6,10 @@ import java.util.List;
 public class Tests {
     static int pass = 0, fail = 0;
 
+    static String verdictOf(String out) {
+        try { return Updater.verdict(out); } catch (Exception e) { return "lỗi"; }
+    }
+
     static boolean parseFails(String json) {
         try { Updater.parse(json, "https://github.com/a/b/releases/latest/download/update.json"); return false; }
         catch (Exception e) { return true; }
@@ -390,6 +394,12 @@ public class Tests {
         eq("http ngoài Internet: chặn", false, Updater.allowedUrl("http://example.com/update.json"));
         eq("file://: chặn", false, Updater.allowedUrl("file:///sdcard/a.apk"));
 
+        // ---- Kết quả cài: chỉ "Success" mới là xong (bản 2.0 coi kết quả rỗng / dở dang là xong)
+        eq("Success: xong", true, verdictOf("pkg: /x.apk\nSuccess") != null);
+        eq("chưa có kết quả: chưa xong", null, verdictOf(""));
+        eq("chỉ mới in pkg: chưa xong", null, verdictOf("pkg: /data/data/vn.r1.troly/cache/xluc-ota.apk"));
+        eq("Failure: báo lỗi", "lỗi", verdictOf("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"));
+        eq("lệnh cài chạy tách (bỏ qua HUP, chạy nền)", true, Updater.detachedInstall("/a.apk").startsWith("trap '' HUP;") && Updater.detachedInstall("/a.apk").trim().endsWith("&"));
         // ---- Gói tin ADB (tự cài bản mới qua ADB của chính loa)
         byte[] cn = AdbLocal.encode(AdbLocal.CNXN, AdbLocal.VERSION, AdbLocal.MAXDATA, "host::\0".getBytes());
         eq("ADB: lệnh CNXN", "CNXN", new String(cn, 0, 4));
