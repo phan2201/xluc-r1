@@ -1,9 +1,9 @@
 {
- "versionCode": 21,
- "versionName": "2.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/5e54e75e5985437b6bfdfaa27192012d8131b386/XLUC-R1-2.1.apk",
- "sha256": "e06efed1b316ba14b6c474263c52350b56e089262becd09ecdbcc699cbd03eb0",
- "size": 9680238,
- "notes": "Hẹn giờ, báo thức, nhắc việc (nói: hẹn giờ 10 phút, báo thức 6 giờ sáng, tắt nhạc sau 30 phút); bài yêu thích (thích bài này, mở nhạc yêu thích); thời tiết (thời tiết hôm nay, ngày mai có mưa không); nhật ký lỗi lưu lại, tải file nhật ký.",
- "source": "a84788f916c2e28f831a6999ffd1744b486485f1"
+ "versionCode": 22,
+ "versionName": "2.2",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/c9a4709d157c57d78cbb98cb75c6625189295a54/XLUC-R1-2.2.apk",
+ "sha256": "ab115c7aa7b674ed7c20be31ac92c0f6ef1c5f794f0a28ec8a907e66c22343c3",
+ "size": 9717102,
+ "notes": "Phát tiếp sau mất điện; hỏi nhanh: mấy giờ rồi, âm lịch, còn bao nhiêu ngày đến Tết, đọc tin tức; ban đêm tự nhỏ tiếng; báo thức nhạc to dần; phát từ điện thoại qua DLNA; loa Bluetooth; Home Assistant (giọng nói + MQTT); tự phục hồi khi treo.",
+ "source": "f1041687687e27cfa8fa94af00c584a8edc68df1"
 }
