@@ -1,0 +1,64 @@
+# XLUC R1 — ghi chú cho Claude
+
+App Android trợ lý giọng nói tiếng Việt + nghe nhạc cho loa **Phicomm R1** (Android 5.1, API 22, RK3229 ARMv7,
+không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khiển qua trang web trong app (cổng 8080, dự phòng
+8081/8088/8090; tên mạng `xluc-r1.local`). Người dùng nói tiếng Việt: trả lời bằng tiếng Việt, ngắn gọn.
+
+## Mức kiểm tra mặc định (tiết kiệm token)
+
+- Mặc định: `./build.sh` + `./test.sh` + AppIT. Chỉ chạy máy ảo khi đụng tới trình phát, TLS, mã native, cập nhật OTA,
+  hoặc người dùng ghi "thử kỹ". Không làm lại file Word / zip / ảnh demo trừ khi được nhờ.
+- Gom thay đổi, phát hành OTA một lần ở cuối. Đọc phần mã cần sửa, không đọc cả dự án.
+
+## Build và kiểm thử
+
+- `./build.sh` → `R1TroLy.apk`. Các bước: gen_ui.py (nhúng `web/index.html` vào `Ui.java`) → javac (android-23.jar,
+  Java 8) → `tools/compat` (ASM) sửa lời gọi hàm Android 5.1 không có trong thư viện → D8/L8 desugaring (min-api 21)
+  → **`tools/apicheck.py` dừng build nếu còn gọi hàm thiếu trên API 22** → aapt + .so armeabi-v7a → ký `keystore.jks`.
+- `TEST_X86=1 APK_OUT=... ./build.sh`: bản cài lên máy ảo Android 5.1 x86 (Conscrypt x86, không có Vosk).
+- `./test.sh`: ~232 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~22 kịch bản cả app (Robolectric SDK 34,
+  máy chủ giả MockWebServer, `r1.engine=mp` để dùng MediaPlayer giả lập). Lần đầu: `robotest/fetch-deps.sh`.
+  Thử với Internet thật: `-Dtest=RealNetIT -Dr1.live=true` (chạy riêng).
+- `android-22.jar` / `android-34.jar` không nằm trong kho (giấy phép SDK): `tools/fetch-sdk.sh` tự tải.
+
+## Phát hành OTA
+
+1. Tăng `android:versionCode` (bắt buộc) và `versionName` trong `AndroidManifest.xml`; cập nhật đầu `README.md`; commit, push `main`.
+2. `tools/release.sh "ghi chú"` → build, test, đẩy `XLUC-R1-<bản>.apk` + `update.json` lên nhánh **`ota`**
+   (link APK trỏ vào đúng commit). Kiểm tra: `curl -L https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json`.
+- Loa đọc nhánh `ota` và GitHub Releases. Phiên Claude **không được tạo GitHub Release** (bị chặn), dùng nhánh `ota`.
+- **`keystore.jks` (mật khẩu trong build.sh) TUYỆT ĐỐI không commit** (.gitignore đã chặn). Người dùng giữ bản sao;
+  ký khác khóa thì loa không nhận bản mới.
+- Loa tự cài bằng `pm install -r` qua: cầu shell `ws://127.0.0.1:8080` → ADB nội bộ `127.0.0.1:5555` (`AdbLocal`) → su.
+  APK tải về lưu ở bộ nhớ trong nếu thẻ nhớ không ghi được (R1: `/mnt/internal_sd` báo EACCES).
+
+## Bản đồ mã (`src/vn/r1/troly`)
+
+- `TroLyService` dịch vụ chính: vòng nghe mic / từ đánh thức, vòng đèn LED, OTA, `localCommand` (lệnh trên loa), `status()`.
+- `WebServer` API `/api/*` (status, config, play, search, playitem, queue, pause, seek, prev/next, led, ledscan,
+  update, wakeupload…) + cổng chuyển tiếp `/relay/` (`Relay`: tải nguồn theo đoạn 1 MB, đổi M4A chia đoạn sang AAC (`Adts`) khi dùng MediaPlayer).
+- `Xiaozhi` (WebSocket Opus với xiaozhi.me; máy chủ đóng kết nối sau mỗi câu trả lời → tự nối lại nghe tiếp),
+  `Claude`, `OpenAiChat`, `Stt`, `Speaker` (Google TTS, âm báo "Bakayaro" trong `res-java/`, file tải lên).
+- Nhạc: `Music` (thứ tự nguồn, VOV có sẵn), `YouTubeSource` (NewPipe Extractor, chạy trong `guard()`: luồng riêng,
+  đổi mọi Error thành Exception), `NctSource` (NhacCuaTui, OkHttp), `Player` (danh sách chờ, ngẫu nhiên, lặp, tốc độ, tua)
+  trên `AudioEngine`: `ExoEngine` (Media3 **1.8.1** — bản cuối hỗ trợ Android 5) hoặc `MpEngine` (dự phòng).
+- `Commands` nhận lệnh nói (dừng, âm lượng, mở bài/radio, `radioName` cho "VOV một", đèn, ngẫu nhiên/lặp).
+- `Led` + `LedFx`: dịch vụ `msgcenter` `sendMsg(4096, mã, 0)`. Đèn đế 7 màu: 500 đỏ, 252 cam, 501 xanh lá, 255 xanh ngọc,
+  502 xanh dương, 253 tím, 202 trắng thở; 504 tắt đèn đế; viền 503 bật / 505 tắt (gửi mã viền trước, màu sau).
+- `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
+  (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
+- Giao diện: `web/index.html` (một file, nền tối mặc định, cài đặt tự lưu chỉ gửi mục đổi); demo: `tools/gen_demo.py` + `web/demo-mock.js`.
+
+## Bẫy đã gặp
+
+- Mọi hàm Java/Android mới hơn API 22 làm app chết (NoSuchMethodError) — tin `apicheck`, đừng tắt nó.
+  Bỏ qua có lý do: Media3, Guava, Conscrypt, phần desktop của Rhino/Kotlin/OkHttp (xem `ALLOW` trong apicheck.py).
+- Media3 ≥ 1.9 đòi Android 6: giữ 1.8.x.
+- Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate) không được nối lại Xiaozhi (`WebServer.quickOnly`).
+- Trên loa người dùng còn app **AI BOX / R1BOX** (cổng 8081): tự phát lại nhạc cũ, tranh mic/đèn. Khuyên tắt bằng
+  `adb shell pm disable-user --user 0 <gói>`.
+- Không dùng máy chủ riêng / khóa bí mật của R1BOX hay DB-Robot; chỉ tham khảo cách làm. Kho công khai, giấy phép GPLv3
+  (NewPipe); không đưa nội dung có bản quyền của người khác (clip meme, ảnh…) vào kho.
+- Máy ảo (không có trong kho): emulator + image `android-22 default x86`, chạy với `ANDROID_I_WANT_MY_TCG=yes -accel off`;
+  mạng qua `settings put global http_proxy 10.0.2.2:<cổng proxy>` (proxy chặn kết nối theo IP; xóa proxy khi thử file cục bộ
+  qua `adb reverse`); `app_process` chạy `vn.r1.troly.SelfTest` để thử YouTube trên Android 5.1.
