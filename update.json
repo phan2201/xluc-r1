@@ -1,9 +1,9 @@
 {
- "versionCode": 28,
- "versionName": "2.5.2",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f2e546674587b85974edd7548ae534ec5078c2a5/XLUC-R1-2.5.2.apk",
- "sha256": "1c0b6e6c158f43d625e0beadfd6bd1d77158df99aafb2b16178881d63b64fbcc",
- "size": 9749997,
- "notes": "Sửa bật/tắt Bluetooth bằng giọng nói: luôn bật thật và nói đúng trạng thái.",
- "source": "b2b68ee4a8ed92a529a2e7269105c158e92612b3"
+ "versionCode": 29,
+ "versionName": "2.5.3",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/eb1da510a8b1e3276db2509fc336c1d55e9f1b4c/XLUC-R1-2.5.3.apk",
+ "sha256": "e1ec0be48c9e1a7876338c75ec9f5f50085b05fb08c401b0051d3834f11b50f2",
+ "size": 9754093,
+ "notes": "Tự tìm trên mạng cho câu hỏi tin mới (giá vàng, kết quả bóng đá...) ở chế độ Xiaozhi; AI tóm tắt kết quả.",
+ "source": "79455a2fcaac548aa070c934759f3eac24dcd153"
 }
