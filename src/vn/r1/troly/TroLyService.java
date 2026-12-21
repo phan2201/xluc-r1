@@ -280,12 +280,25 @@ public class TroLyService extends Service {
     }
 
     void toggleBluetooth() {
-        boolean on = !cfg.b("btOn");
+        final boolean on = !cfg.b("btOn");
         L.i("Nút trên loa bấm 3 lần: " + (on ? "bật" : "tắt") + " Bluetooth");
-        try { cfg.update(new JSONObject().put("btOn", on ? "true" : "false")); } catch (Exception ignored) { }
         if (isBusy()) stopAll();
-        applyServices();
-        sayAsync(on ? "Đã bật Bluetooth. Trên điện thoại, tìm và kết nối " + cfg.s("btName") + "." : "Đã tắt Bluetooth.");
+        if (on) sayAsync("Đang bật Bluetooth.");
+        sayAsync(setBluetooth(on));
+    }
+
+    /**
+     * Bật / tắt Bluetooth ngay (chạy đồng bộ, có thể mất vài giây) rồi trả câu nói theo trạng thái thật.
+     * Luôn làm lại kể cả khi cài đặt đã là "bật": trước đây nói "bật bluetooth" lần nữa thì không làm gì
+     * (cài đặt không đổi) trong khi Bluetooth của loa thực ra đang tắt.
+     */
+    synchronized String setBluetooth(boolean on) {
+        try { cfg.update(new JSONObject().put("btOn", on ? "true" : "false")); } catch (Exception ignored) { }
+        btKey = cfg.b("btOn") + "|" + cfg.s("btName");
+        bt.apply(on, cfg.s("btName"));
+        String m = bt.spoken(on, cfg.s("btName"));
+        L.i("Bluetooth: " + m);
+        return m;
     }
 
     /** Loa / trợ lý đang nói: ngắt lời và nghe câu mới ngay. true nếu đã ngắt. */
@@ -718,9 +731,15 @@ public class TroLyService extends Service {
                 return "";
             }
             case BT: {
-                try { cfg.update(new JSONObject().put("btOn", c.value == 1 ? "true" : "false")); } catch (Exception ignored) { }
-                applyServices();
-                return c.value == 1 ? "Đã bật Bluetooth. Trên điện thoại, tìm và kết nối " + cfg.s("btName") + "." : "Đã tắt chế độ loa Bluetooth.";
+                final boolean on = c.value == 1;
+                if (!async) return setBluetooth(on);
+                new Thread(new Runnable() { @Override public void run() {
+                    if (on) sayAsync("Đang bật Bluetooth.");
+                    String m = setBluetooth(on);
+                    lastA = m;
+                    sayAsync(m);
+                } }, "bt-voice").start();
+                return "";
             }
             case INFO: {
                 long now = System.currentTimeMillis();

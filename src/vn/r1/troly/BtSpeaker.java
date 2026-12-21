@@ -74,6 +74,19 @@ public final class BtSpeaker {
         }
     }
 
+    /** Câu nói đúng với trạng thái thật sau khi bật / tắt (trước đây loa luôn nói "đã bật" dù không bật được). */
+    String spoken(boolean wantOn, String name) {
+        try {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null) return "Loa này không có Bluetooth.";
+            if (!wantOn) return a.isEnabled() && !connected.isEmpty() ? "Đã tắt chế độ loa Bluetooth." : "Đã tắt Bluetooth.";
+            if (!a.isEnabled()) return "Loa chưa bật được Bluetooth. Bạn xem nhật ký trên trang điều khiển nhé.";
+            String n = a.getName() == null ? name : a.getName();
+            if (a.getScanMode() == 23) return "Đã bật Bluetooth. Trên điện thoại, tìm " + n + " rồi kết nối.";
+            return "Đã bật Bluetooth, nhưng loa chưa cho điện thoại mới tìm thấy. Điện thoại đã từng ghép đôi với loa thì vẫn kết nối được.";
+        } catch (Throwable e) { return "Bluetooth bị lỗi: " + e.getMessage(); }
+    }
+
     private static void waitOn(BluetoothAdapter a) {
         for (int i = 0; i < 50 && !a.isEnabled(); i++) try { Thread.sleep(200); } catch (InterruptedException e) { return; }
     }

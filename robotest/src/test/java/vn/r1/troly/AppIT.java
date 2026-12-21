@@ -1011,6 +1011,11 @@ public class AppIT {
         assertTrue(post("/api/ask", "{\"text\":\"tắt bluetooth đi\"}").getString("answer").startsWith("Đã tắt"));
         assertFalse(svc.cfg.b("btOn"));
         assertTrue(post("/api/ask", "{\"text\":\"bật bluetooth lên\"}").getString("answer").startsWith("Đã bật Bluetooth"));
+        // Nói "bật bluetooth" lần nữa (cài đặt đã là bật): vẫn phải bật lại thật, không bỏ qua
+        String again = post("/api/ask", "{\"text\":\"bật bluetooth\"}").getString("answer");
+        assertTrue(again, again.startsWith("Đã bật Bluetooth"));
+        int applied = L.dump().split("Bluetooth: Đã bật Bluetooth", -1).length - 1;
+        assertTrue("bật lại thật: " + applied, applied >= 2);
         // Hình nền: tải ảnh động lên, trang lấy lại được; file không phải ảnh thì từ chối; gửi rỗng = bỏ
         byte[] gif = "GIF89a\u0001\u0000\u0001\u0000xxxxxxxx".getBytes("ISO-8859-1");
         try (Response r = http.newCall(new Request.Builder().url(url("/api/bgupload")).post(RequestBody.create(MediaType.parse("image/gif"), gif)).build()).execute()) {

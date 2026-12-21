@@ -1,7 +1,13 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.5.1.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.5.2.
+
+### Bản 2.5.2
+
+- Sửa bật / tắt Bluetooth bằng giọng nói: nói "bật bluetooth" khi cài đặt đã là bật thì trước đây loa không làm gì
+  (dù Bluetooth thật đang tắt) mà vẫn nói "đã bật". Giờ luôn bật lại thật, và loa nói đúng trạng thái: đã bật và điện thoại
+  tìm thấy được, đã bật nhưng chưa cho tìm thấy, hoặc không bật được.
 
 ### Bản 2.5.1
 
