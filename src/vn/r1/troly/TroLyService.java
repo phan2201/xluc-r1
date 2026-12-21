@@ -890,6 +890,7 @@ public class TroLyService extends Service {
         final long step = 30000;
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         int webFails = 0, stalls = 0, stallFix = 0;
+        long stuckSince = 0, xzSince = 0;
         long lastPos = -1, startedAt = System.currentTimeMillis();
         boolean checked = !justUpdated;
         while (running) {
@@ -902,6 +903,18 @@ public class TroLyService extends Service {
                     L.i(health);
                 }
                 if (!cfg.b("watchdog")) { mainBeat = now; continue; }
+                // Trạng thái kẹt (đèn "đang nghĩ" mãi, loa không nghe lệnh): đặt lại
+                boolean xzOn = xiaozhi.isActive();
+                xzSince = xzOn ? (xzSince == 0 ? now : xzSince) : 0;
+                if (xzOn && now - xzSince > 5 * 60000L) { L.e("Tự phục hồi: phiên Xiaozhi kéo dài quá 5 phút, kết thúc", null); xiaozhi.endSession(); xzSince = 0; }
+                boolean stuck = !xzOn && !ringing && !"sẵn sàng".equals(state) && !state.startsWith("đang nói");
+                stuckSince = stuck ? (stuckSince == 0 ? now : stuckSince) : 0;
+                if (stuck && now - stuckSince > 3 * 60000L) {
+                    L.e("Tự phục hồi: kẹt ở trạng thái “" + state + "” quá 3 phút, đặt lại", null);
+                    state = "sẵn sàng";
+                    player.duck(false);
+                    stuckSince = 0;
+                }
                 if (now - mainBeat > step * 4) { restartApp("luồng chính của app bị treo"); return; }
                 main.post(new Runnable() { @Override public void run() { mainBeat = System.currentTimeMillis(); } });
                 if (pingSelf()) webFails = 0;

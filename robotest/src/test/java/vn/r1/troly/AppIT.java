@@ -374,7 +374,7 @@ public class AppIT {
 
         void reply(WebSocket ws) throws Exception {
             ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", sttText).toString());
-            if (sttText.startsWith("mở bài")) return;
+            if (sttText.startsWith("mở bài") || sttText.startsWith("tắt nhạc")) return;
             ws.send(new JSONObject().put("session_id", "s1").put("type", "llm").put("emotion", "happy").toString());
             ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "start").toString());
             OpusEncoder enc = new OpusEncoder(24000, 1, OpusApplication.OPUS_APPLICATION_AUDIO);
@@ -513,6 +513,17 @@ public class AppIT {
         waitFor("phát nhạc từ lệnh nói", () -> svc.player.isPlaying(), 15000);
         assertTrue(xz.count("abort", null) >= 1);
         assertEquals("Lạc Trôi", svc.player.title());
+        waitFor("phiên lệnh nhạc xong", () -> !svc.xiaozhi.isActive(), 20000);
+
+        // --- "tắt nhạc" trong phiên: dừng ngay, bảo máy chủ thôi trả lời, kết thúc phiên (bản 2.4 phiên còn treo nghe tiếp)
+        long ab = xz.count("abort", null);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        xz.sttText = "tắt nhạc";
+        post("/api/listen", "{}");
+        waitFor("tắt nhạc", () -> !svc.player.isPlaying() && svc.player.title().isEmpty(), 15000);
+        assertTrue(xz.count("abort", null) > ab);
+        waitFor("kết thúc phiên ngay, không treo", () -> !svc.xiaozhi.isActive(), 6000);
+        assertEquals("sẵn sàng", svc.state);
     }
 
     @Test public void xiaozhiTypedQuestionExplainsWhenTtsUnavailable() throws Exception {

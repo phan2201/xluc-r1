@@ -670,10 +670,14 @@ public final class Xiaozhi {
                     break;
                 }
                 Commands.Cmd cmd = Commands.parse(t);
+                // "tắt nhạc", "dừng": loa làm ngay, bảo máy chủ thôi trả lời và kết thúc phiên (trước đây phiên còn treo nghe tiếp,
+                // đèn hiện hiệu ứng "đang nghĩ" trông như loa bị đơ)
+                boolean quiet = cmd != null && (cmd.type == Commands.Type.STOP || cmd.type == Commands.Type.VOLUME_SET
+                        || cmd.type == Commands.Type.VOLUME_UP || cmd.type == Commands.Type.VOLUME_DOWN);
                 boolean selfReply = cmd != null && (cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
                         || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
                         || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST);
-                if (cmd != null && (selfReply || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
+                if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
                         || cmd.type == Commands.Type.NEXT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
                     try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "music")); }

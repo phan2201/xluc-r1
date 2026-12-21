@@ -49,8 +49,8 @@ public final class Cfg {
         {"wakeSound", "bakayaro"},      // âm báo khi bắt đầu nghe: beep | bakayaro | custom (file tải lên)
         {"ledIdle", "504"},
         {"ledListening", "501"},
-        {"ledThinking", "505,309,503"},
-        {"ledSpeaking", "204"},
+        {"ledThinking", "503,502"},     // đơn sắc: viền + xanh dương (bản ≤2.4: 505,309,503 = hiệu ứng nhiều màu của loa)
+        {"ledSpeaking", "503,255"},     // đơn sắc: viền + xanh ngọc (bản ≤2.4: 204 = hiệu ứng)
         {"ledMusic", "309"},
         {"keepFront", "true"},
         {"hostName", "xluc-r1"},        // tên mạng: http://xluc-r1.local:8080          // giữ màn hình app ở trên cùng để nhận nút bấm trên đầu loa
@@ -96,7 +96,19 @@ public final class Cfg {
 
     private final SharedPreferences sp;
 
-    public Cfg(Context c) { sp = c.getSharedPreferences("cfg", Context.MODE_PRIVATE); }
+    public Cfg(Context c) {
+        sp = c.getSharedPreferences("cfg", Context.MODE_PRIVATE);
+        migrate();
+    }
+
+    /** Mã đèn trạng thái cũ là hiệu ứng nhiều màu của loa (trông như dải RGB chạy): đổi sang màu đơn sắc. */
+    private void migrate() {
+        SharedPreferences.Editor ed = sp.edit();
+        boolean ch = false;
+        if ("505,309,503".equals(sp.getString("ledThinking", null))) { ed.remove("ledThinking"); ch = true; }
+        if ("204".equals(sp.getString("ledSpeaking", null))) { ed.remove("ledSpeaking"); ch = true; }
+        if (ch) ed.apply();
+    }
 
     static String def(String k) {
         for (String[] kv : KEYS) if (kv[0].equals(k)) return kv[1];
