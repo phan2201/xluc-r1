@@ -1,9 +1,9 @@
 {
- "versionCode": 27,
- "versionName": "2.5.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/87c9d8c04483cad2142881c43bcac812e3a4486b/XLUC-R1-2.5.1.apk",
- "sha256": "efd7a068acbcbb5d1c9c60bd96a384814110abc12a9017ea5a1d9c90610bcda8",
+ "versionCode": 28,
+ "versionName": "2.5.2",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f2e546674587b85974edd7548ae534ec5078c2a5/XLUC-R1-2.5.2.apk",
+ "sha256": "1c0b6e6c158f43d625e0beadfd6bd1d77158df99aafb2b16178881d63b64fbcc",
  "size": 9749997,
- "notes": "Sửa hình nền không hiện; trang trí theo mùa (Giáng sinh, Tết, Trung thu).",
- "source": "b80ea3fbf1972218bbe86c8470be22451ff78ea2"
+ "notes": "Sửa bật/tắt Bluetooth bằng giọng nói: luôn bật thật và nói đúng trạng thái.",
+ "source": "b2b68ee4a8ed92a529a2e7269105c158e92612b3"
 }
