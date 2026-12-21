@@ -1,7 +1,13 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.5.2.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.5.3.
+
+### Bản 2.5.3
+
+- **Tìm trên mạng ở chế độ Xiaozhi** tốt hơn: tự nhận câu hỏi cần thông tin mới (giá vàng, giá xăng, tỷ giá, kết quả bóng đá,
+  xổ số, lịch thi đấu… kèm “hôm nay”, “bao nhiêu”, “tối qua”…) mà không cần nói “tìm trên mạng”; có khóa Groq thì AI tóm tắt
+  kết quả thành câu trả lời ngắn, không có thì đọc vài kết quả đầu. Nhận thêm “tra google …”.
 
 ### Bản 2.5.2
 

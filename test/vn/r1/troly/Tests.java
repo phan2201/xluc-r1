@@ -798,6 +798,13 @@ public class Tests {
         eq("ảnh JPG", "image/jpeg", WebServer.imageType(new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0}));
         eq("không phải ảnh", null, WebServer.imageType("<html>".getBytes()));
 
+        eq("tra google", "SEARCH:giá xăng hôm nay", cmd("tra google giá xăng hôm nay"));
+        eq("tự nhận câu hỏi tin mới: giá vàng", "SEARCH=1:giá vàng hôm nay bao nhiêu", cmd("Giá vàng hôm nay bao nhiêu?"));
+        eq("tự nhận: kết quả bóng đá", "SEARCH=1:kết quả bóng đá tối qua", cmd("kết quả bóng đá tối qua"));
+        eq("tự nhận: tỷ giá đô", "SEARCH=1:tỷ giá đô la hôm nay", cmd("tỷ giá đô la hôm nay"));
+        eq("không tự tìm: câu thường", null, cmd("kể chuyện cười đi"));
+        eq("không tự tìm: kết quả của phép tính (không có từ chỉ lúc)", null, cmd("kết quả của hai cộng hai"));
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

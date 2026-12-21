@@ -18,7 +18,7 @@ public final class Commands {
         Cmd(Type t, int v, String q) { type = t; value = v; query = q; }
         @Override public String toString() {
             return type + (type == Type.VOLUME_SET || type == Type.FAV || type == Type.WEATHER || type == Type.BT
-                    || type == Type.PLIST || type == Type.INFO && value != 0 ? "=" + value : "")
+                    || type == Type.PLIST || (type == Type.INFO || type == Type.SEARCH) && value != 0 ? "=" + value : "")
                     + (query != null && type != Type.TIMER ? ":" + query : "");
         }
     }
@@ -193,7 +193,12 @@ public final class Commands {
     /** Các cách nhận dạng giọng nói viết chữ Bluetooth (so trên chữ không dấu). */
     private static final Pattern NEWS_WORD = Pattern.compile("(?:^| )(?:tin tức|bản tin|điểm tin|thời sự|tin nóng|tin mới)(?: |$)");
     /** "tìm trên mạng giá vàng", "tra cứu lịch thi đấu", "tìm kiếm thông tin về X", "search X". */
-    private static final String SQ = "(?: (?:trên mạng|trên google|trên internet|trên in tơ nét|thông tin|giúp tôi|giúp mình|cho tôi|cho mình|giùm|về|xem|thử))";
+    private static final String SQ = "(?: (?:trên mạng|trên google|trên internet|trên in tơ nét|google|gu gồ|mạng|thông tin|giúp tôi|giúp mình|cho tôi|cho mình|giùm|về|xem|thử))";
+    /** Câu hỏi cần thông tin mới (giá cả, kết quả, lịch…): ở chế độ Xiaozhi loa tự tìm trên mạng (máy chủ Xiaozhi không tìm được). */
+    private static final Pattern FRESH_TOPIC = Pattern.compile("(?:^| )(?:giá vàng|giá xăng|giá dầu|giá điện|giá bạc|giá đô|giá bitcoin|giá cổ phiếu|giá lúa|giá heo|giá lợn|giá cà phê|giá tiêu|giá cao su|"
+            + "tỷ giá|tỉ giá|kết quả|tỉ số|tỷ số|lịch thi đấu|bảng xếp hạng|xổ số|xố số|sổ xố|lịch chiếu|lịch cúp điện|lịch mất điện|tin mới về|ai vô địch|ai thắng|"
+            + "chứng khoán|vn index|vnindex|lãi suất)(?: |$)");
+    private static final Pattern FRESH_WHEN = Pattern.compile("(?:^| )(?:hôm nay|hiện nay|hiện tại|bây giờ|mới nhất|tối qua|đêm qua|hôm qua|sáng nay|chiều nay|tối nay|tuần này|tuần qua|tháng này|năm nay|bao nhiêu|thế nào|ra sao|mấy|chưa|ai)(?: |$)");
     private static final Pattern SEARCH = Pattern.compile("^" + POLITE + "(?:(?:tìm kiếm|tra cứu|search|google|gu gồ)" + SQ + "*|(?:tìm|tra)" + SQ + "+) (.+?)" + END + "$");
     private static final Pattern BT_WORD = Pattern.compile("(?:^| )(?:b(?:o |u )?lu(?:e)? ?t(?:oo|o|u|ut)t?h?|blue tooth|lu tut|bluetooth|bluetoth|bluthooth|blutut|bluetut)(?: |$)");
     /** "bật bluetooth lên", "mở bluetooth cho tôi", "chuyển sang chế độ bluetooth", "kết nối bluetooth" — 1 bật, 0 tắt, -1 không phải. */
@@ -278,6 +283,7 @@ public final class Commands {
         if (bt >= 0) return new Cmd(Type.BT, bt);
         Matcher se = SEARCH.matcher(n);
         if (se.matches() && words(n) <= 20) return new Cmd(Type.SEARCH, 0, se.group(1).trim());
+        if (words(n) <= 18 && FRESH_TOPIC.matcher(n).find() && FRESH_WHEN.matcher(n).find()) return new Cmd(Type.SEARCH, 1, n);   // 1 = tự nhận ra
         Cmd in = info(n);
         if (in != null) return in;
         Cmd pl = playlist(n);

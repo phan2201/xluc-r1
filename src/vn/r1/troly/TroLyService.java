@@ -820,8 +820,13 @@ public class TroLyService extends Service {
     /** Tìm trên mạng rồi đọc vài kết quả đầu (chế độ Xiaozhi: máy chủ Xiaozhi không tự tìm được). */
     String searchAnswer(String q) {
         L.i("Tìm trên mạng: " + q);
-        java.util.List<WebSearch.Hit> hits = WebSearch.search(q, 3);
+        java.util.List<WebSearch.Hit> hits = WebSearch.search(q, 5);
         if (hits.isEmpty()) return "Mình không tìm thấy gì trên mạng về " + q + ".";
+        if (oa.usable()) {                                      // có khóa Groq / AI miễn phí: tóm tắt thành câu trả lời tự nhiên
+            try { return oa.answerFrom(q, WebSearch.asText(hits)); }
+            catch (Exception e) { L.i("Tóm tắt kết quả tìm kiếm lỗi (" + e.getMessage() + "), đọc kết quả"); }
+        }
+        if (hits.size() > 3) hits = hits.subList(0, 3);
         StringBuilder b = new StringBuilder("Trên mạng có: ");
         for (WebSearch.Hit h : hits) {
             String one = h.title + (h.snippet.isEmpty() ? "" : ". " + h.snippet);

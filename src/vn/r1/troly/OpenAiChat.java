@@ -130,6 +130,28 @@ public final class OpenAiChat {
                         .put("required", new JSONArray().put("query")))));
     }
 
+    /** Có khóa để dùng AI miễn phí (Groq dùng chung khóa nhận dạng giọng nói). */
+    boolean usable() { return !key().isEmpty(); }
+
+    /** Trả lời một câu dựa trên kết quả tìm trên mạng (không dùng lịch sử, không gọi công cụ). */
+    String answerFrom(String question, String results) throws Exception {
+        JSONArray msgs = new JSONArray()
+                .put(new JSONObject().put("role", "system").put("content", "Bạn là trợ lý giọng nói tiếng Việt trên loa. Dựa vào kết quả tìm kiếm "
+                        + "dưới đây, trả lời câu hỏi thật ngắn (1–3 câu), văn nói tự nhiên, không markdown, không đọc đường link. "
+                        + "Nếu kết quả không đủ để trả lời thì nói ngắn là chưa tìm thấy thông tin chắc chắn."))
+                .put(new JSONObject().put("role", "user").put("content", "Câu hỏi: " + question + "\n\nKết quả tìm kiếm:\n" + results));
+        JSONObject body = new JSONObject().put("model", model()).put("messages", msgs).put("max_tokens", 1024);
+        if (base().contains("generativelanguage.googleapis.com")) body.put("reasoning_effort", "low");
+        Net.Resp r = Net.send(open("/chat/completions", "POST"), body.toString().getBytes("UTF-8"));
+        if (r.code != 200) throw new Exception("AI lỗi " + r.code);
+        JSONArray ch = new JSONObject(r.text()).optJSONArray("choices");
+        JSONObject m = ch != null && ch.length() > 0 ? ch.getJSONObject(0).optJSONObject("message") : null;
+        String c = m == null || m.isNull("content") ? "" : m.optString("content", "");
+        c = c.replaceAll("(?s)<think>.*?</think>", "").replaceAll("(?s)^.*</think>", "").trim();
+        if (c.isEmpty()) throw new Exception("AI không trả lời");
+        return c;
+    }
+
     private String askOnce(String text) throws Exception {
         java.text.SimpleDateFormat f = new SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", new Locale("vi", "VN"));
         String tzId = cfg.s("timeZone").trim();
