@@ -16,7 +16,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Java 8) → `tools/compat` (ASM) sửa lời gọi hàm Android 5.1 không có trong thư viện → D8/L8 desugaring (min-api 21)
   → **`tools/apicheck.py` dừng build nếu còn gọi hàm thiếu trên API 22** → aapt + .so armeabi-v7a → ký `keystore.jks`.
 - `TEST_X86=1 APK_OUT=... ./build.sh`: bản cài lên máy ảo Android 5.1 x86 (Conscrypt x86, không có Vosk).
-- `./test.sh`: ~232 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~22 kịch bản cả app (Robolectric SDK 34,
+- `./test.sh`: ~237 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~22 kịch bản cả app (Robolectric SDK 34,
   máy chủ giả MockWebServer, `r1.engine=mp` để dùng MediaPlayer giả lập). Lần đầu: `robotest/fetch-deps.sh`.
   Thử với Internet thật: `-Dtest=RealNetIT -Dr1.live=true` (chạy riêng).
 - `android-22.jar` / `android-34.jar` không nằm trong kho (giấy phép SDK): `tools/fetch-sdk.sh` tự tải.
@@ -54,6 +54,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - Mọi hàm Java/Android mới hơn API 22 làm app chết (NoSuchMethodError) — tin `apicheck`, đừng tắt nó.
   Bỏ qua có lý do: Media3, Guava, Conscrypt, phần desktop của Rhino/Kotlin/OkHttp (xem `ALLOW` trong apicheck.py).
 - Media3 ≥ 1.9 đòi Android 6: giữ 1.8.x.
+- OTA qua `AdbLocal`: đóng kết nối ADB là adbd gửi HUP giết `pm`. Lệnh cài phải là `trap '' HUP; … pm install -r … > log &`
+  (trap ở shell NGOÀI, trước `&`), rồi đọc log tới khi có `Success`/`Failure`. Không coi hết giờ/rỗng là thành công (lỗi ≤ 2.0).
 - Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate) không được nối lại Xiaozhi (`WebServer.quickOnly`).
 - Trên loa người dùng còn app **AI BOX / R1BOX** (cổng 8081): tự phát lại nhạc cũ, tranh mic/đèn. Khuyên tắt bằng
   `adb shell pm disable-user --user 0 <gói>`.
