@@ -521,7 +521,7 @@ public final class Xiaozhi {
                         speaking = false;
                         stopTrack();
                     }
-                    svc.speaker.wakeSound();
+                    svc.speaker.beep(true);                       // bíp ngắn (âm báo dài trông như loa khởi động lại)
                     startListening();
                     continue;
                 }

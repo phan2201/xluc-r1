@@ -1009,6 +1009,11 @@ public class AppIT {
         post("/api/config", "{\"updateChannel\":\"beta\"}");
         assertTrue(get("/api/update").getString("url").endsWith("/ota/update-beta.json"));
         assertFalse(post("/api/update", "{\"action\":\"rollback\"}").getBoolean("ok"));
+        // WiFi: xem mạng hiện tại, quét, mật khẩu sai độ dài thì báo lỗi rõ
+        assertTrue(get("/api/wifi").has("info"));
+        assertTrue(post("/api/wifi", "{\"action\":\"scan\"}").has("list"));
+        JSONObject bad = post("/api/wifi", "{\"action\":\"connect\",\"ssid\":\"X\",\"password\":\"123\",\"sec\":\"psk\"}");
+        assertTrue(bad.toString(), !bad.getBoolean("ok") && bad.getString("error").contains("8 đến 63"));
     }
 
     /** 2.5: bấm nút 3 lần bật / tắt Bluetooth; nói "bật bluetooth lên"; âm lượng báo thức riêng rồi trả lại âm lượng cũ. */

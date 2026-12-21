@@ -43,6 +43,7 @@ public class TroLyService extends Service {
     HomeAssistant ha;
     BtSpeaker bt;
     final Eq eq = new Eq();
+    Wifi wifi;
     Playlists playlists;
     volatile String health = "";
     private volatile long mainBeat = System.currentTimeMillis();
@@ -107,6 +108,7 @@ public class TroLyService extends Service {
         news = new News(cfg);
         ha = new HomeAssistant(cfg, haSpeaker());
         bt = new BtSpeaker(this);
+        wifi = new Wifi(this);
         bt.onConnect(new Runnable() { @Override public void run() {
             if (player.isPlaying()) player.stop();
             sayAsync("Đã kết nối Bluetooth.");
@@ -321,6 +323,8 @@ public class TroLyService extends Service {
      * Bấm lần nữa để nói câu mới. (Bản 2.5 bấm là ngắt lời rồi nghe lại ngay: phát âm báo, mở phiên mới — trông như loa bị reset.)
      */
     private void buttonAction() {
+        // Đang nói: thôi nói, vẫn trong cuộc trò chuyện, nghe câu tiếp (bíp ngắn, không mở phiên mới)
+        if (xiaozhi.isSpeaking() || state.startsWith("đang nói")) { L.i("Nút trên loa: ngắt lời, nghe câu tiếp"); interruptAndListen(); return; }
         if (isBusy()) {
             L.i("Nút trên loa: tạm dừng trò chuyện");
             stopAll();

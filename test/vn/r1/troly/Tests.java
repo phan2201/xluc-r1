@@ -826,6 +826,24 @@ public class Tests {
             eq("tắt khuếch đại", 100, (int) x[0]);
         }
 
+        // ---- WiFi
+        eq("sóng mạnh", 4, Wifi.bars(-50));
+        eq("sóng yếu", 1, Wifi.bars(-85));
+        eq("WPA2", "psk", Wifi.security("[WPA2-PSK-CCMP][ESS]"));
+        eq("WPA3", "psk", Wifi.security("[RSN-SAE-CCMP][ESS]"));
+        eq("mạng mở", "open", Wifi.security("[ESS]"));
+        eq("doanh nghiệp", "eap", Wifi.security("[WPA2-EAP-CCMP]"));
+        eq("bỏ ngoặc tên mạng", "Nha Toi", Wifi.unquote("\"Nha Toi\""));
+        {
+            List<String[]> raw = new java.util.ArrayList<>();
+            raw.add(new String[]{"A", "[ESS]", "-80"});
+            raw.add(new String[]{"A", "[ESS]", "-50"});
+            raw.add(new String[]{"", "[ESS]", "-40"});
+            raw.add(new String[]{"B", "[WPA2-PSK]", "-60"});
+            List<String[]> m = Wifi.merge(raw);
+            eq("gộp mạng trùng tên, bỏ mạng ẩn, sóng mạnh trước", "A-50,B-60", m.get(0)[0] + m.get(0)[2] + "," + m.get(1)[0] + m.get(1)[2]);
+        }
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

@@ -16,7 +16,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Java 8) → `tools/compat` (ASM) sửa lời gọi hàm Android 5.1 không có trong thư viện → D8/L8 desugaring (min-api 21)
   → **`tools/apicheck.py` dừng build nếu còn gọi hàm thiếu trên API 22** → aapt + .so armeabi-v7a → ký `keystore.jks`.
 - `TEST_X86=1 APK_OUT=... ./build.sh`: bản cài lên máy ảo Android 5.1 x86 (Conscrypt x86, không có Vosk).
-- `./test.sh`: ~482 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~27 kịch bản cả app (Robolectric SDK 34,
+- `./test.sh`: ~499 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~27 kịch bản cả app (Robolectric SDK 34,
   máy chủ giả MockWebServer, `r1.engine=mp` để dùng MediaPlayer giả lập). Lần đầu: `robotest/fetch-deps.sh`.
   Thử với Internet thật: `-Dtest=RealNetIT -Dr1.live=true` (chạy riêng).
 - `android-22.jar` / `android-34.jar` không nằm trong kho (giấy phép SDK): `tools/fetch-sdk.sh` tự tải.
@@ -62,6 +62,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.5: `KeyService` (trợ năng lọc phím 275, `res/xml/xluc_keys.xml`; build có `-S res`; bật bằng `settings put secure` qua `Root.run`,
   AppIT tắt bằng `-Dr1.keysvc=off`); `Root` (ADB nội bộ / su) + `BtHelper` (chạy bằng `app_process` quyền root: cho tìm thấy, đồng ý ghép đôi);
   `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth; đang trò chuyện thì bấm = tạm dừng); `Agc` khuếch đại mic trước Vosk (`wakeGain`); hình nền `/api/bgupload` + `/bg` (`background.img`).
+- 2.6: `Wifi` (quét / kết nối / quên, 40 giây không vào được thì quay lại mạng cũ; `/api/wifi`).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

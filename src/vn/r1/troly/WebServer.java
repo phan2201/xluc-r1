@@ -471,6 +471,17 @@ public final class WebServer {
             }
             case "log": return null;
             case "ping": return ok();
+            case "wifi": {                                         // tìm và kết nối WiFi
+                String act = in.optString("action");
+                JSONObject r = ok();
+                switch (act) {
+                    case "scan": r.put("list", svc.wifi.scan()); break;
+                    case "connect": svc.wifi.connect(in.optString("ssid").trim(), in.optString("password"), in.optString("sec", "psk")); break;
+                    case "forget": if (!svc.wifi.forget(in.optString("ssid"))) throw new Exception("Không quên được mạng này (mạng đang dùng thì không quên)"); break;
+                    default: break;
+                }
+                return r.put("info", svc.wifi.info()).put("saved", svc.wifi.saved());
+            }
             case "playlists": {                                    // danh sách phát tự tạo + nghe dở
                 String act = in.optString("action"), plName = in.optString("name").trim();
                 String msg = null;
