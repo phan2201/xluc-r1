@@ -439,6 +439,34 @@ public final class Speaker {
         return s;
     }
 
+    /** Âm kết thúc hội thoại: hai nốt nhẹ đi xuống. */
+    static short[] endPcm(int rate) {
+        double[][] notes = {{987.8, 0.12}, {659.3, 0.22}};
+        int total = 0;
+        for (double[] nt : notes) total += (int) (rate * nt[1]);
+        short[] s = new short[total];
+        int k = 0;
+        for (double[] nt : notes) {
+            int n = (int) (rate * nt[1]);
+            for (int i = 0; i < n; i++) {
+                double env = Math.min(1.0, i / (rate * 0.006)) * Math.exp(-4.0 * i / n);
+                s[k++] = (short) (Math.sin(2 * Math.PI * nt[0] * i / rate) * 8000 * env);
+            }
+        }
+        return s;
+    }
+
+    /** Âm báo khi hết hội thoại, theo cài đặt endSound: chime | beep | wake (giống âm báo bắt đầu) | off. */
+    public void endSound() {
+        String m = cfg.s("endSound");
+        try {
+            if ("off".equals(m)) return;
+            if ("beep".equals(m)) { beep(false); return; }
+            if ("wake".equals(m)) { wakeSound(); return; }
+            playPcm(endPcm(22050), 22050);
+        } catch (Exception e) { L.e("Không phát được âm kết thúc", e); }
+    }
+
     /** Phát tiếng chuông, chờ phát xong. */
     public void chime() {
         try { playPcm(chimePcm(22050), 22050); }

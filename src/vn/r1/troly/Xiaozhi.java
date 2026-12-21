@@ -53,6 +53,7 @@ public final class Xiaozhi {
     private volatile CountDownLatch helloLatch;
     private volatile boolean active, listening, speaking, closed;
     private volatile boolean replied, idleEnded;      // phiên này đã trả lời xong / kết thúc vì im lặng
+    private volatile boolean bye;                      // người dùng / trợ lý đã chào tạm biệt: thôi nghe tiếp
     static final int MAX_FOLLOW_UPS = 6;
     private volatile boolean bargeIn;
     private volatile boolean awaitingReply;
@@ -265,6 +266,8 @@ public final class Xiaozhi {
 
     private String runSessionLocked(String text) {
         userStop = false;
+        bye = false;
+        boolean talked = false;
         answer.setLength(0);
         AudioRecord ar = null;
         short[] spoken = null;
@@ -306,9 +309,10 @@ public final class Xiaozhi {
                 waitForReply(30000);
             } else {
                 streamMic(ar, micRate, false);
+                talked = true;
                 // Máy chủ Xiaozhi hay tự đóng kết nối ngay sau câu trả lời: nối lại để nghe tiếp câu sau,
                 // như trò chuyện liên tục (im lặng 8 giây, hoặc bấm dừng, thì thôi).
-                for (int k = 0; k < MAX_FOLLOW_UPS && closed && replied && !idleEnded && !userStop; k++) {
+                for (int k = 0; k < MAX_FOLLOW_UPS && closed && replied && !idleEnded && !userStop && !bye; k++) {
                     L.i("Máy chủ đóng phiên sau câu trả lời: nối lại để nghe tiếp");
                     close();
                     if (!connect()) break;
@@ -325,6 +329,10 @@ public final class Xiaozhi {
             active = false;
             svc.player.duck(false);
             if (isReady()) status = "sẵn sàng";
+        }
+        if (talked && !userStop) {                            // hết hội thoại (chào tạm biệt / im lặng): âm báo kết thúc
+            if (bye) L.i("Đã chào tạm biệt: kết thúc hội thoại");
+            svc.speaker.endSound();
         }
         return answer.toString().trim();
     }
@@ -647,6 +655,7 @@ public final class Xiaozhi {
                     break;
                 }
                 L.i("Nghe được: " + t);
+                if (Commands.isGoodbye(t)) bye = true;
                 svc.lastQ = t;
                 svc.lastA = "";
                 awaitingReply = true;
@@ -691,6 +700,7 @@ public final class Xiaozhi {
                     answer.append(t).append(' ');
                     svc.lastA = answer.toString().trim();
                     L.i("Trợ lý: " + t);
+                    if (Commands.assistantGoodbye(t)) bye = true;
                 } else if ("stop".equals(st)) {
                     speaking = false;
                     replied = true;

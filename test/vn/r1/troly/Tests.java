@@ -699,6 +699,36 @@ public class Tests {
                     "{\"response\":{\"response_type\":\"error\",\"data\":{\"code\":\"no_intent_match\"},\"speech\":{\"plain\":{\"speech\":\"Sorry\"}}}}")));
         } catch (Exception e) { eq("HA", "ok", String.valueOf(e)); }
 
+        // ---- 2.3: địa chỉ IP, chào tạm biệt, EQ, tìm trên mạng
+        eq("IP: wlan hơn p2p", true, Net.rank("wlan0", "192.168.1.3") < Net.rank("p2p0", "192.168.49.1"));
+        eq("IP: wlan hơn eth ảo", true, Net.rank("wlan0", "192.168.1.3") < Net.rank("eth0", "10.0.0.2"));
+        eq("IP: card lạ vẫn hơn card ảo", true, Net.rank("ra0", "192.168.1.5") < Net.rank("dummy0", "10.1.1.1"));
+        eq("tạm biệt", true, Commands.isGoodbye("Tạm biệt nhé"));
+        eq("thôi nhé", true, Commands.isGoodbye("ok thôi nhé"));
+        eq("bye bye", true, Commands.isGoodbye("bye bye loa"));
+        eq("câu thường không phải tạm biệt", false, Commands.isGoodbye("hôm nay trời đẹp không"));
+        eq("trợ lý: hẹn gặp lại", true, Commands.assistantGoodbye("Tạm biệt bạn, hẹn gặp lại!"));
+        eq("trợ lý: kết thúc trận đấu không phải tạm biệt", false, Commands.assistantGoodbye("Trận đấu kết thúc với tỉ số 2-1."));
+        eq("EQ: bass mạnh theo tần số", "600,600,400,0,0,100", join(Eq.levels("bass", "", new int[]{60, 100, 230, 910, 3600, 14000}, -1500, 1500)).replace("0,0,100", "0,0,100"));
+        eq("EQ: giới hạn mức", "-1000,1000", join(Eq.levels("custom", "-3000,2500", new int[]{60, 14000}, -1000, 1000)));
+        eq("EQ: tự chỉnh thiếu dải thì 0", "300,0,0", join(Eq.levels("custom", "300", new int[]{60, 230, 910}, -1500, 1500)));
+        {
+            String html = "<div class=\"result\"><a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fvnexpress.net%2Fa.html&rut=x\">Giá <b>vàng</b> hôm nay</a>"
+                    + "<a class=\"result__snippet\" href=\"x\">Giá vàng SJC tăng 500.000 đồng</a></div>"
+                    + "<div class=\"result\"><a class=\"result__a\" href=\"https://duckduckgo.com/y.js?ad=1\">Quảng cáo</a><a class=\"result__snippet\">mua ngay</a></div>"
+                    + "<div class=\"result\"><a class=\"result__a\" href=\"https://b.vn/\">Bài hai</a><a class=\"result__snippet\">tóm tắt hai</a></div>";
+            List<WebSearch.Hit> h = WebSearch.parseDdg(html, 5);
+            eq("DDG: số kết quả (bỏ quảng cáo)", 2, h.size());
+            eq("DDG: tiêu đề", "Giá vàng hôm nay", h.get(0).title);
+            eq("DDG: link thật", "https://vnexpress.net/a.html", h.get(0).url);
+            eq("DDG: tóm tắt", "Giá vàng SJC tăng 500.000 đồng", h.get(0).snippet);
+            try {
+                List<WebSearch.Hit> w = WebSearch.parseWiki("{\"query\":{\"search\":[{\"title\":\"Hà Nội\",\"snippet\":\"<span>Thủ đô</span> của Việt Nam\"}]}}", 3);
+                eq("Wikipedia: kết quả", "Hà Nội|Thủ đô của Việt Nam|https://vi.wikipedia.org/wiki/Hà_Nội", w.get(0).title + "|" + w.get(0).snippet + "|" + w.get(0).url);
+            } catch (Exception e) { eq("Wikipedia", "ok", String.valueOf(e)); }
+            eq("kết quả dạng chữ", true, WebSearch.asText(h).startsWith("1. Giá vàng hôm nay — Giá vàng SJC"));
+        }
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

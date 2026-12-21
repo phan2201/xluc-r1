@@ -76,7 +76,8 @@ public class AppIT {
         System.setProperty("r1.engine", "mp");                   // Robolectric giả lập MediaPlayer; ExoPlayer thử trên máy ảo Android 5.1
         System.setProperty("r1.ytOff", "1");                     // không gọi YouTube thật (đã có RealNetIT)
         System.setProperty("r1.nctApi", base + "/nct");
-        System.setProperty("r1.watchdog", "off");                // tự phục hồi sẽ tắt tiến trình kiểm thử
+        System.setProperty("r1.watchdog", "off");
+        System.setProperty("r1.ddg", base + "/ddg");                // tự phục hồi sẽ tắt tiến trình kiểm thử
     }
 
     @AfterClass public static void stopMock() { try { mock.shutdown(); } catch (Exception ignored) { } }   // còn WebSocket mở: bỏ qua
@@ -916,6 +917,53 @@ public class AppIT {
         post("/api/config", new JSONObject().put("nightVol", "true").put("nightVolFrom", String.valueOf(h))
                 .put("nightVolTo", String.valueOf((h + 2) % 24)).put("nightVolMax", "30").toString());
         waitFor("ban đêm giảm âm lượng", () -> svc.getVolume() <= 34, 35000);
+    }
+
+    /** 2.3: AI miễn phí tự tìm trên mạng (gọi công cụ web_search), model không hỗ trợ công cụ thì hỏi thẳng; EQ không làm app lỗi. */
+    @Test public void freeAiWebSearchAndEq() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = r.getPath();
+                    if (p.startsWith("/ddg")) return new MockResponse().setBody("<a class=\"result__a\" href=\"https://x.vn/\">Giá vàng SJC hôm nay</a>"
+                            + "<a class=\"result__snippet\">Vàng SJC 150 triệu đồng một lượng</a>");
+                    if (p.startsWith("/oa/chat/completions")) {
+                        JSONObject b = new JSONObject(r.getBody().readUtf8());
+                        String model = b.getString("model");
+                        if (model.equals("m2") && b.has("tools")) return new MockResponse().setResponseCode(400)
+                                .setBody("{\"error\":{\"message\":\"tools are not supported\"}}");
+                        String all = b.getJSONArray("messages").toString();
+                        if (b.has("tools") && !all.contains("\"role\":\"tool\"")) {
+                            return json(new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("message", new JSONObject()
+                                    .put("role", "assistant").put("content", JSONObject.NULL).put("tool_calls", new JSONArray().put(new JSONObject()
+                                            .put("id", "c1").put("type", "function").put("function", new JSONObject().put("name", "web_search")
+                                                    .put("arguments", "{\"query\":\"giá vàng hôm nay\"}"))))))));
+                        }
+                        String ans = all.contains("150 triệu") ? "Giá vàng SJC khoảng 150 triệu đồng một lượng." : "Trả lời không tìm.";
+                        return json(new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("message",
+                                new JSONObject().put("role", "assistant").put("content", ans)))));
+                    }
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "openai", "oaUrl", base + "/oa", "oaKey", "k", "oaModel", "m1", "webSearch", "true");
+        assertEquals("Giá vàng SJC khoảng 150 triệu đồng một lượng.", post("/api/ask", "{\"text\":\"Giá vàng hôm nay bao nhiêu\"}").getString("answer"));
+        String q = java.net.URLDecoder.decode(seenPath("/ddg").get(0).getBody().readUtf8(), "UTF-8");
+        assertTrue(q, q.contains("q=giá vàng hôm nay"));
+        assertTrue(L.dump().contains("Tìm trên mạng: giá vàng hôm nay"));
+        post("/api/reset", "{}");
+        post("/api/config", "{\"oaModel\":\"m2\"}");
+        assertEquals("Trả lời không tìm.", post("/api/ask", "{\"text\":\"Kể chuyện vui\"}").getString("answer"));
+        post("/api/reset", "{}");
+        post("/api/config", "{\"webSearch\":\"false\",\"oaModel\":\"m1\"}");
+        assertEquals("Trả lời không tìm.", post("/api/ask", "{\"text\":\"Giá vàng\"}").getString("answer"));
+        // EQ: có hay không có bộ chỉnh âm, API vẫn trả lời
+        JSONObject e = get("/api/eq");
+        assertTrue(e.toString(), e.getBoolean("ok") && e.getJSONObject("eq").getJSONArray("presets").length() >= 5);
+        assertTrue(post("/api/config", "{\"eqOn\":\"true\",\"eqPreset\":\"bass\"}").has("eqOn"));
+        assertTrue(post("/api/eq", "{\"bands\":[300,0,-200]}").getBoolean("ok"));
+        assertEquals("custom", svc.cfg.s("eqPreset"));
     }
 
     /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */

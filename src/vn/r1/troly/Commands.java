@@ -206,6 +206,22 @@ public final class Commands {
         return null;
     }
 
+    private static final Pattern BYE = Pattern.compile("(?:^| )(?:tạm biệt|bye bye|bye|bai bai|goodbye|hẹn gặp lại|chào tạm biệt|"
+            + "thôi nhé|thôi nha|kết thúc|không cần nữa|thế thôi|vậy thôi|đi ngủ đây|nghỉ đi|ngủ đi)(?: |$)");
+
+    /** Câu chào kết thúc hội thoại ("tạm biệt", "thôi nhé", "hẹn gặp lại"). */
+    public static boolean isGoodbye(String text) {
+        if (text == null) return false;
+        String n = norm(text);
+        return words(n) <= 12 && BYE.matcher(n).find();
+    }
+
+    /** Trợ lý chào tạm biệt (chỉ nhận "tạm biệt", "hẹn gặp lại": câu trả lời thường có chữ "kết thúc", "thôi"...). */
+    public static boolean assistantGoodbye(String text) {
+        if (text == null) return false;
+        return Pattern.compile("(?:^| )(?:tạm biệt|hẹn gặp lại)(?: |$)").matcher(norm(text)).find();
+    }
+
     private static int words(String n) { return n.isEmpty() ? 0 : n.split(" ").length; }
 
     /** null nếu không phải lệnh điều khiển. */

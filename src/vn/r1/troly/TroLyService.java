@@ -42,6 +42,7 @@ public class TroLyService extends Service {
     volatile Dlna dlna;
     HomeAssistant ha;
     BtSpeaker bt;
+    final Eq eq = new Eq();
     volatile String health = "";
     private volatile long mainBeat = System.currentTimeMillis();
     private boolean justUpdated = false;
@@ -737,6 +738,7 @@ public class TroLyService extends Service {
     private String dlnaKey = "", mqttKey = "", btKey = "";
 
     synchronized void applyServices() {
+        eq.apply(cfg);
         String dk = cfg.b("dlnaOn") + "|" + cfg.s("dlnaName");
         if (!dk.equals(dlnaKey)) {
             dlnaKey = dk;

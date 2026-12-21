@@ -15,16 +15,38 @@ public final class Net {
 
     static final String NO_IP = "IP-cua-loa";
 
+    /**
+     * Địa chỉ IP của loa trong mạng WiFi. Trước đây lấy địa chỉ của card mạng đầu tiên nên có loa báo sai
+     * (ví dụ card WiFi Direct p2p0 192.168.49.1): giờ ưu tiên wlan, rồi eth, bỏ qua card ảo.
+     */
     public static String ip() {
+        String best = null;
+        int bestRank = Integer.MAX_VALUE;
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!ni.isUp() || ni.isLoopback()) continue;
                 for (InetAddress a : Collections.list(ni.getInetAddresses())) {
-                    if (a instanceof Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
+                    if (!(a instanceof Inet4Address) || a.isLoopbackAddress() || a.isLinkLocalAddress()) continue;
+                    int r = rank(ni.getName(), a.getHostAddress());
+                    if (r < bestRank) { bestRank = r; best = a.getHostAddress(); }
                 }
             }
         } catch (Exception ignored) { }
-        return NO_IP;
+        return best == null ? NO_IP : best;
+    }
+
+    /** Thứ tự ưu tiên card mạng (nhỏ = tốt). */
+    static int rank(String name, String ip) {
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.US);
+        int r;
+        if (n.startsWith("wlan")) r = 0;
+        else if (n.startsWith("eth")) r = 10;
+        else if (n.startsWith("p2p") || n.startsWith("dummy") || n.startsWith("rmnet") || n.startsWith("tun") || n.startsWith("ppp")
+                || n.startsWith("usb") || n.startsWith("rndis") || n.startsWith("ap") || n.startsWith("docker") || n.startsWith("veth")) r = 100;
+        else r = 50;
+        if (ip.startsWith("192.168.49.") || ip.startsWith("192.168.43.")) r += 20;   // WiFi Direct / phát WiFi của chính loa
+        boolean lan = ip.startsWith("192.168.") || ip.startsWith("10.") || ip.matches("172\\.(1[6-9]|2\\d|3[01])\\..*");
+        return lan ? r : r + 5;
     }
 
     public static byte[] readAll(InputStream in) throws java.io.IOException {

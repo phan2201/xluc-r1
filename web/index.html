@@ -362,12 +362,15 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <datalist id="oaList"></datalist><div class="res" id="oaMsg"></div>
   </div>
 
+  <div class="card" data-mode="openai claude">
+    <div class="sw" style="border-top:0;padding:0"><span>Tìm kiếm trên mạng<small id="wsHint">Hỏi tin mới, giá cả, kết quả bóng đá… trợ lý tự tìm trên mạng rồi trả lời</small></span><label class="toggle"><input type="checkbox" id="webSearch"><i></i></label></div>
+  </div>
+
   <div class="card" data-mode="claude">
     <h3>Claude</h3>
     <label class="f">Khóa API (console.anthropic.com)</label><input id="claudeKey" type="password" autocomplete="off">
     <label class="f">Model</label><input id="claudeModel">
     <label class="f">Mức suy nghĩ</label><select id="effort"><option value="low">Thấp — trả lời nhanh</option><option value="medium">Vừa</option><option value="high">Cao — kỹ hơn, chậm hơn</option></select>
-    <div class="sw" style="margin-top:8px"><span>Tìm kiếm web<small>Hỏi thời tiết, tin tức… (tính thêm phí theo lượt tìm)</small></span><label class="toggle"><input type="checkbox" id="webSearch"><i></i></label></div>
     <details style="margin-top:6px"><summary class="mute small" style="cursor:pointer">Lời dặn trợ lý (nâng cao)</summary>
       <label class="f">Để trống để dùng mặc định</label><textarea id="systemPrompt"></textarea></details>
   </div>
@@ -393,6 +396,8 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <select id="wakeSound"><option value="bakayaro">“Bakayaro!” (meme, giọng đọc tiếng Nhật)</option><option value="beep">Tiếng bíp</option><option value="custom">File tự tải lên</option></select>
     <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="wakeTest()">Nghe thử trên loa</button>
       <label class="btn ghost" style="cursor:pointer">Tải file âm thanh…<input type="file" accept="audio/*,video/*,.mp3,.mp4,.wav,.m4a,.ogg" style="display:none" onchange="wakeUp(this)"></label></div>
+    <label class="f">Âm báo khi hết hội thoại (sau khi chào tạm biệt hoặc im lặng)</label>
+    <select id="endSound"><option value="chime">Hai nốt nhẹ</option><option value="beep">Tiếng bíp</option><option value="wake">Giống âm báo bắt đầu</option><option value="off">Tắt</option></select>
     <small class="mute" id="wakeSndSt">Có clip meme gốc? Tải lên file âm thanh hoặc video (mp3, mp4 TikTok, m4a, wav): loa tự bỏ đoạn im lặng đầu và giữ 4 giây đầu.</small>
   </div>
 
@@ -496,6 +501,15 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <option value="Australia/Sydney">Úc – Sydney</option><option value="Europe/Berlin">Đức, Pháp, Séc… (giờ Trung Âu)</option><option value="Europe/London">Anh</option>
       <option value="America/New_York">Mỹ – bờ Đông</option><option value="America/Los_Angeles">Mỹ – bờ Tây</option></select>
     <small class="mute" style="display:block;margin-top:8px">Nói: “thời tiết hôm nay”, “ngày mai có mưa không”, “thời tiết ở Đà Nẵng”. Dữ liệu từ Open-Meteo, miễn phí, không cần khóa.</small>
+  </div>
+
+  <div class="card" id="grp-eq">
+    <h3>Chỉnh âm (EQ)</h3>
+    <div class="sw" style="border-top:0"><span>Bật bộ chỉnh âm<small id="eqSt">Áp dụng cho nhạc và giọng đọc</small></span><label class="toggle"><input type="checkbox" id="eqOn"><i></i></label></div>
+    <label class="f">Kiểu âm</label><select id="eqPreset"></select>
+    <div id="eqBandsBox"></div>
+    <label class="f">Tăng bass: <b id="eqBassV"></b></label>
+    <input id="eqBass" type="range" min="0" max="1000" step="50" style="width:100%" oninput="$('eqBassV').textContent=Math.round(this.value/10)+'%'">
   </div>
 
   <div class="card" id="grp-night">
@@ -612,8 +626,8 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog'];
-var BOOL={resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass'];
+var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -625,7 +639,7 @@ function api(n,b,get){
     .then(function(r){return r.json()})
     .then(function(j){if(j.ok===false&&j.error)toast(j.error,true);return j})
     .catch(function(){toast('Không kết nối được với loa',true);return{ok:false}})}
-function go(t,anchor){tab=t;if(t==='set')api('update',{},true).then(drawOta);
+function go(t,anchor){tab=t;if(t==='set'){api('update',{},true).then(drawOta);eqLoad()}
   ['home','music','set','log'].forEach(function(k){$('tab-'+k).classList.toggle('on',k===t)});
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
   if(t==='log'){log();errs()}
@@ -759,6 +773,20 @@ function tmAdd(){var t=v('tmText');if(!t){$('tmText').focus();return}
 function tmQuick(t){$('tmText').value=t;tmAdd()}
 function tmDel(id){api('timers',{action:'cancel',id:id}).then(function(j){if(j.ok){toast('Đã hủy');st()}})}
 
+/* ---------- chỉnh âm ---------- */
+var EQ={};
+function eqHz(h){return h>=1000?(h/1000).toFixed(h%1000?1:0)+' kHz':h+' Hz'}
+function eqDraw(j){if(!j||!j.eq)return;EQ=j.eq;var sel=$('eqPreset'),cur=j.eqPreset||CFG.eqPreset||'flat';
+  sel.innerHTML=EQ.presets.map(function(p){return'<option value="'+p.id+'">'+esc(p.name)+'</option>'}).join('')+'<option value="custom">Tự chỉnh</option>';sel.value=cur;
+  $('eqSt').textContent=EQ.status==='đang bật'?'Đang bật — áp dụng cho nhạc và giọng đọc':EQ.status.indexOf('không hỗ trợ')>=0?EQ.status:'Áp dụng cho nhạc và giọng đọc';
+  var b=EQ.bands||[];$('eqBandsBox').innerHTML=b.length?'<label class="f">Từng dải (kéo để tự chỉnh)</label>'+b.map(function(x,i){
+    return'<div class="vol"><small class="mute" style="min-width:58px">'+eqHz(x.hz)+'</small><input type="range" class="eqb" data-i="'+i+'" min="'+EQ.min+'" max="'+EQ.max+'" step="100" value="'+x.level+
+      '" oninput="this.nextSibling.textContent=(this.value>0?\'+\':\'\')+Math.round(this.value/100)+\' dB\'" onchange="eqSet()"><small class="mute" style="min-width:44px;text-align:right">'+(x.level>0?'+':'')+Math.round(x.level/100)+' dB</small></div>'}).join(''):''}
+function eqLoad(){api('eq',{},true).then(eqDraw)}
+function eqSet(){var b=[].map.call(document.querySelectorAll('.eqb'),function(e){return +e.value});
+  api('eq',{bands:b}).then(function(j){if(j.ok){CFG.eqPreset='custom';CFG.eqOn='true';$('eqOn').checked=true;eqDraw(j);toast('Đã chỉnh âm')}})}
+document.addEventListener('change',function(e){if(e.target.id==='eqPreset'||e.target.id==='eqOn')setTimeout(eqLoad,600)});
+
 function haTest(){$('haRes').className='res';$('haRes').textContent='Đang thử…';
   api('hatest',{text:v('haText')}).then(function(j){if(!j.ok)return;$('haRes').textContent='Giọng nói: '+j.voice+' · MQTT: '+j.mqtt+(j.answer?' · Trả lời: '+j.answer:'')})}
 
@@ -797,14 +825,15 @@ buildLed();
 function fill(j){CFG=j;F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
-  $('nightVolMaxV').textContent=$('nightVolMax').value+'%';
+  $('nightVolMaxV').textContent=$('nightVolMax').value+'%';$('eqBassV').textContent=Math.round($('eqBass').value/10)+'%';
   drawModes();drawConf();drawLed();setDirty(false)}
 function collect(){var o={};F.forEach(function(k){
   if(k==='mode'){var r=document.querySelector('input[name=mode]:checked');if(r)o.mode=r.value;return}
   var e=$(k);if(!e)return;o[k]=BOOL[k]?(e.checked?'true':'false'):e.value.trim()});return o}
 function drawModes(){var m=(document.querySelector('input[name=mode]:checked')||{}).value;
   document.querySelectorAll('.mode').forEach(function(l){l.classList.toggle('sel',l.querySelector('input').checked)});
-  document.querySelectorAll('[data-mode]').forEach(function(c){c.classList.toggle('hidden',c.dataset.mode!==m)})}
+  document.querySelectorAll('[data-mode]').forEach(function(c){c.classList.toggle('hidden',c.dataset.mode.split(' ').indexOf(m)<0)});
+  $('wsHint').textContent=m==='claude'?'Hỏi tin mới, giá cả… Claude tự tìm trên mạng (tính thêm phí theo lượt tìm)':'Hỏi tin mới, giá cả, kết quả bóng đá… trợ lý tự tìm trên mạng (DuckDuckGo, miễn phí). Cần model biết gọi công cụ, ví dụ gpt-oss, llama 3.3'}
 function setDirty(d){dirty=d}
 /* Tự lưu: chỉ gửi các cài đặt vừa đổi (đèn, chế độ phát... áp dụng ngay, không nối lại Xiaozhi) */
 var saveT=null;
@@ -858,8 +887,8 @@ function log(){fetch('/api/log').then(function(r){return r.text()}).then(functio
 /* ---------- trạng thái ---------- */
 function st(){return fetch('/api/status').then(function(r){return r.json()}).then(function(j){S=j;failCount=0;
   $('conn').className='dot on';
-  if(j.host)$('hostHint').textContent='http://'+j.host+(j.port&&j.port!=80?':'+j.port:'');
-  $('sub').textContent=(j.host?j.host:'Loa '+(j.ip||''))+(j.port&&j.port!=80?':'+j.port:'')+' · '+({xiaozhi:'Xiaozhi',openai:'AI miễn phí',claude:'Claude'}[j.mode]||'');
+  var pp=j.port&&j.port!=80?':'+j.port:'';if(j.host)$('hostHint').textContent='http://'+j.host+pp+'  hoặc  http://'+(j.ip||'')+pp;
+  $('sub').textContent=(j.ip||'Loa')+(j.port&&j.port!=80?':'+j.port:'')+' · '+({xiaozhi:'Xiaozhi',openai:'AI miễn phí',claude:'Claude'}[j.mode]||'');
   var act=j.mode==='xiaozhi'&&j.xzCode;$('actCard').classList.toggle('hidden',!act);
   if(act)$('codeDigits').innerHTML=String(j.xzCode).split('').map(function(d){return'<span>'+esc(d)+'</span>'}).join('');
   if(document.activeElement!==$('vol')){$('vol').value=j.volume;$('volv').textContent=j.volume+'%'}

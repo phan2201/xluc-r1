@@ -65,6 +65,11 @@ public final class Cfg {
         {"playSpeed", "1"},             // tốc độ phát 0.5 – 2 (cần ExoPlayer)
         {"weatherCity", "Hà Nội"},      // nơi xem thời tiết khi không nói tên nơi
         {"timeZone", "Asia/Ho_Chi_Minh"},   // múi giờ cho hẹn giờ / báo thức (loa R1 có thể để giờ Trung Quốc)
+        {"endSound", "chime"},          // âm báo hết hội thoại: chime | beep | wake | off
+        {"eqOn", "false"},              // bộ chỉnh âm
+        {"eqPreset", "flat"},
+        {"eqBands", ""},                // mức từng dải (millibel), cách nhau dấu phẩy — khi eqPreset = custom
+        {"eqBass", "0"},                // tăng bass 0..1000
         {"resumeOnBoot", "true"},       // mất điện, bật lại thì phát tiếp bài / đài đang nghe
         {"nightVol", "false"},          // ban đêm tự nhỏ tiếng
         {"nightVolFrom", "22"},

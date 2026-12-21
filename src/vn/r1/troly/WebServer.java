@@ -210,7 +210,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound"))) return false;
         }
         return true;
     }
@@ -405,6 +405,16 @@ public final class WebServer {
             }
             case "log": return null;
             case "ping": return ok();
+            case "eq": {                                           // bộ chỉnh âm
+                org.json.JSONArray b = in.optJSONArray("bands");
+                if (b != null) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < b.length() && i < 32; i++) sb.append(i > 0 ? "," : "").append(b.optInt(i));
+                    svc.cfg.update(new JSONObject().put("eqBands", sb.toString()).put("eqPreset", "custom").put("eqOn", "true"));
+                    svc.eq.apply(svc.cfg);
+                }
+                return ok().put("eq", svc.eq.info(svc.cfg)).put("eqPreset", svc.cfg.s("eqPreset")).put("eqOn", svc.cfg.s("eqOn"));
+            }
             case "hatest": {                                       // thử nối Home Assistant
                 JSONObject r = ok().put("mqtt", svc.ha.mqttStatus);
                 if (svc.ha.voiceEnabled()) r.put("voice", svc.ha.check());
