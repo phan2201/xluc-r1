@@ -1,9 +1,9 @@
 {
- "versionCode": 33,
- "versionName": "2.7",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/5906b5fff49cf458fbf31c49ae4725949fedd308/XLUC-R1-2.7.apk",
- "sha256": "25a49b5515fb229d8751e109905012df3f8d0431cb51856a2d5a7cf59b524dcd",
- "size": 9770477,
- "notes": "Giao diện mới: biểu tượng và chữ XLUC R1, bố cục 2 cột trên máy tính, thanh đang phát, sóng nhạc, nút nhanh, hướng dẫn lần đầu, tìm trong cài đặt.",
- "source": "ea2700fc10b866f8a24513bb398d866caa3d69f1"
+ "versionCode": 35,
+ "versionName": "2.8",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f57d26fbd7f3d0cee75ecb3e02d213a0aaeaa84b/XLUC-R1-2.8.apk",
+ "sha256": "53ac17033478a2602d4cb6e9c7aa56c6e29f8cf6b38735faec8731c1fb3c3186",
+ "size": 9778669,
+ "notes": "2.8: 17 hiệu ứng đèn dải màu, chỉnh độ sáng đèn, âm thanh báo thức (kiểu có sẵn + tải file), màu chủ đạo, xem trước đèn",
+ "source": "041116f5190d735a0f428aa83c8e5d11b86816be"
 }
