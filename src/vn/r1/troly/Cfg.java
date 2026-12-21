@@ -70,6 +70,7 @@ public final class Cfg {
         {"eqPreset", "flat"},
         {"eqBands", ""},                // mức từng dải (millibel), cách nhau dấu phẩy — khi eqPreset = custom
         {"eqBass", "0"},                // tăng bass 0..1000
+        {"bgTheme", "auto"},            // trang trí theo mùa: auto | xmas | tet | moon | stars | none
         {"bgImage", "0"},               // hình nền trang điều khiển: 0 = không có, khác 0 = phiên bản ảnh đã tải lên
         {"bgBlur", "0"},                // độ mờ hình nền (px)
         {"bgDim", "45"},                // độ tối phủ lên hình nền (%) để chữ dễ đọc

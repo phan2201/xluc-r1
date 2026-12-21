@@ -1,7 +1,14 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.5.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.5.1.
+
+### Bản 2.5.1
+
+- Sửa hình nền tải lên không hiện (nền trang vẽ đè lên ảnh). Ảnh tĩnh được thu nhỏ và đổi sang JPG ngay trên điện thoại
+  trước khi gửi (ảnh lớn, ảnh HEIC của iPhone đều dùng được); ảnh động GIF giữ nguyên.
+- **Trang trí theo mùa** cho trang điều khiển: Giáng sinh (tuyết rơi, cây thông, chuông, dây đèn), Tết (hoa rơi, đèn lồng, lì xì),
+  Trung thu (trăng, đèn lồng), bầu trời sao; mặc định tự đổi theo mùa, kèm lời chúc. Cài đặt → Giao diện.
 
 ### Bản 2.5
 

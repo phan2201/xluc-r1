@@ -14,9 +14,30 @@
 /* Giao diện tối (mặc định, kiểu AI BOX); nút ở góc trên chuyển sáng / tối */
 :root[data-theme=dark]{--bg:#0b0f1c;--card:#141a2d;--fg:#e8ebf5;--mute:#8f98b3;--line:#252d48;--acc:#7c6cff;--acc2:#a497ff;--accbg:#1d2142;--shadow:0 0 0 1px rgba(124,108,255,.07),0 10px 30px rgba(0,0,0,.35)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0f1c;--card:#141a2d;--fg:#e8ebf5;--mute:#8f98b3;--line:#252d48;--acc:#7c6cff;--acc2:#a497ff;--accbg:#1d2142;--shadow:0 0 0 1px rgba(124,108,255,.07),0 10px 30px rgba(0,0,0,.35)}}
-#bgl{position:fixed;inset:-30px;z-index:-1;background-size:cover;background-position:center;display:none}
-#bgd{position:fixed;inset:0;z-index:-1;display:none}
-body.hasbg{background:var(--bg)}
+/* ---------- chủ đề trang trí theo mùa (vẽ bằng CSS + emoji, tự làm) ---------- */
+#thm{position:fixed;top:0;left:0;right:0;bottom:0;z-index:-2;overflow:hidden;pointer-events:none;display:none}
+html.hasthm #thm{display:block}
+html.hasthm{background:#0b1020}
+#thm .sky{position:absolute;top:0;left:0;right:0;bottom:0}
+#thm .dec{position:absolute;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+#thm .pt{position:absolute;top:-8vh;animation:fall linear infinite;opacity:.85}
+#thm .tw{position:absolute;border-radius:50%;background:#fff;animation:tw 3s ease-in-out infinite}
+#thm .sw{animation:sw 3.2s ease-in-out infinite;transform-origin:50% 0}
+#thm .moon{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff8d6,#f7d774 60%,#e9b949);box-shadow:0 0 60px 20px rgba(247,215,116,.35)}
+#thm .gar{position:absolute;left:-5%;right:-5%;top:0;height:120px;border-bottom:3px solid rgba(46,125,50,.85);border-radius:0 0 50% 50%}
+#thm .gar i{position:absolute;width:10px;height:10px;border-radius:50%;animation:tw 1.6s ease-in-out infinite}
+@keyframes fall{0%{transform:translate3d(0,0,0) rotate(0)}100%{transform:translate3d(var(--dx,20px),115vh,0) rotate(var(--rot,360deg))}}
+@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes sw{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){#thm .pt,#thm .tw,#thm .sw,#thm .gar i{animation:none}}
+html.hasthm body{background:transparent!important}
+html.hasthm .card,html.hasthm .grp>summary,html.hasthm .tabs{background:color-mix(in srgb,var(--card) 58%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.banner{display:flex;align-items:center;gap:12px}.banner .em{font-size:34px;line-height:1}.banner b{display:block;font-size:16px}.banner small{color:var(--mute)}
+#bgl{position:fixed;top:-30px;left:-30px;right:-30px;bottom:-30px;z-index:-1;background-size:cover;background-position:center;display:none}
+#bgd{position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;display:none}
+/* có hình nền: nền body trong suốt (nền body đặc sẽ vẽ đè lên lớp z-index âm), màu nền chuyển sang html */
+html.hasbg{background:var(--bg)}
+body.hasbg{background:transparent!important}
 body.hasbg #bgl,body.hasbg #bgd{display:block}
 body.hasbg .card,body.hasbg .grp>summary,body.hasbg .tabs{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 :root[data-theme=dark] body{background:radial-gradient(1200px 600px at 50% -200px,#1b1f45 0%,var(--bg) 60%) fixed}
@@ -202,10 +223,11 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
   <span id="conn" class="dot" title="Kết nối với loa"></span>
 </header>
 
-<div id="bgl"></div><div id="bgd"></div>
+<div id="thm" aria-hidden="true"></div><div id="bgl"></div><div id="bgd"></div>
 <main>
 <!-- ================= TRỢ LÝ ================= -->
 <section id="tab-home" class="tab on">
+  <div id="thmBanner" class="card banner hidden"><span class="em" id="thmEm"></span><span><b id="thmTitle"></b><small id="thmSub"></small></span></div>
   <div id="actCard" class="card act hidden">
     <h3 style="color:#fff;justify-content:center;margin-bottom:2px">Kích hoạt trợ lý Xiaozhi</h3>
     <p style="text-align:center">Vào <a href="https://xiaozhi.me" target="_blank" rel="noopener">xiaozhi.me</a> → đăng nhập → thêm thiết bị → nhập mã:</p>
@@ -596,6 +618,10 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
   <details class="grp" id="g-look"><summary><span><b>Giao diện</b><small>Hình nền ảnh hoặc ảnh động, độ mờ, độ tối</small></span></summary><div class="grpb">
   <div class="card" id="grp-bg">
     <h3>Hình nền trang điều khiển</h3>
+    <label class="f">Trang trí theo mùa</label>
+    <select id="bgTheme" onchange="CFG.bgTheme=this.value;thmApply()"><option value="auto">Tự động theo mùa (Giáng sinh, Tết, Trung thu)</option><option value="xmas">Giáng sinh</option>
+      <option value="tet">Tết</option><option value="moon">Trung thu</option><option value="stars">Bầu trời sao</option><option value="none">Không trang trí</option></select>
+    <label class="f">Ảnh của bạn (đè lên trang trí)</label>
     <div class="row"><label class="btn ghost" style="cursor:pointer">Chọn ảnh hoặc ảnh động (GIF)…<input type="file" accept="image/*" style="display:none" onchange="bgUp(this)"></label>
       <button class="btn ghost hidden" id="bgDel" onclick="bgRemove()">Bỏ hình nền</button></div>
     <small class="mute" id="bgSt" style="display:block;margin-top:6px">JPG, PNG, WebP hoặc GIF động, tối đa 12 MB. Ảnh lưu trên loa nên mọi điện thoại mở trang đều thấy.</small>
@@ -666,7 +692,7 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim'];
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme'];
 var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -836,15 +862,53 @@ function tmAdd(){var t=v('tmText');if(!t){$('tmText').focus();return}
 function tmQuick(t){$('tmText').value=t;tmAdd()}
 function tmDel(id){api('timers',{action:'cancel',id:id}).then(function(j){if(j.ok){toast('Đã hủy');st()}})}
 
+/* ---------- trang trí theo mùa ---------- */
+var THM={
+  xmas:{em:'🎄',t:'Chúc mừng Giáng sinh',s:'Merry Christmas · Mùa đông an lành',sky:'linear-gradient(160deg,#0b1f3a 0%,#123a5a 45%,#0f4d3a 100%)',
+    pt:['❄','❅','•'],ptc:'#fff',dec:[['🎄','left:-10px;bottom:70px;font-size:150px'],['🎁','right:8px;bottom:84px;font-size:64px'],['🎁','right:70px;bottom:80px;font-size:44px'],
+      ['🔔','right:24px;top:118px;font-size:46px','sw'],['⭐','left:46px;bottom:228px;font-size:30px'],['🧦','left:18px;top:128px;font-size:40px','sw'],['☃️','left:50%;bottom:76px;font-size:54px;margin-left:-27px;opacity:.85']],gar:1},
+  tet:{em:'🧧',t:'Chúc mừng năm mới',s:'An khang thịnh vượng · Vạn sự như ý',sky:'linear-gradient(160deg,#5a0c0c 0%,#9b1c1c 50%,#c2410c 100%)',
+    pt:['🌸','🌼','✿'],ptc:'#ffd1dc',dec:[['🏮','left:14px;top:0;font-size:58px','sw'],['🏮','right:18px;top:0;font-size:50px','sw'],['🌼','left:-6px;bottom:80px;font-size:110px'],
+      ['🧧','right:14px;bottom:86px;font-size:56px'],['🎆','right:40px;top:120px;font-size:52px;opacity:.85']]},
+  moon:{em:'🏮',t:'Trung thu vui vẻ',s:'Trăng rằm sáng tỏ · Đoàn viên ấm áp',sky:'linear-gradient(180deg,#0a1030 0%,#1b1f4a 60%,#2a2160 100%)',
+    pt:null,moon:1,dec:[['🏮','left:16px;top:0;font-size:56px','sw'],['🏮','left:80px;top:0;font-size:40px','sw'],['🐇','right:22px;bottom:84px;font-size:58px'],['🥮','left:18px;bottom:84px;font-size:52px']]},
+  stars:{em:'✨',t:'',s:'',sky:'radial-gradient(1200px 700px at 50% 0%,#1e2a5a 0%,#0b1020 70%)',pt:null}};
+function thmPick(v){if(v&&v!=='auto')return v;var d=new Date(),m=d.getMonth()+1,day=d.getDate();
+  if(m===12||(m===1&&day<=6))return'xmas';if((m===1&&day>=20)||(m===2&&day<=25))return'tet';if(m===9||(m===10&&day<=10))return'moon';return'none'}
+function thmApply(){var id=thmPick(CFG.bgTheme||'auto'),t=THM[id],box=$('thm');
+  document.documentElement.classList.toggle('hasthm',!!t);$('thmBanner').classList.toggle('hidden',!t||!t.t);
+  if(!t){box.innerHTML='';box._id='';return}
+  if(t.t){$('thmEm').textContent=t.em;$('thmTitle').textContent=t.t;$('thmSub').textContent=t.s}
+  if(box._id===id)return;box._id=id;
+  var h='<div class="sky" style="background:'+t.sky+'"></div>',W=window.innerWidth,i;
+  for(i=0;i<40;i++){var x=Math.random()*100,y=Math.random()*70,z=1+Math.random()*2;h+='<i class="tw" style="left:'+x+'%;top:'+y+'%;width:'+z+'px;height:'+z+'px;animation-delay:'+(Math.random()*3).toFixed(2)+'s"></i>'}
+  if(t.moon)h+='<div class="moon" style="right:28px;top:96px;width:110px;height:110px"></div>';
+  if(t.gar){h+='<div class="gar">';var C=['#ef4444','#facc15','#22c55e','#3b82f6','#f472b6'];
+    for(i=0;i<14;i++){var px=4+i*7,py=58+Math.sin(i/13*Math.PI)*56;h+='<i style="left:'+px+'%;top:'+py.toFixed(0)+'px;background:'+C[i%5]+';box-shadow:0 0 8px '+C[i%5]+';animation-delay:'+(i%5*0.3)+'s"></i>'}h+='</div>'}
+  (t.dec||[]).forEach(function(d){h+='<span class="dec'+(d[2]?' '+d[2]:'')+'" style="'+d[1]+'">'+d[0]+'</span>'});
+  if(t.pt)for(i=0;i<(W<600?26:44);i++){var s=10+Math.random()*16;h+='<span class="pt" style="left:'+(Math.random()*100).toFixed(1)+'%;font-size:'+s.toFixed(0)+'px;color:'+t.ptc+
+    ';animation-duration:'+(8+Math.random()*10).toFixed(1)+'s;animation-delay:-'+(Math.random()*18).toFixed(1)+'s;--dx:'+(Math.random()*80-40).toFixed(0)+'px">'+t.pt[i%t.pt.length]+'</span>'}
+  box.innerHTML=h}
+
 /* ---------- hình nền ---------- */
-function bgApply(){var on=CFG.bgImage&&CFG.bgImage!=='0';document.body.classList.toggle('hasbg',!!on);$('bgDel').classList.toggle('hidden',!on);
+function bgApply(){var on=CFG.bgImage&&CFG.bgImage!=='0';document.body.classList.toggle('hasbg',!!on);document.documentElement.classList.toggle('hasbg',!!on);$('bgDel').classList.toggle('hidden',!on);
   if(!on)return;var l=$('bgl'),u='url("/bg?v='+encodeURIComponent(CFG.bgImage)+'")';if(l._u!==u){l.style.backgroundImage=u;l._u=u}
   l.style.filter='blur('+(+$('bgBlur').value||0)+'px)';$('bgd').style.background='rgba(0,0,0,'+((+$('bgDim').value||0)/100)+')'}
-function bgUp(inp){var f=inp.files[0];if(!f)return;if(f.size>12<<20){toast('Ảnh quá lớn (tối đa 12 MB)',true);return}
-  $('bgSt').textContent='Đang tải lên '+f.name+'…';
+/* Ảnh tĩnh: thu nhỏ còn tối đa 1920 px và đổi sang JPG ngay trên điện thoại (ảnh HEIC của iPhone, ảnh 10 MB… đều được).
+   Ảnh động GIF: gửi nguyên file để giữ chuyển động. */
+function bgPrep(f){return new Promise(function(ok){
+  if(/gif$/i.test(f.type)||/\.gif$/i.test(f.name)){ok(f);return}
+  var u=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){try{var k=Math.min(1,1920/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+      c.toBlob(function(b){ok(b||f)},'image/jpeg',0.85)}catch(e){ok(f)}};
+  im.onerror=function(){URL.revokeObjectURL(u);ok(f)};im.src=u})}
+function bgUp(inp){var f0=inp.files[0];if(!f0)return;$('bgSt').textContent='Đang xử lý '+f0.name+'…';
+  bgPrep(f0).then(function(f){if(f.size>12<<20){toast('Ảnh quá lớn (tối đa 12 MB)',true);$('bgSt').textContent='Ảnh quá lớn (tối đa 12 MB)';return}
+  $('bgSt').textContent='Đang tải lên '+f0.name+'…';var name=f0.name;
   fetch('/api/bgupload',{method:'POST',body:f}).then(function(r){return r.json()}).then(function(j){inp.value='';
     if(j.ok===false){toast(j.error,true);$('bgSt').textContent=j.error;return}
-    CFG.bgImage=j.bgImage;bgApply();$('bgSt').textContent='Đã đặt “'+f.name+'” làm hình nền';toast('Đã đổi hình nền')}).catch(function(){toast('Không tải lên được',true)})}
+    CFG.bgImage=j.bgImage;bgApply();$('bgSt').textContent='Đã đặt “'+name+'” làm hình nền';toast('Đã đổi hình nền')}).catch(function(){toast('Không tải lên được',true)})})}
 function bgRemove(){fetch('/api/bgupload',{method:'POST',body:''}).then(function(r){return r.json()}).then(function(j){if(j.ok!==false){CFG.bgImage='0';bgApply();toast('Đã bỏ hình nền')}})}
 
 /* ---------- chỉnh âm ---------- */
@@ -900,7 +964,7 @@ function fill(j){CFG=j;F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
   $('nightVolMaxV').textContent=$('nightVolMax').value+'%';$('eqBassV').textContent=Math.round($('eqBass').value/10)+'%';
-  bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
+  thmApply();bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
   $('alarmVolV').textContent=+$('alarmVol').value?$('alarmVol').value+'%':'theo âm lượng hiện tại';
   drawModes();drawConf();drawLed();setDirty(false)}
 function collect(){var o={};F.forEach(function(k){
