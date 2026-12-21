@@ -1,9 +1,9 @@
 {
- "versionCode": 22,
- "versionName": "2.2",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/c9a4709d157c57d78cbb98cb75c6625189295a54/XLUC-R1-2.2.apk",
- "sha256": "ab115c7aa7b674ed7c20be31ac92c0f6ef1c5f794f0a28ec8a907e66c22343c3",
- "size": 9717102,
- "notes": "Phát tiếp sau mất điện; hỏi nhanh: mấy giờ rồi, âm lịch, còn bao nhiêu ngày đến Tết, đọc tin tức; ban đêm tự nhỏ tiếng; báo thức nhạc to dần; phát từ điện thoại qua DLNA; loa Bluetooth; Home Assistant (giọng nói + MQTT); tự phục hồi khi treo.",
- "source": "f1041687687e27cfa8fa94af00c584a8edc68df1"
+ "versionCode": 23,
+ "versionName": "2.3",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/e61d3ee20f0fd40400840931029fd3b79bd1e610/XLUC-R1-2.3.apk",
+ "sha256": "5ab59c84c969584c502447d9eac953b92d1369d067c6a2b7cef29b654cf4caf8",
+ "size": 9725294,
+ "notes": "Sửa địa chỉ IP loa hiện sai; AI miễn phí tự tìm trên mạng; âm báo khi kết thúc hội thoại (sau khi chào tạm biệt); chỉnh âm EQ.",
+ "source": "d50f58bdf2ae9a1dabde37725cfc09c854460839"
 }
