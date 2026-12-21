@@ -1,9 +1,9 @@
 {
- "versionCode": 29,
- "versionName": "2.5.3",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/eb1da510a8b1e3276db2509fc336c1d55e9f1b4c/XLUC-R1-2.5.3.apk",
- "sha256": "e1ec0be48c9e1a7876338c75ec9f5f50085b05fb08c401b0051d3834f11b50f2",
+ "versionCode": 30,
+ "versionName": "2.5.4",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/2ebf5a0b1c9bb80ad81abd5e5b0b366c50cae810/XLUC-R1-2.5.4.apk",
+ "sha256": "931f51785a2fb3299c8f7ef45c241018987d287d1834e99f3a983ff23dd7917f",
  "size": 9754093,
- "notes": "Tự tìm trên mạng cho câu hỏi tin mới (giá vàng, kết quả bóng đá...) ở chế độ Xiaozhi; AI tóm tắt kết quả.",
- "source": "79455a2fcaac548aa070c934759f3eac24dcd153"
+ "notes": "Loa ơi nhạy hơn (tự khuếch đại mic); bấm nút khi đang trò chuyện là tạm dừng.",
+ "source": "ed1d3fbe9f66f580d8005fc8b24de43bc6eda8aa"
 }
