@@ -1,9 +1,9 @@
 {
- "versionCode": 20,
- "versionName": "2.0.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/57e643228af98c3baddc092f64e0f802fbcca227/XLUC-R1-2.0.1.apk",
- "sha256": "0009e42a9c0c7d27285fe24107eabb042ea5265f2b77702f7162b668f2055e88",
- "size": 9655662,
- "notes": "Sửa lỗi OTA báo thành công nhưng vẫn là bản cũ",
- "source": "b562ecdf850eb191c51eb3c9b19ce4d0cfbc833a"
+ "versionCode": 21,
+ "versionName": "2.1",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/5e54e75e5985437b6bfdfaa27192012d8131b386/XLUC-R1-2.1.apk",
+ "sha256": "e06efed1b316ba14b6c474263c52350b56e089262becd09ecdbcc699cbd03eb0",
+ "size": 9680238,
+ "notes": "Hẹn giờ, báo thức, nhắc việc (nói: hẹn giờ 10 phút, báo thức 6 giờ sáng, tắt nhạc sau 30 phút); bài yêu thích (thích bài này, mở nhạc yêu thích); thời tiết (thời tiết hôm nay, ngày mai có mưa không); nhật ký lỗi lưu lại, tải file nhật ký.",
+ "source": "a84788f916c2e28f831a6999ffd1744b486485f1"
 }
