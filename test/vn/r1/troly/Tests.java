@@ -213,6 +213,30 @@ public class Tests {
         eq("cầu vồng bước 0", "500", LedFx.code("rainbow", "502", false, 0, 3000, "504", "309"));
         eq("cầu vồng bước 2", "501", LedFx.code("rainbow", "502", false, 6500, 3000, "504", "309"));
         eq("cầu vồng quay vòng", "500", LedFx.code("rainbow", "502", false, 18000, 3000, "504", "309"));
+        { // hiệu ứng dải màu mới: luôn ra mã màu hợp lệ, có đổi màu theo thời gian
+            String valid = "500|252|501|255|502|253|202|504";
+            for (String m : new String[]{"rainbowfast","pingpong","aurora","ocean","sunset","forest","candy","xmas","tet","ambulance","heart","strobe","fire","disco","fireworks","beat","rainbowrim"}) {
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                boolean ok = true;
+                for (long t = 0; t < 60000; t += 137) { String c = LedFx.code(m, "500", "502", true, t, 3000, "504", "309", "309"); seen.add(c); if (!c.matches(valid)) ok = false; }
+                eq("hiệu ứng " + m + " mã hợp lệ", true, ok);
+                eq("hiệu ứng " + m + " có đổi màu", true, seen.size() >= 2);
+            }
+            eq("viền tắt khi rimOn=false", "505", LedFx.rim("strobe", false, "500", true, 0, 3000));
+            eq("viền bật với hiệu ứng thường", "503", LedFx.rim("rainbow", true, "500", true, 0, 3000));
+            eq("viền chớp cùng đế (strobe tắt)", "505", LedFx.rim("strobe", true, "504", true, 0, 3000));
+            eq("viền beat lúc không phát nhạc", "503", LedFx.rim("beat", true, "500", false, 0, 3000));
+            java.util.Set<String> rr = new java.util.HashSet<>();
+            for (long t = 0; t < 10000; t += 100) rr.add(LedFx.rim("rainbowrim", true, "500", false, t, 3000));
+            eq("viền cầu vồng chớp", 2, rr.size());
+        }
+        { // âm báo thức tự tạo: đủ dài, không câm
+            for (short[] p : new short[][]{Speaker.digitalPcm(22050), Speaker.bellPcm(22050), Speaker.softPcm(22050)}) {
+                int mx = 0; for (short v : p) mx = Math.max(mx, Math.abs(v));
+                eq("âm báo dài ≥ 2 giây", true, p.length >= 2 * 22050);
+                eq("âm báo có tiếng", true, mx > 3000);
+            }
+        }
         eq("nhấp nháy: sáng", "253", LedFx.code("blink", "253", false, 1000, 3000, "504", "309"));
         eq("nhấp nháy: tắt", "504", LedFx.code("blink", "253", false, 4000, 3000, "504", "309"));
         eq("theo nhạc lúc không phát: màu đã chọn", "252", LedFx.code("music", "252", false, 4000, 3000, "504", "309"));

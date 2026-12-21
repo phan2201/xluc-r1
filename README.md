@@ -1,7 +1,21 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.7.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.8.
+
+### Bản 2.8 — đèn và báo thức
+
+- **17 hiệu ứng đèn mới** (Cài đặt → Đèn LED): dải màu cầu vồng nhanh / qua lại, cực quang, biển xanh, hoàng hôn, rừng xanh,
+  kẹo ngọt, Giáng sinh, Tết, lửa, xe cứu thương, vũ trường, pháo hoa, theo nhịp nhạc, cầu vồng + viền chớp, nhịp tim, chớp nháy.
+  Nhiều hiệu ứng cho viền chớp theo nhịp. Đèn đế R1 chỉ sáng một màu một lúc nên “dải màu” là các màu chạy nối tiếp nhau.
+- **Độ sáng đèn** (thử nghiệm): thanh kéo 10–100 %; nút “Dò xem loa có chỉnh được không” kiểm tra đèn của loa có nhận độ sáng không.
+- **Âm thanh báo thức**: chọn Ting-tong, chuông đồng ngân, đồng hồ điện tử, nhẹ nhàng (đàn hạc), hoặc **tải file của bạn**
+  (mp3, m4a, wav… tối đa 15 MB, phát tối đa 30 giây mỗi lần kêu); nút “Nghe thử trên loa”.
+
+### Bản 2.7.1
+
+- **Màu chủ đạo**: tím, xanh dương, xanh ngọc, xanh lá, cam, hồng (Cài đặt → Giao diện); lưu trên loa, mọi điện thoại cùng màu.
+- **Xem trước đèn LED**: hình chiếc loa R1 trong mục Đèn LED, đèn đế và viền sáng đổi theo đúng chế độ / màu / tốc độ đang chọn.
 
 ### Bản 2.7 — giao diện mới
 

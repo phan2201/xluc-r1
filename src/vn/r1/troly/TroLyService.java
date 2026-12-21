@@ -525,12 +525,14 @@ public class TroLyService extends Service {
                 } else {
                     boolean night = cfg.b("rgbNight") && LedFx.night(java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY),
                             (int) parseD(cfg.s("rgbNightFrom"), 22), (int) parseD(cfg.s("rgbNightTo"), 6));
-                    String rim = cfg.b("rimOn") && !night ? LedFx.RIM_ON : LedFx.RIM_OFF;
+                    long nowMs = System.currentTimeMillis(), stepMs = (long) (Math.max(0.3, parseD(cfg.s("rgbSpeed"), 3)) * 1000);
                     String rgb = night ? LedFx.RGB_OFF : LedFx.code(cfg.s("rgbMode"), cfg.s("rgbColor"), cfg.s("rgbColor2"), player.isPlaying(),
-                            System.currentTimeMillis(), (long) (Math.max(0.3, parseD(cfg.s("rgbSpeed"), 3)) * 1000),
-                            cfg.s("ledIdle"), cfg.s("ledMusic"), cfg.s("rgbFw"));
+                            nowMs, stepMs, cfg.s("ledIdle"), cfg.s("ledMusic"), cfg.s("rgbFw"));
+                    String rim = LedFx.rim(cfg.s("rgbMode"), cfg.b("rimOn") && !night, rgb, player.isPlaying(), nowMs, stepMs);
+                    boolean changed = !rim.equals(lastRim) || !rgb.equals(lastRgb);
                     if (!rim.equals(lastRim)) led.show(rim + "," + rgb, true);     // mã viền có thể làm tắt đèn đế: gửi viền trước
                     else if (!rgb.equals(lastRgb)) led.show(rgb, true);
+                    if (changed) brightLater();
                     lastRim = rim;
                     lastRgb = rgb;
                 }
@@ -710,6 +712,42 @@ public class TroLyService extends Service {
             } catch (InterruptedException ignored) {
             } finally { ledScanning = false; ledScanCode = ""; led.forget(); }
         } }, "led-scan").start();
+    }
+
+    // ------------------------------------------------------------------ độ sáng đèn (thử nghiệm)
+    // Mã đèn của loa (msgcenter) không có độ sáng. Thử cách khác: nếu loa có đèn trong /sys/class/leds thì dùng quyền root
+    // hạ độ sáng các đèn đang sáng sau mỗi lần đổi màu.
+
+    volatile String brightInfo = "";
+    private volatile long brightAt = 0;
+    private volatile boolean brightBusy = false;
+
+    static String brightScript(int pct) {
+        return "for d in /sys/class/leds/*; do m=$(cat $d/max_brightness 2>/dev/null); b=$(cat $d/brightness 2>/dev/null); "
+                + "[ -n \"$m\" ] && [ -n \"$b\" ] && [ \"$b\" -gt 0 ] && echo $(( (m*" + pct + "+99)/100 )) > $d/brightness; done";
+    }
+
+    /** Dò các đèn điều khiển được (Cài đặt → Đèn LED → Dò độ sáng). */
+    String probeBright() {
+        try {
+            String out = Root.run("ls /sys/class/leds 2>&1; for d in /sys/class/leds/*; do echo \"$(basename $d): $(cat $d/brightness 2>/dev/null)/$(cat $d/max_brightness 2>/dev/null)\"; done", 10000).trim();
+            brightInfo = out.isEmpty() || out.contains("No such file") ? "Loa không có đèn chỉnh độ sáng được (không thấy /sys/class/leds)" : out;
+        } catch (Throwable e) { brightInfo = "Không dò được: " + e.getMessage(); }
+        L.i("Đèn (độ sáng): " + brightInfo.replace('\n', ' '));
+        return brightInfo;
+    }
+
+    /** Sau khi đổi màu: hạ độ sáng (nếu đặt dưới 100%), tối đa 1 lần / 0,7 giây. */
+    private void brightLater() {
+        final int pct = Math.max(5, Math.min(100, cfg.i("ledBright")));
+        if (pct >= 100 || brightBusy || System.currentTimeMillis() - brightAt < 700) return;
+        brightBusy = true;
+        brightAt = System.currentTimeMillis();
+        new Thread(new Runnable() { @Override public void run() {
+            try { Thread.sleep(120); Root.run(brightScript(pct), 5000); }
+            catch (Throwable e) { L.i("Không hạ được độ sáng đèn: " + e.getMessage()); }
+            finally { brightBusy = false; }
+        } }, "led-bright").start();
     }
 
     /** Lệnh đèn bằng giọng nói. */
@@ -1158,7 +1196,7 @@ public class TroLyService extends Service {
                     for (int i = 0; i < times && ringing; i++) {
                         if (i > 0) Thread.sleep(Timers.ALARM.equals(e.kind) ? 8000 : 3000);
                         if (!ringing) break;
-                        speaker.chime();
+                        speaker.alarmSound();
                         if (ringing) speaker.say(msg);
                     }
                 } catch (InterruptedException ignored) {

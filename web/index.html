@@ -8,7 +8,7 @@
 <title>XLUC R1</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='lgX' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='.55' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='48' height='48' rx='14' fill='url(%23lgX)'/%3E%3Cpath d='M11.5 18.5a10 10 0 0 0 0 11M36.5 18.5a10 10 0 0 1 0 11' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M7 15a15.5 15.5 0 0 0 0 18M41 15a15.5 15.5 0 0 1 0 18' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' opacity='.45'/%3E%3Crect x='17' y='10' width='14' height='28' rx='7' fill='%23fff'/%3E%3Crect x='20' y='14' width='8' height='2.8' rx='1.4' fill='%2322d3ee'/%3E%3Ccircle cx='24' cy='28.5' r='3.6' fill='none' stroke='%236366f1' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='lgX' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='.55' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='48' height='48' rx='14' fill='url(%23lgX)'/%3E%3Cpath d='M11.5 18.5a10 10 0 0 0 0 11M36.5 18.5a10 10 0 0 1 0 11' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M7 15a15.5 15.5 0 0 0 0 18M41 15a15.5 15.5 0 0 1 0 18' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' opacity='.45'/%3E%3Crect x='17' y='10' width='14' height='28' rx='7' fill='%23fff'/%3E%3Crect x='20' y='14' width='8' height='2.8' rx='1.4' fill='%2322d3ee'/%3E%3Ccircle cx='24' cy='28.5' r='3.6' fill='none' stroke='%236366f1' stroke-width='2'/%3E%3C/svg%3E">
-<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'dark')}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'dark');document.documentElement.setAttribute('data-accent',localStorage.getItem('accent')||'violet')}catch(e){}</script>
 <style>
 :root{--bg:#f3f4f8;--card:#fff;--fg:#151826;--mute:#6b7185;--line:#e6e8ef;--acc:#4338ca;--acc2:#6366f1;--accbg:#eef0ff;
 --ok:#16a34a;--warn:#d97706;--bad:#dc2626;--shadow:0 1px 2px rgba(20,24,40,.06),0 4px 16px rgba(20,24,40,.05);--r:18px}
@@ -273,6 +273,28 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
   .npbar{max-width:680px}
   .sfind{top:72px}
 }
+
+/* ---------- màu chủ đạo ---------- */
+:root[data-accent=blue]{--acc:#1d4ed8;--acc2:#3b82f6;--accbg:#e8f0ff}
+:root[data-theme=dark][data-accent=blue]{--acc:#60a5fa;--acc2:#93c5fd;--accbg:#14223f}
+:root[data-accent=green]{--acc:#047857;--acc2:#10b981;--accbg:#e3f7ee}
+:root[data-theme=dark][data-accent=green]{--acc:#34d399;--acc2:#6ee7b7;--accbg:#11291f}
+:root[data-accent=orange]{--acc:#c2410c;--acc2:#f97316;--accbg:#fff0e6}
+:root[data-theme=dark][data-accent=orange]{--acc:#fb923c;--acc2:#fdba74;--accbg:#2d1c10}
+:root[data-accent=pink]{--acc:#be185d;--acc2:#ec4899;--accbg:#fde8f1}
+:root[data-theme=dark][data-accent=pink]{--acc:#f472b6;--acc2:#f9a8d4;--accbg:#2c1424}
+:root[data-accent=teal]{--acc:#0e7490;--acc2:#06b6d4;--accbg:#e0f7fb}
+:root[data-theme=dark][data-accent=teal]{--acc:#22d3ee;--acc2:#67e8f9;--accbg:#0f2a31}
+.accs{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.accs button{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.accs button.sel{border-color:var(--fg)}
+.act{background:linear-gradient(135deg,var(--acc),var(--acc2))}
+/* ---------- xem trước đèn LED ---------- */
+#tab-set .card,#tab-set details.grp{scroll-margin-top:136px}
+.ledpv{display:flex;align-items:center;gap:16px;margin:4px 0 8px}
+.ledpv svg{width:96px;height:132px;flex:none}
+.ledpv small{color:var(--mute);display:block}
+#lpBase,#lpRim{transition:fill .35s,opacity .35s}
 </style>
 </head>
 <body>
@@ -560,6 +582,24 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
   <details class="grp" id="g-led"><summary><span><b>Đèn LED</b><small>Màu, hiệu ứng, đèn ban đêm</small></span></summary><div class="grpb">
   <div class="card" id="grp-led">
     <h3>Đèn LED</h3>
+    <div class="ledpv">
+      <svg viewBox="0 0 96 132" aria-label="Xem trước đèn trên loa">
+        <defs>
+          <linearGradient id="lpBody" x1="0" x2="1"><stop offset="0" stop-color="#2a2f3d"/><stop offset=".5" stop-color="#4a5163"/><stop offset="1" stop-color="#23283a"/></linearGradient>
+          <filter id="lpGlow" x="-60%" y="-200%" width="220%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
+          <filter id="lpGlow2" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="2.2"/></filter>
+        </defs>
+        <ellipse id="lpBaseGlow" cx="48" cy="118" rx="40" ry="8" fill="#000" opacity="0" filter="url(#lpGlow)"/>
+        <rect x="22" y="12" width="52" height="104" rx="10" fill="url(#lpBody)"/>
+        <g opacity=".22" stroke="#cbd5e1" stroke-width=".8">
+          <path d="M26 40h44M26 46h44M26 52h44M26 58h44M26 64h44M26 70h44M26 76h44M26 82h44M26 88h44M26 94h44"/></g>
+        <ellipse cx="48" cy="13" rx="26" ry="6" fill="#3a4052"/>
+        <ellipse id="lpRim" cx="48" cy="13" rx="24" ry="5" fill="none" stroke="#e0f2fe" stroke-width="2.6" opacity="0" filter="url(#lpGlow2)"/>
+        <circle cx="48" cy="13" r="3.2" fill="#1e2230"/>
+        <rect id="lpBase" x="22" y="108" width="52" height="7" rx="3.5" fill="#111" />
+      </svg>
+      <span><b id="lpTitle">Đèn đế: …</b><small id="lpSub">Xem trước — đổi cài đặt bên dưới là hình đổi theo</small></span>
+    </div>
     <div class="sw" style="border-top:0;padding-top:0"><span>Bật đèn<small id="ledSt">Đổi là áp dụng ngay trên loa</small></span><label class="toggle"><input type="checkbox" id="ledOn" onchange="ledSet({ledOn:String(this.checked)})"><i></i></label></div>
     <input type="hidden" id="rgbMode"><input type="hidden" id="rgbColor"><input type="hidden" id="rgbColor2">
     <div class="seg" id="ledSeg" style="margin-top:10px">
@@ -581,6 +621,29 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
       <button class="chip" data-m="police" onclick="ledSet({rgbMode:'police'})">Cảnh sát<small>Đỏ / xanh nhanh</small></button>
       <button class="chip" data-m="fw" onclick="ledSet({rgbMode:'fw'})">Hiệu ứng có sẵn<small>Loa tự chạy theo mã</small></button>
       <button class="chip" data-m="off" onclick="ledSet({rgbMode:'off'})">Tắt đèn đế<small>Chỉ còn viền</small></button>
+    </div>
+    <label class="f">Hiệu ứng nhiều màu</label>
+    <div class="chips" id="rgbModes2">
+      <button class="chip" data-m="rainbowfast" onclick="ledSet({rgbMode:'rainbowfast'})">🌈 Cầu vồng nhanh<small>6 màu chạy nhanh</small></button>
+      <button class="chip" data-m="pingpong" onclick="ledSet({rgbMode:'pingpong'})">↔️ Cầu vồng qua lại<small>Đỏ → tím → đỏ</small></button>
+      <button class="chip" data-m="rainbowrim" onclick="ledSet({rgbMode:'rainbowrim'})">💫 Cầu vồng + viền<small>Viền chớp theo nhịp</small></button>
+      <button class="chip" data-m="aurora" onclick="ledSet({rgbMode:'aurora'})">🌌 Cực quang<small>Lá · ngọc · dương · tím</small></button>
+      <button class="chip" data-m="ocean" onclick="ledSet({rgbMode:'ocean'})">🌊 Biển xanh<small>Dương · ngọc · lá</small></button>
+      <button class="chip" data-m="sunset" onclick="ledSet({rgbMode:'sunset'})">🌅 Hoàng hôn<small>Cam · đỏ · tím</small></button>
+      <button class="chip" data-m="forest" onclick="ledSet({rgbMode:'forest'})">🌲 Rừng xanh<small>Lá · ngọc · trắng</small></button>
+      <button class="chip" data-m="candy" onclick="ledSet({rgbMode:'candy'})">🍬 Kẹo ngọt<small>Tím · ngọc · trắng · cam</small></button>
+      <button class="chip" data-m="fire" onclick="ledSet({rgbMode:'fire'})">🔥 Ngọn lửa<small>Đỏ · cam bập bùng</small></button>
+      <button class="chip" data-m="fireworks" onclick="ledSet({rgbMode:'fireworks'})">🎆 Pháo hoa<small>Bùng màu rồi tắt</small></button>
+      <button class="chip" data-m="disco" onclick="ledSet({rgbMode:'disco'})">🪩 Sàn nhảy<small>Màu ngẫu nhiên rất nhanh</small></button>
+      <button class="chip" data-m="beat" onclick="ledSet({rgbMode:'beat'})">🥁 Nhảy theo nhạc<small>Có nhạc thì nháy mạnh</small></button>
+      <button class="chip" data-m="xmas" onclick="ledSet({rgbMode:'xmas'})">🎄 Giáng sinh<small>Đỏ · xanh lá · trắng</small></button>
+      <button class="chip" data-m="tet" onclick="ledSet({rgbMode:'tet'})">🧧 Tết<small>Đỏ · cam · trắng</small></button>
+      <button class="chip" data-m="ambulance" onclick="ledSet({rgbMode:'ambulance'})">🚑 Cấp cứu<small>Đỏ / trắng nhanh</small></button>
+    </div>
+    <label class="f">Hiệu ứng một màu (dùng màu đã chọn)</label>
+    <div class="chips" id="rgbModes3">
+      <button class="chip" data-m="heart" onclick="ledSet({rgbMode:'heart'})">💓 Nhịp tim<small>Đập 2 nhịp rồi nghỉ</small></button>
+      <button class="chip" data-m="strobe" onclick="ledSet({rgbMode:'strobe'})">⚡ Chớp nhanh<small>Bật / tắt rất nhanh</small></button>
     </div>
     <div id="rowColor"><label class="f">Màu</label>
     <div class="chips cols" id="rgbColors">
@@ -606,6 +669,10 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
       <div class="row"><input id="rgbFw" list="ledList" placeholder="ví dụ 309"><button class="btn ghost" onclick="ledSet({rgbFw:v('rgbFw'),rgbMode:'fw'})">Dùng mã này</button></div></div>
     <label class="f">Tốc độ: đổi màu sau <b id="spdV">3</b> giây</label>
     <div class="vol"><small class="mute">Nhanh</small><input id="rgbSpeed" type="range" min="1" max="10" step="1" oninput="$('spdV').textContent=this.value" onchange="ledSet({rgbSpeed:this.value})"><small class="mute">Chậm</small></div>
+    <label class="f">Độ sáng (thử nghiệm): <b id="ledBrightV"></b></label>
+    <div class="vol"><small class="mute">Tối</small><input id="ledBright" type="range" min="5" max="100" step="5" oninput="$('ledBrightV').textContent=this.value+'%'" onchange="ledSet({ledBright:this.value})"><small class="mute">Sáng</small></div>
+    <div class="row" style="margin-top:6px"><button class="btn ghost sm" onclick="brightProbe()">Dò xem loa có chỉnh được không</button></div>
+    <small class="mute" id="brightInfo" style="display:block;margin-top:6px;white-space:pre-wrap">Mã đèn của R1 không có độ sáng; app thử hạ độ sáng bằng quyền root của loa (nếu loa có). Kéo dưới 100% rồi xem đèn có dịu đi không.</small>
     <small class="mute">Nói: “đèn màu đỏ”, “đổi đèn sang xanh lá”, “đèn cầu vồng”, “đèn nhấp nháy”, “đèn theo nhạc”, “bật đèn”, “tắt đèn”.
       Phần cứng R1 chỉ có 7 màu đèn đế, không chỉnh được độ sáng từng màu.</small>
     </div>
@@ -637,6 +704,12 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
     <label class="f">Âm lượng khi báo thức, hết giờ, nhắc việc: <b id="alarmVolV"></b></label>
     <input id="alarmVol" type="range" min="0" max="100" step="5" style="width:100%" oninput="$('alarmVolV').textContent=+this.value?this.value+'%':'theo âm lượng hiện tại'">
     <small class="mute" style="display:block;margin-top:6px">Riêng với âm lượng nghe nhạc: kêu xong loa trả lại âm lượng cũ. Kéo về 0 để dùng âm lượng hiện tại.</small>
+    <label class="f">Âm thanh báo thức</label>
+    <select id="alarmSound"><option value="chime">Ting-tong (mặc định)</option><option value="bell">Chuông đồng ngân</option><option value="digital">Đồng hồ điện tử bíp bíp</option>
+      <option value="soft">Nhẹ nhàng (đàn hạc)</option><option value="custom">File tự tải lên</option></select>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="alarmTest()">Nghe thử trên loa</button>
+      <label class="btn ghost" style="cursor:pointer">Tải file âm thanh…<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" style="display:none" onchange="alarmUp(this)"></label></div>
+    <small class="mute" id="alarmSndSt" style="display:block;margin-top:6px">Bài hát, tiếng chuông bạn thích (mp3, m4a, wav… tối đa 15 MB): loa phát tối đa 30 giây mỗi lần kêu. Muốn báo thức bằng nhạc trên mạng thì nói “báo thức 6 giờ sáng mở VOV”.</small>
   </div>
   <div class="card" id="grp-weather">
     <h3>Thời tiết &amp; giờ</h3>
@@ -704,7 +777,20 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
     <small class="mute">Chỉ chữ thường, số và dấu gạch ngang. Điện thoại Android cũ có thể chưa mở được tên .local — khi đó dùng IP.</small>
   </div>
   </div></details>
-  <details class="grp" id="g-look"><summary><span><b>Giao diện</b><small>Hình nền ảnh hoặc ảnh động, độ mờ, độ tối</small></span></summary><div class="grpb">
+  <details class="grp" id="g-look"><summary><span><b>Giao diện</b><small>Màu chủ đạo, trang trí theo mùa, hình nền</small></span></summary><div class="grpb">
+  <div class="card" id="grp-accent">
+    <h3>Màu chủ đạo</h3>
+    <div class="accs" id="accs">
+      <button data-a="violet" style="background:linear-gradient(135deg,#7c6cff,#a497ff)" title="Tím" aria-label="Tím"></button>
+      <button data-a="blue" style="background:linear-gradient(135deg,#3b82f6,#93c5fd)" title="Xanh dương" aria-label="Xanh dương"></button>
+      <button data-a="teal" style="background:linear-gradient(135deg,#06b6d4,#67e8f9)" title="Xanh ngọc" aria-label="Xanh ngọc"></button>
+      <button data-a="green" style="background:linear-gradient(135deg,#10b981,#6ee7b7)" title="Xanh lá" aria-label="Xanh lá"></button>
+      <button data-a="orange" style="background:linear-gradient(135deg,#f97316,#fdba74)" title="Cam" aria-label="Cam"></button>
+      <button data-a="pink" style="background:linear-gradient(135deg,#ec4899,#f9a8d4)" title="Hồng" aria-label="Hồng"></button>
+    </div>
+    <small class="mute" style="display:block;margin-top:8px">Lưu trên loa: mọi điện thoại mở trang đều thấy cùng màu. Đổi sáng / tối bằng nút mặt trăng ở góc trên.</small>
+  </div>
+
   <div class="card" id="grp-bg">
     <h3>Hình nền trang điều khiển</h3>
     <label class="f">Trang trí theo mùa</label>
@@ -799,7 +885,7 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain'];
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain','ledBright','alarmSound'];
 var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -1033,6 +1119,63 @@ function introDraw(){var b='',m=CFG.mode||'xiaozhi';
   $('introBody').innerHTML=b;$('introBack').classList.toggle('hidden',INTRO===0);$('introNext').textContent=INTRO===INTRO_N-1?'Bắt đầu dùng':'Tiếp';
   if(INTRO===3)api('wifi',{},true).then(function(j){var e=$('inWifi');if(e&&j.ok)e.textContent=(j.info&&j.info.ssid)||'chưa rõ'})}
 
+
+/* ---------- màu chủ đạo ---------- */
+function accApply(a){a=a||'violet';document.documentElement.setAttribute('data-accent',a);try{localStorage.setItem('accent',a)}catch(e){}
+  document.querySelectorAll('#accs button').forEach(function(b){b.classList.toggle('sel',b.getAttribute('data-a')===a)});
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#4338ca'}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#accs button');if(!b)return;var a=b.getAttribute('data-a');
+  accApply(a);api('config',{uiAccent:a}).then(function(j){if(j.ok!==false){CFG.uiAccent=a;toast('Đã đổi màu')}})});
+
+/* ---------- xem trước đèn LED (giống cách loa đổi mã đèn) ---------- */
+var LEDHEX={500:'#ef4444',252:'#f97316',501:'#22c55e',255:'#06b6d4',502:'#3b82f6',253:'#a855f7',202:'#f1f5f9'};
+var LEDNAME={500:'đỏ',252:'cam',501:'xanh lá',255:'xanh ngọc',502:'xanh dương',253:'tím',202:'trắng nhịp thở'};
+var RB=[500,252,501,255,502,253],WARM=[500,252,253],COOL=[502,255,501];
+function ledCode(now){var m=v('rgbMode')||CFG.rgbMode||'solid',c=+(v('rgbColor')||CFG.rgbColor||255),c2=+(v('rgbColor2')||CFG.rgbColor2||502);
+  var step=Math.max(300,(+($('rgbSpeed')&&$('rgbSpeed').value)||3)*1000),k=Math.floor(now/step);
+  switch(m){case'random':return RB[Math.floor(Math.abs(Math.sin(k*12.9898)*43758.5453))%RB.length];
+    case'alternate':return k%2?c2:c;case'police':return Math.floor(now/Math.max(300,step/6))%2?502:500;
+    case'warm':return WARM[k%3];case'cool':return COOL[k%3];case'fw':return RB[Math.floor(now/250)%RB.length];
+    case'off':return 504;case'rainbow':return RB[k%RB.length];case'blink':return k%2?504:c;
+    case'music':return S.music?RB[Math.floor(now/Math.max(300,step/3))%RB.length]:c;
+    case'rainbowfast':return sq(RB,now,step/3);case'pingpong':return sq([500,252,501,255,502,253,502,255,501,252],now,step);
+    case'aurora':return sq([501,255,502,253,502,255],now,step);case'ocean':return sq([502,255,501,255],now,step);
+    case'sunset':return sq([252,500,253,500],now,step);case'forest':return sq([501,255,501,202],now,step);
+    case'candy':return sq([253,255,202,253,252],now,step/2);case'xmas':return sq([500,501,500,501,202],now,step/2);
+    case'tet':return sq([500,252,500,252,202],now,step/2);case'ambulance':return sq([500,202],now,step/4);
+    case'heart':return sq([c,504,c,504,504,504,504],now,step/4);case'strobe':return sq([c,504],now,step/5);
+    case'fire':return [500,500,252,500,252,252,504][hsh(Math.floor(now/Math.max(250,step/3)))%7];
+    case'disco':return RB[hsh(Math.floor(now/Math.max(250,step/4)))%6];
+    case'fireworks':var t=Math.floor(now/Math.max(250,step/3));return t%3===0?RB[hsh(Math.floor(t/3))%6]:t%3===1?202:504;
+    case'beat':return S.music?RB[hsh(Math.floor(now/Math.max(250,step/4)))%6]:c;
+    case'rainbowrim':return sq(RB,now,step);default:return c}}
+function sq(a,now,u){return a[Math.floor(now/Math.max(250,u))%a.length]}
+function hsh(k){return Math.floor(Math.abs(Math.sin(k*12.9898+1)*43758.5453))}
+function rimFx(m,code,now){var step=Math.max(300,(+($('rgbSpeed')&&$('rgbSpeed').value)||3)*1000);
+  if(!/^(strobe|heart|fireworks|disco|beat|rainbowrim|police|ambulance)$/.test(m)||(m==='beat'&&!S.music))return true;
+  if(/^(strobe|heart|fireworks)$/.test(m))return code!==504;return Math.floor(now/Math.max(250,step/(m==='rainbowrim'?2:4)))%2===0}
+function ledPreview(){var base=$('lpBase');if(!base||tab!=='set')return;var now=Date.now(),on=$('ledOn')?$('ledOn').checked:CFG.ledOn!=='false';
+  var code=on?ledCode(now):504,hex=LEDHEX[code],g=$('lpBaseGlow');
+  var breath=code===202?0.55+0.45*Math.sin(now/600):1;
+  base.setAttribute('fill',hex||'#111');g.setAttribute('fill',hex||'#000');g.setAttribute('opacity',hex?(0.85*breath).toFixed(2):0);
+  base.setAttribute('opacity',hex?breath.toFixed(2):1);
+  var m=v('rgbMode')||'solid';
+  var rim=on&&($('rimOn')?$('rimOn').checked:CFG.rimOn!=='false');$('lpRim').setAttribute('opacity',rim&&rimFx(m,code,now)?1:0);
+  var bright=Math.max(5,+($('ledBright')&&$('ledBright').value)||100)/100;$('lpBase').style.filter='brightness('+(0.35+0.65*bright)+')';
+  var names={rainbowfast:'cầu vồng nhanh',pingpong:'cầu vồng qua lại',rainbowrim:'cầu vồng + viền',aurora:'cực quang',ocean:'biển xanh',sunset:'hoàng hôn',forest:'rừng xanh',candy:'kẹo ngọt',fire:'ngọn lửa',fireworks:'pháo hoa',disco:'sàn nhảy',beat:'nhảy theo nhạc',xmas:'Giáng sinh',tet:'Tết',ambulance:'cấp cứu',heart:'nhịp tim',strobe:'chớp nhanh',solid:'một màu',rainbow:'cầu vồng',blink:'nhấp nháy',music:'theo nhạc',random:'ngẫu nhiên',alternate:'xen kẽ',police:'cảnh sát',warm:'màu ấm',cool:'màu lạnh',fw:'hiệu ứng có sẵn của loa',off:'tắt',status:'theo trạng thái'};
+  $('lpTitle').textContent=!on?'Đèn đang tắt':'Đèn đế: '+(names[m]||m)+(m==='solid'||m==='blink'?' · '+(LEDNAME[code]||LEDNAME[+v('rgbColor')]||''):'');
+  $('lpSub').textContent=(rim?'Viền sáng: bật':'Viền sáng: tắt')+' · xem trước, đổi bên dưới là hình đổi theo'}
+setInterval(ledPreview,150);
+
+
+function alarmTest(){var w=v('alarmSound');api('config',{alarmSound:w}).then(function(j){if(j.ok===false)return;CFG.alarmSound=w;
+  api('alarmtest').then(function(r){if(r.ok)toast(w==='custom'&&!r.custom?'Chưa có file tải lên: loa phát tiếng mặc định':'Đang phát âm báo thức trên loa')})})}
+function alarmUp(inp){var f=inp.files[0];if(!f)return;if(f.size>15<<20){toast('File quá lớn (tối đa 15 MB)',true);return}$('alarmSndSt').textContent='Đang tải lên '+f.name+'…';
+  fetch('/api/alarmupload',{method:'POST',body:f}).then(function(r){return r.json()}).then(function(j){inp.value='';
+    if(j.ok===false){toast(j.error,true);$('alarmSndSt').textContent=j.error;return}
+    $('alarmSound').value='custom';CFG.alarmSound='custom';$('alarmSndSt').textContent='Đã đặt “'+f.name+'” ('+Math.round(j.seconds)+' giây) làm âm báo thức';toast('Đã lưu âm báo thức');api('alarmtest')})
+  .catch(function(){toast('Không tải lên được',true)})}
+function brightProbe(){$('brightInfo').textContent='Đang dò…';api('ledbright',{action:'probe'}).then(function(j){if(j.ok)$('brightInfo').textContent=j.info})}
 /* ---------- trang trí theo mùa ---------- */
 var THM={
   xmas:{em:'🎄',t:'Chúc mừng Giáng sinh',s:'Merry Christmas · Mùa đông an lành',sky:'linear-gradient(160deg,#0b1f3a 0%,#123a5a 45%,#0f4d3a 100%)',
@@ -1132,12 +1275,12 @@ function drawConf(){var x=+$('wakeConf').value;$('wakeConfV').textContent=x.toFi
 function ledTest(c){c=(c||'').trim();if(!c){toast('Nhập mã đèn trước',true);return}
   api('led',{code:c}).then(function(j){if(j.ok)toast(j.available?'Đèn đang hiện mã '+c:'Loa chưa điều khiển được đèn',!j.available)})}
 function drawLed(){var m=$('rgbMode').value,c=$('rgbColor').value,c2=$('rgbColor2').value;
-  document.querySelectorAll('#rgbModes .chip').forEach(function(b){b.classList.toggle('sel',b.getAttribute('data-m')===m)});
+  document.querySelectorAll('#rgbModes .chip,#rgbModes2 .chip,#rgbModes3 .chip').forEach(function(b){b.classList.toggle('sel',b.getAttribute('data-m')===m)});
   document.querySelectorAll('#rgbColors .chip').forEach(function(b){b.classList.toggle('sel',b.getAttribute('data-c')===c)});
   document.querySelectorAll('#rgbColors2 .chip').forEach(function(b){b.classList.toggle('sel',b.getAttribute('data-c')===c2)});
-  $('rowColor').classList.toggle('hidden',/^(rainbow|random|warm|cool|police|fw|off)$/.test(m));$('rowColor2').classList.toggle('hidden',m!=='alternate');
+  $('rowColor').classList.toggle('hidden',!/^(solid|blink|music|alternate|heart|strobe|beat|status)$/.test(m));$('rowColor2').classList.toggle('hidden',m!=='alternate');
   $('rowFw').classList.toggle('hidden',m!=='fw');$('spdV').textContent=$('rgbSpeed').value}
-function pickMode(){var m=$('rgbMode').value;return /^(solid|blink|music|alternate)$/.test(m)?m:'solid'}
+function pickMode(){var m=$('rgbMode').value;return /^(solid|blink|music|alternate|heart|strobe|beat)$/.test(m)?m:'solid'}
 function ledTab(p){document.querySelectorAll('#ledSeg button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-p')===p)});
   ['rgb','rim','adv'].forEach(function(x){$('lp-'+x).classList.toggle('hidden',x!==p)})}
 function ledScan(){api('ledscan',{codes:v('scanCodes'),ms:+$('scanMs').value}).then(function(j){if(j.ok)toast(j.scanning?'Bắt đầu dò '+j.count+' mã — nhìn đèn loa':'Đã dừng dò')})}
@@ -1158,7 +1301,7 @@ function fill(j){CFG=j;F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
   $('nightVolMaxV').textContent=$('nightVolMax').value+'%';$('eqBassV').textContent=Math.round($('eqBass').value/10)+'%';
-  thmApply();bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
+  accApply(j.uiAccent||'violet');$('ledBrightV').textContent=($('ledBright').value||100)+'%';thmApply();bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
   $('alarmVolV').textContent=+$('alarmVol').value?$('alarmVol').value+'%':'theo âm lượng hiện tại';
   drawModes();drawConf();drawLed();setDirty(false)}
 function collect(){var o={};F.forEach(function(k){

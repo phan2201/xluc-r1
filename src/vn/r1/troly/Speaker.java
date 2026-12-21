@@ -467,6 +467,81 @@ public final class Speaker {
         } catch (Exception e) { L.e("Không phát được âm kết thúc", e); }
     }
 
+    // ---- Âm báo thức: vài kiểu tự tạo (không cần file) hoặc file người dùng tải lên
+
+    /** Nốt nhạc tắt dần (âm sắc thêm bồi âm). */
+    private static int tone(short[] s, int k, int rate, double hz, double sec, double amp, double decay, double harm) {
+        int n = (int) (rate * sec);
+        for (int i = 0; i < n && k + i < s.length; i++) {
+            double t = (double) i / rate, env = Math.min(1.0, i / (rate * 0.004)) * Math.exp(-decay * t);
+            double v = Math.sin(2 * Math.PI * hz * t) + harm * Math.sin(2 * Math.PI * hz * 2.01 * t) + harm * 0.5 * Math.sin(2 * Math.PI * hz * 3.02 * t);
+            s[k + i] = (short) Math.max(-32767, Math.min(32767, s[k + i] + v * amp * env));
+        }
+        return k + n;
+    }
+
+    /** Đồng hồ điện tử: bíp-bíp-bíp-bíp, nghỉ, ×2. */
+    static short[] digitalPcm(int rate) {
+        short[] s = new short[(int) (rate * 2.4)];
+        int k = 0;
+        for (int r = 0; r < 2; r++) {
+            for (int b = 0; b < 4; b++) { tone(s, k, rate, 2093, 0.09, 9000, 0, 0); k += (int) (rate * 0.15); }
+            k += (int) (rate * 0.6);
+        }
+        return s;
+    }
+
+    /** Chuông đồng: ngân dài, nhiều bồi âm. */
+    static short[] bellPcm(int rate) {
+        short[] s = new short[(int) (rate * 3.2)];
+        tone(s, 0, rate, 523.25, 3.0, 7000, 1.4, 0.6);
+        tone(s, (int) (rate * 1.0), rate, 659.25, 2.2, 6000, 1.6, 0.6);
+        return s;
+    }
+
+    /** Nhẹ nhàng: chuỗi nốt đi lên như đàn hạc. */
+    static short[] softPcm(int rate) {
+        double[] notes = {523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5};
+        short[] s = new short[(int) (rate * 3.0)];
+        int k = 0;
+        for (double hz : notes) { tone(s, k, rate, hz, 0.9, 5500, 3.0, 0.3); k += (int) (rate * 0.28); }
+        return s;
+    }
+
+    File alarmFile() { return new File(ctx.getFilesDir(), "alarm-custom"); }
+
+    /** Phát âm báo thức theo cài đặt alarmSound: chime | digital | bell | soft | custom (tối đa 30 giây). */
+    public void alarmSound() {
+        String m = cfg.s("alarmSound");
+        try {
+            if ("custom".equals(m) && alarmFile().exists()) {
+                stopFlag = false;
+                final Thread me = Thread.currentThread();
+                Thread cap = new Thread(new Runnable() { @Override public void run() {
+                    try { Thread.sleep(30000); stop(); } catch (InterruptedException ignored) { }
+                } }, "alarm-cap");
+                cap.start();
+                try { playFile(alarmFile().getAbsolutePath()); } finally { cap.interrupt(); }
+                return;
+            }
+            int rate = 22050;
+            short[] p = "digital".equals(m) ? digitalPcm(rate) : "bell".equals(m) ? bellPcm(rate) : "soft".equals(m) ? softPcm(rate) : chimePcm(rate);
+            playPcm(p, rate);
+        } catch (Exception e) { L.e("Không phát được âm báo thức", e); chime(); }
+    }
+
+    /** Lưu file âm báo thức tải lên (mp3, m4a, wav…): kiểm tra phát được rồi mới nhận. Trả về độ dài (giây). */
+    double saveAlarmFile(File src) throws Exception {
+        MediaPlayer mp = new MediaPlayer();
+        int ms;
+        try { mp.setDataSource(src.getAbsolutePath()); mp.prepare(); ms = mp.getDuration(); }
+        finally { try { mp.release(); } catch (Exception ignored) { } }
+        File dst = alarmFile();
+        dst.delete();
+        if (!src.renameTo(dst)) throw new Exception("Không lưu được file");
+        return Math.max(0, ms) / 1000.0;
+    }
+
     /** Phát tiếng chuông, chờ phát xong. */
     public void chime() {
         try { playPcm(chimePcm(22050), 22050); }

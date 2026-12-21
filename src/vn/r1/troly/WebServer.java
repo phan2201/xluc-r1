@@ -164,6 +164,28 @@ public final class WebServer {
                 s.close();
                 return;
             }
+            if (target.startsWith("/api/alarmupload")) {            // file âm báo thức (mp3, m4a, wav…)
+                OutputStream o = s.getOutputStream();
+                JSONObject r;
+                try {
+                    if (len <= 0) throw new Exception("Chưa chọn file");
+                    if (len > 15 << 20) throw new Exception("File quá lớn (tối đa 15 MB)");
+                    java.io.File tmp = new java.io.File(svc.getFilesDir(), "alarm-upload.tmp");
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+                    try { byte[] buf = new byte[16384]; int got = 0; while (got < len) { int n = in.read(buf, 0, Math.min(buf.length, len - got)); if (n < 0) break; fo.write(buf, 0, n); got += n; } }
+                    finally { fo.close(); }
+                    double sec;
+                    try { sec = svc.speaker.saveAlarmFile(tmp); }
+                    catch (Exception e) { tmp.delete(); throw new Exception("Loa không phát được file này: " + e.getMessage()); }
+                    svc.cfg.update(new JSONObject().put("alarmSound", "custom"));
+                    L.i("Đã lưu âm báo thức tự chọn (" + String.format(java.util.Locale.US, "%.0f", sec) + " giây)");
+                    r = new JSONObject().put("ok", true).put("seconds", sec).put("alarmSound", "custom");
+                } catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())); }
+                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/api/wakeupload")) {              // tải file âm báo khi gọi (nhạc, meme...)
                 OutputStream o = s.getOutputStream();
                 JSONObject r;
@@ -236,7 +258,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.equals("alarmVol") || k.startsWith("bg"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.equals("uiAccent"))) return false;
         }
         return true;
     }
@@ -471,6 +493,14 @@ public final class WebServer {
             }
             case "log": return null;
             case "ping": return ok();
+            case "alarmtest": {                                    // nghe thử âm báo thức
+                new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(); } }, "alarm-test").start();
+                return ok().put("custom", svc.speaker.alarmFile().exists());
+            }
+            case "ledbright": {                                    // độ sáng đèn (thử nghiệm)
+                if ("probe".equals(in.optString("action"))) return ok().put("info", svc.probeBright());
+                return ok().put("info", svc.brightInfo);
+            }
             case "wifi": {                                         // tìm và kết nối WiFi
                 String act = in.optString("action");
                 JSONObject r = ok();

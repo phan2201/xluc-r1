@@ -63,6 +63,9 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   AppIT tắt bằng `-Dr1.keysvc=off`); `Root` (ADB nội bộ / su) + `BtHelper` (chạy bằng `app_process` quyền root: cho tìm thấy, đồng ý ghép đôi);
   `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth; đang trò chuyện thì bấm = tạm dừng); `Agc` khuếch đại mic trước Vosk (`wakeGain`); hình nền `/api/bgupload` + `/bg` (`background.img`).
 - 2.6: `Wifi` (quét / kết nối / quên, 40 giây không vào được thì quay lại mạng cũ; `/api/wifi`).
+- 2.7–2.8: màu chủ đạo `uiAccent`, xem trước LED (SVG `.ledpv`, JS `ledCode` phải khớp `LedFx`); `LedFx` thêm hiệu ứng dải màu
+  (`seq`, `rim()` viền chớp theo hiệu ứng); `ledBright` (thử nghiệm: chỉnh /sys/class/leds/* bằng root, `/api/ledbright?action=probe`);
+  âm báo thức `alarmSound` (chime|bell|digital|soft|custom; `Speaker.alarmSound`, file `alarm-custom` qua `/api/alarmupload`, `/api/alarmtest`).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
