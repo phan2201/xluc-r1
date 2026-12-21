@@ -227,8 +227,9 @@ public final class Timers {
             + "|(?:có|đang có) (?:hẹn giờ|báo thức|lời nhắc|nhắc nhở)(?: nào)? không"
             + "|(?:xem|kiểm tra|liệt kê|đọc|nghe) (?:lại )?(?:các |danh sách )?(?:hẹn giờ|báo thức|lời nhắc)(?: .*)?"
             + "|(?:mấy giờ|khi nào) (?:báo thức|chuông) (?:kêu|reo)(?: .*)?)$");
-    private static final Pattern ALARM_RE = Pattern.compile("^" + POLITE + "(?:đặt |hẹn |cài |tạo |bật |thêm )?(?:báo thức|chuông báo thức|"
+    private static final Pattern ALARM_RE = Pattern.compile("^" + POLITE + "(?:(?:đặt|hẹn|cài|tạo|bật|thêm|hẹn giờ|đặt giờ|đặt lịch|lên) )*(?:báo thức|chuông báo thức|chuông|"
             + "đánh thức " + WHO + "|gọi " + WHO + " dậy) (?:vào |lúc |cho " + WHO + " |cho |vào lúc )*(.+)$");
+    private static final Pattern ALARM_KW = Pattern.compile("(?:^| )(?:báo thức|đánh thức " + WHO + "|gọi " + WHO + " dậy|đánh thức)(?: (?:nhé|nha|đi|giúp|giùm|với))*(?= |$)");
     private static final Pattern REMIND_RE = Pattern.compile("^" + POLITE + "(?:hãy )?(?:nhắc|nhớ nhắc|nhắc nhở) (?:" + WHO + " )?(?:là |rằng |về việc |việc |phải |nhớ )*(.+)$");
     private static final Pattern COUNT = Pattern.compile("^" + POLITE + "(?:đặt |cài |bật |tạo )?(?:hẹn giờ|đếm ngược|bấm giờ|hẹn) (?:cho " + WHO + " |trong |sau |khoảng )*(.+)$");
     private static final Pattern SLEEP_WORD = Pattern.compile("(?:^| )(?:tắt nhạc|dừng nhạc|ngừng nhạc|tắt loa|dừng phát|tắt radio|tắt đài|đi ngủ|hẹn giờ ngủ|hẹn giờ tắt)(?: |$)");
@@ -267,7 +268,16 @@ public final class Timers {
         }
 
         m = ALARM_RE.matcher(n);
-        if (m.matches()) return alarm(m.group(1), now, tz);
+        if (m.matches()) { Spec a = alarm(m.group(1), now, tz); if (a != null) return a; }
+        // Giờ nói trước: "6 giờ sáng mai gọi tôi dậy", "sáng mai 6 giờ báo thức nhé", "5 giờ 30 đánh thức tôi"
+        Matcher kw = ALARM_KW.matcher(n);
+        if (kw.find() && n.split(" ").length <= 16) {
+            String rest = (n.substring(0, kw.start()) + " " + n.substring(kw.end())).replaceAll("\\s+", " ").trim()
+                    .replaceFirst("^(?:sáng mai|ngày mai|mai) (\\d)", "$1").replaceFirst("^(?:đặt|hẹn|cài) ", "");
+            if (q.contains(" sáng mai ") || q.contains(" ngày mai ") || q.startsWith(" mai ")) rest = rest.replaceFirst("(\\d{1,2} giờ(?: \\d{1,2}(?: phút)?| rưỡi)?(?: sáng)?)", "$1 mai");
+            Spec a = alarm(rest, now, tz);
+            if (a != null) return a;
+        }
 
         m = REMIND_RE.matcher(n);
         if (m.matches()) {

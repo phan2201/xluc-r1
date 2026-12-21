@@ -16,7 +16,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Java 8) → `tools/compat` (ASM) sửa lời gọi hàm Android 5.1 không có trong thư viện → D8/L8 desugaring (min-api 21)
   → **`tools/apicheck.py` dừng build nếu còn gọi hàm thiếu trên API 22** → aapt + .so armeabi-v7a → ký `keystore.jks`.
 - `TEST_X86=1 APK_OUT=... ./build.sh`: bản cài lên máy ảo Android 5.1 x86 (Conscrypt x86, không có Vosk).
-- `./test.sh`: ~457 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~26 kịch bản cả app (Robolectric SDK 34,
+- `./test.sh`: ~482 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~27 kịch bản cả app (Robolectric SDK 34,
   máy chủ giả MockWebServer, `r1.engine=mp` để dùng MediaPlayer giả lập). Lần đầu: `robotest/fetch-deps.sh`.
   Thử với Internet thật: `-Dtest=RealNetIT -Dr1.live=true` (chạy riêng).
 - `android-22.jar` / `android-34.jar` không nằm trong kho (giấy phép SDK): `tools/fetch-sdk.sh` tự tải.
@@ -59,6 +59,9 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.4: `Playlists` (`playlists.json` + chỗ nghe dở `nghe-do.json`, bài ≥10 phút; `Player.setStartAt` tua tới chỗ dở khi mở),
   `Updater`: kênh `updateChannel` (beta đọc thêm `ota/update-beta.json`), giữ APK cũ `xluc-prev.apk` trước khi cài, theo dõi 30 phút
   sau cập nhật (`startupCheck`: ≥4 lần khởi động → `rollback` = `pm install -r -d`, đặt `skipCode` để không tự cập nhật lại bản lỗi).
+- 2.5: `KeyService` (trợ năng lọc phím 275, `res/xml/xluc_keys.xml`; build có `-S res`; bật bằng `settings put secure` qua `Root.run`,
+  AppIT tắt bằng `-Dr1.keysvc=off`); `Root` (ADB nội bộ / su) + `BtHelper` (chạy bằng `app_process` quyền root: cho tìm thấy, đồng ý ghép đôi);
+  `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth); hình nền `/api/bgupload` + `/bg` (`background.img`).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
@@ -72,7 +75,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - OTA qua `AdbLocal`: đóng kết nối ADB là adbd gửi HUP giết `pm`. Lệnh cài phải là `trap '' HUP; … pm install -r … > log &`
   (trap ở shell NGOÀI, trước `&`), rồi đọc log tới khi có `Success`/`Failure`. Không coi hết giờ/rỗng là thành công (lỗi ≤ 2.0).
 - `build.sh` thiếu `keystore.jks` thì TỰ TẠO khóa mới (sai khóa): build thử xong phải xóa, đừng phát hành bằng nó.
-- Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate, weatherCity, timeZone, night*, dlna*, bt*, ha*, mqtt*, resumeOnBoot, newsRss, watchdog, eq*, endSound, updateChannel) không được nối lại Xiaozhi (`WebServer.quickOnly`).
+- Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate, weatherCity, timeZone, night*, dlna*, bt*, ha*, mqtt*, resumeOnBoot, newsRss, watchdog, eq*, endSound, updateChannel, alarmVol, bg*) không được nối lại Xiaozhi (`WebServer.quickOnly`).
 - Trên loa người dùng còn app **AI BOX / R1BOX** (cổng 8081): tự phát lại nhạc cũ, tranh mic/đèn. Khuyên tắt bằng
   `adb shell pm disable-user --user 0 <gói>`.
 - Không dùng máy chủ riêng / khóa bí mật của R1BOX hay DB-Robot; chỉ tham khảo cách làm. Kho công khai, giấy phép GPLv3

@@ -45,7 +45,7 @@ cp $OUT/l8/classes.dex $OUT/dex/classes$((n + 1)).dex
 python3 tools/apicheck.py $OUT/dex
 
 # 4) Đóng gói manifest + dex
-aapt package -f -M AndroidManifest.xml -I "$ANDROID_JAR" -F $OUT/unsigned.apk
+aapt package -f -M AndroidManifest.xml -S res -I "$ANDROID_JAR" -F $OUT/unsigned.apk
 (cd $OUT/dex && aapt add ../unsigned.apk classes*.dex >/dev/null)
 # Tài nguyên thư viện cần lúc chạy (bản 1.8 thiếu): thông báo lỗi của Rhino, danh sách tên miền của OkHttp
 mkdir -p $OUT/jres

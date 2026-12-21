@@ -770,6 +770,34 @@ public class Tests {
         eq("quá 30 phút: không tính", false, Updater.failing(5, 40 * 60000L));
         eq("lệnh hạ phiên bản", true, Updater.detachedInstall("/a.apk", true).contains("pm install -r -d /a.apk"));
 
+        // ---- 2.5: câu đặt báo thức tự nhiên, Bluetooth, tin tức, tìm trên mạng
+        eq("hẹn giờ báo thức 6 giờ", "add alarm 22/12 06:00", tmAt("hẹn giờ báo thức 6 giờ"));
+        eq("đặt giờ báo thức 5 giờ 30 sáng", "add alarm 22/12 05:30", tmAt("đặt giờ báo thức lúc 5 giờ 30 sáng"));
+        eq("6 giờ sáng mai gọi tôi dậy", "add alarm 22/12 06:00", tmAt("6 giờ sáng mai gọi tôi dậy"));
+        eq("sáng mai 6 giờ báo thức nhé", "add alarm 22/12 06:00", tmAt("sáng mai 6 giờ báo thức nhé"));
+        eq("5 giờ 45 đánh thức tôi", "add alarm 22/12 05:45", tmAt("5 giờ 45 đánh thức tôi"));
+        eq("báo thức cho tôi lúc 6:30", "add alarm 22/12 06:30", tmAt("Báo thức cho tôi lúc 6:30."));
+        eq("lệnh: hẹn giờ báo thức là TIMER", "TIMER", cmd("hẹn giờ báo thức 6 giờ sáng"));
+        eq("bật bluetooth lên", "BT=1", cmd("bật bluetooth lên"));
+        eq("mở blue tooth cho tôi", "BT=1", cmd("mở blue tooth cho tôi"));
+        eq("bật bờ lu tút", "BT=1", cmd("bật bờ lu tút"));
+        eq("kết nối bluetooth", "BT=1", cmd("kết nối Bluetooth"));
+        eq("chuyển sang chế độ bluetooth", "BT=1", cmd("chuyển sang chế độ bluetooth"));
+        eq("tắt bluetooth đi", "BT=0", cmd("tắt bluetooth đi"));
+        eq("bluetooth là gì: không", null, cmd("bluetooth là gì"));
+        eq("tin tức hôm nay có gì", "INFO:news", cmd("tin tức hôm nay có gì"));
+        eq("điểm tin sáng nay", "INFO:news", cmd("điểm tin sáng nay"));
+        eq("hôm nay có tin gì mới", "INFO:news", cmd("hôm nay có tin gì mới"));
+        eq("tin nhắn: không phải tin tức", null, cmd("đọc tin nhắn mới"));
+        eq("tìm trên mạng", "SEARCH:giá vàng hôm nay", cmd("tìm trên mạng giá vàng hôm nay"));
+        eq("tra cứu", "SEARCH:lịch thi đấu bóng đá", cmd("tra cứu lịch thi đấu bóng đá"));
+        eq("tìm kiếm thông tin về", "SEARCH:sơn đoòng", cmd("tìm kiếm thông tin về sơn đoòng"));
+
+        eq("ảnh GIF", "image/gif", WebServer.imageType("GIF89a......".getBytes()));
+        eq("ảnh PNG", "image/png", WebServer.imageType(new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0}));
+        eq("ảnh JPG", "image/jpeg", WebServer.imageType(new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0}));
+        eq("không phải ảnh", null, WebServer.imageType("<html>".getBytes()));
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

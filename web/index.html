@@ -14,6 +14,11 @@
 /* Giao diện tối (mặc định, kiểu AI BOX); nút ở góc trên chuyển sáng / tối */
 :root[data-theme=dark]{--bg:#0b0f1c;--card:#141a2d;--fg:#e8ebf5;--mute:#8f98b3;--line:#252d48;--acc:#7c6cff;--acc2:#a497ff;--accbg:#1d2142;--shadow:0 0 0 1px rgba(124,108,255,.07),0 10px 30px rgba(0,0,0,.35)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0f1c;--card:#141a2d;--fg:#e8ebf5;--mute:#8f98b3;--line:#252d48;--acc:#7c6cff;--acc2:#a497ff;--accbg:#1d2142;--shadow:0 0 0 1px rgba(124,108,255,.07),0 10px 30px rgba(0,0,0,.35)}}
+#bgl{position:fixed;inset:-30px;z-index:-1;background-size:cover;background-position:center;display:none}
+#bgd{position:fixed;inset:0;z-index:-1;display:none}
+body.hasbg{background:var(--bg)}
+body.hasbg #bgl,body.hasbg #bgd{display:block}
+body.hasbg .card,body.hasbg .grp>summary,body.hasbg .tabs{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 :root[data-theme=dark] body{background:radial-gradient(1200px 600px at 50% -200px,#1b1f45 0%,var(--bg) 60%) fixed}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
@@ -87,6 +92,13 @@ label.f:first-of-type{margin-top:4px}
 .vol{display:flex;align-items:center;gap:12px}.vol svg{width:22px;height:22px;color:var(--mute);flex:none}
 input[type=range]{flex:1;accent-color:var(--acc);height:28px}
 .volv{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.grp{margin-bottom:12px}
+.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary span{display:flex;flex-direction:column;gap:2px}.grp>summary small{color:var(--mute);font-size:12.5px;font-weight:400}
+.grp>summary::after{content:"›";transform:rotate(90deg);color:var(--mute);font-size:22px;transition:transform .2s}
+.grp[open]>summary::after{transform:rotate(-90deg)}
+.grp>.grpb{padding:10px 0 0 10px;border-left:2px solid var(--line);margin-left:8px}
 details.card>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;justify-content:space-between}
 details.card>summary::after{content:"›";transform:rotate(90deg);color:var(--mute);font-size:20px;transition:transform .2s}
 details.card[open]>summary::after{transform:rotate(-90deg)}
@@ -190,6 +202,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
   <span id="conn" class="dot" title="Kết nối với loa"></span>
 </header>
 
+<div id="bgl"></div><div id="bgd"></div>
 <main>
 <!-- ================= TRỢ LÝ ================= -->
 <section id="tab-home" class="tab on">
@@ -341,6 +354,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
 
 <!-- ================= CÀI ĐẶT ================= -->
 <section id="tab-set" class="tab">
+  <details class="grp" id="g-ai"><summary><span><b>Trợ lý AI</b><small>Xiaozhi, AI miễn phí, Claude, tìm trên mạng</small></span></summary><div class="grpb">
   <div class="card">
     <h3>Chế độ trợ lý</h3>
     <div class="modes" id="modes">
@@ -349,12 +363,10 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <label class="mode"><input type="radio" name="mode" value="claude"><span><b>Claude <span class="tag paid">trả phí</span></b><small>Trả lời tiếng Việt tốt nhất, có tìm kiếm web.</small></span></label>
     </div>
   </div>
-
   <div class="card" data-mode="xiaozhi">
     <h3>Xiaozhi</h3>
     <label class="f">Máy chủ (địa chỉ OTA) — chỉ đổi nếu dùng máy chủ tự dựng</label><input id="xzOtaUrl">
   </div>
-
   <div class="card" data-mode="openai">
     <h3>AI miễn phí</h3>
     <div class="presets">
@@ -369,11 +381,9 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <div class="row"><input id="oaModel" list="oaList" placeholder="(tự chọn)"><button class="btn ghost" onclick="models()">Danh sách</button></div>
     <datalist id="oaList"></datalist><div class="res" id="oaMsg"></div>
   </div>
-
   <div class="card" data-mode="openai claude">
     <div class="sw" style="border-top:0;padding:0"><span>Tìm kiếm trên mạng<small id="wsHint">Hỏi tin mới, giá cả, kết quả bóng đá… trợ lý tự tìm trên mạng rồi trả lời</small></span><label class="toggle"><input type="checkbox" id="webSearch"><i></i></label></div>
   </div>
-
   <div class="card" data-mode="claude">
     <h3>Claude</h3>
     <label class="f">Khóa API (console.anthropic.com)</label><input id="claudeKey" type="password" autocomplete="off">
@@ -382,16 +392,8 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <details style="margin-top:6px"><summary class="mute small" style="cursor:pointer">Lời dặn trợ lý (nâng cao)</summary>
       <label class="f">Để trống để dùng mặc định</label><textarea id="systemPrompt"></textarea></details>
   </div>
-
-  <div class="card" id="grp-music">
-    <h3>Nhạc</h3>
-    <label class="f">Máy chủ nhạc trên máy tính (không bắt buộc) — cần cho Zing MP3, SoundCloud. YouTube, NhacCuaTui chạy ngay trên loa</label>
-    <div class="row"><input id="musicServer" placeholder="ví dụ http://192.168.1.10:8765"><button class="btn ghost" onclick="musicCheck()">Kiểm tra</button></div>
-    <div class="res" id="msRes"></div>
-    <div class="sw" style="margin-top:6px"><span>Dự phòng cuối: máy chủ YouTube công cộng<small>Thường bị YouTube chặn — chỉ bật khi YouTube trên loa không chạy</small></span><label class="toggle"><input type="checkbox" id="musicPiped"><i></i></label></div>
-    <label class="f">Khi nói “mở nhạc” thì phát (tên bài, link hoặc “radio: tên đài”)</label><input id="radioUrl" placeholder="ví dụ: radio: VOV3">
-  </div>
-
+  </div></details>
+  <details class="grp" id="g-listen"><summary><span><b>Nghe &amp; nút bấm</b><small>Từ đánh thức, âm báo, mic, nút trên loa</small></span></summary><div class="grpb">
   <div class="card" id="grp-wake">
     <h3>Từ đánh thức</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Gọi “loa ơi” không cần bấm nút<small id="wakeSt">Tắt</small></span><label class="toggle"><input type="checkbox" id="wakeMode"><i></i></label></div>
@@ -408,7 +410,6 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <select id="endSound"><option value="chime">Hai nốt nhẹ</option><option value="beep">Tiếng bíp</option><option value="wake">Giống âm báo bắt đầu</option><option value="off">Tắt</option></select>
     <small class="mute" id="wakeSndSt">Có clip meme gốc? Tải lên file âm thanh hoặc video (mp3, mp4 TikTok, m4a, wav): loa tự bỏ đoạn im lặng đầu và giữ 4 giây đầu.</small>
   </div>
-
   <div class="card">
     <h3>Nghe giọng nói</h3>
     <label class="f">Khóa nhận dạng giọng nói (Groq, miễn phí: console.groq.com) — cần cho chế độ AI miễn phí / Claude</label><input id="sttKey" type="password" autocomplete="off">
@@ -417,7 +418,49 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <label class="f">Địa chỉ API (kiểu Whisper)</label><input id="sttUrl">
       <label class="f">Model</label><input id="sttModel"></details>
   </div>
-
+  <div class="card">
+    <h3>Mic</h3>
+    <div class="row"><button class="btn ghost" onclick="mic(0)">Đo mức âm 3 giây</button><button class="btn ghost" onclick="mic(1)">Ghi rồi phát lại</button></div>
+    <div class="res" id="micr"><span class="mute">Nói vào loa trong lúc đo. Mức “cao nhất” khi nói nên lớn hơn hẳn mức nền.</span></div>
+    <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">Nâng cao: nguồn mic, tần số, ngưỡng</summary>
+      <label class="f">Nguồn mic (1 = MIC, 6 = VOICE_RECOGNITION, 7 = VOICE_COMMUNICATION)</label><input id="micSource">
+      <label class="f">Tần số mẫu (Hz)</label><input id="sampleRate">
+      <label class="f">Ngưỡng tiếng nói tối thiểu (tăng nếu loa nghe nhầm tiếng ồn)</label><input id="vadMin"></details>
+  </div>
+  <div class="card">
+    <h3>Nút trên đầu loa</h3>
+    <small class="mute">Bấm để nói · bấm lần nữa để dừng · đang phát nhạc thì bấm để tắt nhạc.</small>
+    <div class="sw" style="margin-top:6px"><span>Giữ app ở trên cùng<small id="frontSt">Cần bật để loa nhận được nút bấm</small></span><label class="toggle"><input type="checkbox" id="keepFront"><i></i></label></div>
+    <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="api('button').then(function(j){if(j.ok)toast('Đã giả lập bấm nút')})">Thử như bấm nút</button></div>
+  </div>
+  </div></details>
+  <details class="grp" id="g-sound"><summary><span><b>Nhạc &amp; âm thanh</b><small>Nguồn nhạc, chỉnh âm EQ, ban đêm, phát tiếp</small></span></summary><div class="grpb">
+  <div class="card" id="grp-music">
+    <h3>Nhạc</h3>
+    <label class="f">Máy chủ nhạc trên máy tính (không bắt buộc) — cần cho Zing MP3, SoundCloud. YouTube, NhacCuaTui chạy ngay trên loa</label>
+    <div class="row"><input id="musicServer" placeholder="ví dụ http://192.168.1.10:8765"><button class="btn ghost" onclick="musicCheck()">Kiểm tra</button></div>
+    <div class="res" id="msRes"></div>
+    <div class="sw" style="margin-top:6px"><span>Dự phòng cuối: máy chủ YouTube công cộng<small>Thường bị YouTube chặn — chỉ bật khi YouTube trên loa không chạy</small></span><label class="toggle"><input type="checkbox" id="musicPiped"><i></i></label></div>
+    <label class="f">Khi nói “mở nhạc” thì phát (tên bài, link hoặc “radio: tên đài”)</label><input id="radioUrl" placeholder="ví dụ: radio: VOV3">
+  </div>
+  <div class="card" id="grp-eq">
+    <h3>Chỉnh âm (EQ)</h3>
+    <div class="sw" style="border-top:0"><span>Bật bộ chỉnh âm<small id="eqSt">Áp dụng cho nhạc và giọng đọc</small></span><label class="toggle"><input type="checkbox" id="eqOn"><i></i></label></div>
+    <label class="f">Kiểu âm</label><select id="eqPreset"></select>
+    <div id="eqBandsBox"></div>
+    <label class="f">Tăng bass: <b id="eqBassV"></b></label>
+    <input id="eqBass" type="range" min="0" max="1000" step="50" style="width:100%" oninput="$('eqBassV').textContent=Math.round(this.value/10)+'%'">
+  </div>
+  <div class="card" id="grp-night">
+    <h3>Phát tiếp &amp; ban đêm</h3>
+    <div class="sw"><span>Phát tiếp sau khi mất điện<small>Loa bật lại thì phát tiếp bài / đài đang nghe dở (trong vòng 12 tiếng)</small></span><label class="toggle"><input type="checkbox" id="resumeOnBoot"><i></i></label></div>
+    <div class="sw"><span>Ban đêm tự nhỏ tiếng<small>Cả nhạc và giọng đọc; hết giờ đêm thì trả lại âm lượng cũ</small></span><label class="toggle"><input type="checkbox" id="nightVol"><i></i></label></div>
+    <div class="row"><label class="f" style="flex:1">Từ<select id="nightVolFrom"><option value="0">0 giờ</option><option value="1">1 giờ</option><option value="2">2 giờ</option><option value="3">3 giờ</option><option value="4">4 giờ</option><option value="5">5 giờ</option><option value="6">6 giờ</option><option value="7">7 giờ</option><option value="8">8 giờ</option><option value="9">9 giờ</option><option value="10">10 giờ</option><option value="11">11 giờ</option><option value="12">12 giờ</option><option value="13">13 giờ</option><option value="14">14 giờ</option><option value="15">15 giờ</option><option value="16">16 giờ</option><option value="17">17 giờ</option><option value="18">18 giờ</option><option value="19">19 giờ</option><option value="20">20 giờ</option><option value="21">21 giờ</option><option value="22">22 giờ</option><option value="23">23 giờ</option></select></label><label class="f" style="flex:1">Đến<select id="nightVolTo"><option value="0">0 giờ</option><option value="1">1 giờ</option><option value="2">2 giờ</option><option value="3">3 giờ</option><option value="4">4 giờ</option><option value="5">5 giờ</option><option value="6">6 giờ</option><option value="7">7 giờ</option><option value="8">8 giờ</option><option value="9">9 giờ</option><option value="10">10 giờ</option><option value="11">11 giờ</option><option value="12">12 giờ</option><option value="13">13 giờ</option><option value="14">14 giờ</option><option value="15">15 giờ</option><option value="16">16 giờ</option><option value="17">17 giờ</option><option value="18">18 giờ</option><option value="19">19 giờ</option><option value="20">20 giờ</option><option value="21">21 giờ</option><option value="22">22 giờ</option><option value="23">23 giờ</option></select></label></div>
+    <label class="f">Âm lượng tối đa ban đêm: <b id="nightVolMaxV"></b></label>
+    <input id="nightVolMax" type="range" min="5" max="80" step="5" style="width:100%" oninput="$('nightVolMaxV').textContent=this.value+'%'">
+  </div>
+  </div></details>
+  <details class="grp" id="g-led"><summary><span><b>Đèn LED</b><small>Màu, hiệu ứng, đèn ban đêm</small></span></summary><div class="grpb">
   <div class="card" id="grp-led">
     <h3>Đèn LED</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Bật đèn<small id="ledSt">Đổi là áp dụng ngay trên loa</small></span><label class="toggle"><input type="checkbox" id="ledOn" onchange="ledSet({ledOn:String(this.checked)})"><i></i></label></div>
@@ -490,14 +533,14 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <div class="row"><input id="ledTry" placeholder="ví dụ 502"><button class="btn ghost" onclick="ledTest(v('ledTry'))">Thử</button></div>
     </div>
   </div>
-
-  <div class="card">
-    <h3>Nút trên đầu loa</h3>
-    <small class="mute">Bấm để nói · bấm lần nữa để dừng · đang phát nhạc thì bấm để tắt nhạc.</small>
-    <div class="sw" style="margin-top:6px"><span>Giữ app ở trên cùng<small id="frontSt">Cần bật để loa nhận được nút bấm</small></span><label class="toggle"><input type="checkbox" id="keepFront"><i></i></label></div>
-    <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="api('button').then(function(j){if(j.ok)toast('Đã giả lập bấm nút')})">Thử như bấm nút</button></div>
+  </div></details>
+  <details class="grp" id="g-time"><summary><span><b>Báo thức, thời tiết &amp; tin tức</b><small>Âm lượng báo thức, nơi xem thời tiết, múi giờ, nguồn tin</small></span></summary><div class="grpb">
+  <div class="card" id="grp-alarm">
+    <h3>Báo thức &amp; hẹn giờ</h3>
+    <label class="f">Âm lượng khi báo thức, hết giờ, nhắc việc: <b id="alarmVolV"></b></label>
+    <input id="alarmVol" type="range" min="0" max="100" step="5" style="width:100%" oninput="$('alarmVolV').textContent=+this.value?this.value+'%':'theo âm lượng hiện tại'">
+    <small class="mute" style="display:block;margin-top:6px">Riêng với âm lượng nghe nhạc: kêu xong loa trả lại âm lượng cũ. Kéo về 0 để dùng âm lượng hiện tại.</small>
   </div>
-
   <div class="card" id="grp-weather">
     <h3>Thời tiết &amp; giờ</h3>
     <label class="f">Nơi xem thời tiết (khi không nói tên nơi)</label>
@@ -510,25 +553,6 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <option value="America/New_York">Mỹ – bờ Đông</option><option value="America/Los_Angeles">Mỹ – bờ Tây</option></select>
     <small class="mute" style="display:block;margin-top:8px">Nói: “thời tiết hôm nay”, “ngày mai có mưa không”, “thời tiết ở Đà Nẵng”. Dữ liệu từ Open-Meteo, miễn phí, không cần khóa.</small>
   </div>
-
-  <div class="card" id="grp-eq">
-    <h3>Chỉnh âm (EQ)</h3>
-    <div class="sw" style="border-top:0"><span>Bật bộ chỉnh âm<small id="eqSt">Áp dụng cho nhạc và giọng đọc</small></span><label class="toggle"><input type="checkbox" id="eqOn"><i></i></label></div>
-    <label class="f">Kiểu âm</label><select id="eqPreset"></select>
-    <div id="eqBandsBox"></div>
-    <label class="f">Tăng bass: <b id="eqBassV"></b></label>
-    <input id="eqBass" type="range" min="0" max="1000" step="50" style="width:100%" oninput="$('eqBassV').textContent=Math.round(this.value/10)+'%'">
-  </div>
-
-  <div class="card" id="grp-night">
-    <h3>Phát tiếp &amp; ban đêm</h3>
-    <div class="sw"><span>Phát tiếp sau khi mất điện<small>Loa bật lại thì phát tiếp bài / đài đang nghe dở (trong vòng 12 tiếng)</small></span><label class="toggle"><input type="checkbox" id="resumeOnBoot"><i></i></label></div>
-    <div class="sw"><span>Ban đêm tự nhỏ tiếng<small>Cả nhạc và giọng đọc; hết giờ đêm thì trả lại âm lượng cũ</small></span><label class="toggle"><input type="checkbox" id="nightVol"><i></i></label></div>
-    <div class="row"><label class="f" style="flex:1">Từ<select id="nightVolFrom"><option value="0">0 giờ</option><option value="1">1 giờ</option><option value="2">2 giờ</option><option value="3">3 giờ</option><option value="4">4 giờ</option><option value="5">5 giờ</option><option value="6">6 giờ</option><option value="7">7 giờ</option><option value="8">8 giờ</option><option value="9">9 giờ</option><option value="10">10 giờ</option><option value="11">11 giờ</option><option value="12">12 giờ</option><option value="13">13 giờ</option><option value="14">14 giờ</option><option value="15">15 giờ</option><option value="16">16 giờ</option><option value="17">17 giờ</option><option value="18">18 giờ</option><option value="19">19 giờ</option><option value="20">20 giờ</option><option value="21">21 giờ</option><option value="22">22 giờ</option><option value="23">23 giờ</option></select></label><label class="f" style="flex:1">Đến<select id="nightVolTo"><option value="0">0 giờ</option><option value="1">1 giờ</option><option value="2">2 giờ</option><option value="3">3 giờ</option><option value="4">4 giờ</option><option value="5">5 giờ</option><option value="6">6 giờ</option><option value="7">7 giờ</option><option value="8">8 giờ</option><option value="9">9 giờ</option><option value="10">10 giờ</option><option value="11">11 giờ</option><option value="12">12 giờ</option><option value="13">13 giờ</option><option value="14">14 giờ</option><option value="15">15 giờ</option><option value="16">16 giờ</option><option value="17">17 giờ</option><option value="18">18 giờ</option><option value="19">19 giờ</option><option value="20">20 giờ</option><option value="21">21 giờ</option><option value="22">22 giờ</option><option value="23">23 giờ</option></select></label></div>
-    <label class="f">Âm lượng tối đa ban đêm: <b id="nightVolMaxV"></b></label>
-    <input id="nightVolMax" type="range" min="5" max="80" step="5" style="width:100%" oninput="$('nightVolMaxV').textContent=this.value+'%'">
-  </div>
-
   <div class="card" id="grp-news">
     <h3>Tin tức</h3>
     <label class="f">Nguồn tin khi nói “đọc tin tức”</label>
@@ -537,15 +561,18 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <option value="https://dantri.com.vn/rss/home.rss">Dân trí — trang chủ</option><option value="https://vietnamnet.vn/rss/tin-moi-nhat.rss">VietNamNet — tin mới nhất</option></select>
     <small class="mute" style="display:block;margin-top:8px">Nói: “đọc tin tức”, “mấy giờ rồi”, “hôm nay thứ mấy”, “hôm nay ngày bao nhiêu âm lịch”, “còn bao nhiêu ngày nữa là Tết”.</small>
   </div>
-
+  </div></details>
+  <details class="grp" id="g-conn"><summary><span><b>Kết nối</b><small>Bluetooth, DLNA, Home Assistant, tên mạng</small></span></summary><div class="grpb">
   <div class="card" id="grp-cast">
     <h3>Phát từ điện thoại</h3>
     <div class="sw"><span>Nhận nhạc qua DLNA<small id="dlnaSt">Trong app nhạc có nút truyền (BubbleUPnP, VLC, Windows “Cast to device”…) chọn tên loa</small></span><label class="toggle"><input type="checkbox" id="dlnaOn"><i></i></label></div>
     <label class="f">Tên loa hiện trên điện thoại</label><input id="dlnaName" autocomplete="off">
     <div class="sw" style="margin-top:12px"><span>Loa Bluetooth<small id="btSt">Điện thoại kết nối Bluetooth để phát nhạc. Nói “bật bluetooth” / “tắt bluetooth”</small></span><label class="toggle"><input type="checkbox" id="btOn"><i></i></label></div>
     <label class="f">Tên Bluetooth</label><input id="btName" autocomplete="off">
+    <label class="f">Tự tắt Bluetooth khi không có thiết bị kết nối</label>
+    <select id="btAutoOff"><option value="5">sau 5 phút</option><option value="10">sau 10 phút</option><option value="15">sau 15 phút</option><option value="30">sau 30 phút</option><option value="60">sau 1 tiếng</option><option value="0">không tự tắt</option></select>
+    <small class="mute" style="display:block;margin-top:6px">Bấm nhanh nút trên đầu loa 3 lần để bật / tắt Bluetooth.</small>
   </div>
-
   <div class="card" id="grp-ha">
     <h3>Home Assistant</h3>
     <small class="mute">Điều khiển thiết bị trong nhà bằng giọng nói: “bật đèn phòng khách”, “tắt quạt”. Cần địa chỉ và mã truy cập dài hạn (Hồ sơ → Bảo mật → Mã truy cập dài hạn).</small>
@@ -559,13 +586,26 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <form class="ask" onsubmit="haTest();return false"><input id="haText" placeholder="Thử câu lệnh, ví dụ: bật đèn phòng khách" autocomplete="off"><button class="btn ghost">Thử</button></form>
     <div class="res" id="haRes"></div>
   </div>
-
-  <div class="card" id="grp-wd">
-    <h3>Tự phục hồi</h3>
-    <div class="sw"><span>Tự khởi động lại khi bị treo<small>App hoặc trang điều khiển không trả lời thì tự mở lại; nhạc đứng 1 phút thì mở lại bài / chuyển bài</small></span><label class="toggle"><input type="checkbox" id="watchdog"><i></i></label></div>
-    <div class="small mute" id="healthSt" style="margin-top:6px"></div>
+  <div class="card">
+    <h3>Tên mạng của loa</h3>
+    <label class="f">Mở trang điều khiển bằng tên thay vì IP: <b id="hostHint">http://xluc-r1.local:8080</b></label>
+    <input id="hostName" placeholder="xluc-r1">
+    <small class="mute">Chỉ chữ thường, số và dấu gạch ngang. Điện thoại Android cũ có thể chưa mở được tên .local — khi đó dùng IP.</small>
   </div>
-
+  </div></details>
+  <details class="grp" id="g-look"><summary><span><b>Giao diện</b><small>Hình nền ảnh hoặc ảnh động, độ mờ, độ tối</small></span></summary><div class="grpb">
+  <div class="card" id="grp-bg">
+    <h3>Hình nền trang điều khiển</h3>
+    <div class="row"><label class="btn ghost" style="cursor:pointer">Chọn ảnh hoặc ảnh động (GIF)…<input type="file" accept="image/*" style="display:none" onchange="bgUp(this)"></label>
+      <button class="btn ghost hidden" id="bgDel" onclick="bgRemove()">Bỏ hình nền</button></div>
+    <small class="mute" id="bgSt" style="display:block;margin-top:6px">JPG, PNG, WebP hoặc GIF động, tối đa 12 MB. Ảnh lưu trên loa nên mọi điện thoại mở trang đều thấy.</small>
+    <label class="f">Độ mờ: <b id="bgBlurV"></b></label>
+    <input id="bgBlur" type="range" min="0" max="20" step="1" style="width:100%" oninput="$('bgBlurV').textContent=this.value+' px';bgApply()">
+    <label class="f">Độ tối (để chữ dễ đọc): <b id="bgDimV"></b></label>
+    <input id="bgDim" type="range" min="0" max="85" step="5" style="width:100%" oninput="$('bgDimV').textContent=this.value+'%';bgApply()">
+  </div>
+  </div></details>
+  <details class="grp" id="g-sys"><summary><span><b>Hệ thống &amp; cập nhật</b><small>Cập nhật, kênh thử nghiệm, tự phục hồi</small></span></summary><div class="grpb">
   <div class="card" id="grp-ota">
     <h3>Cập nhật phần mềm</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
@@ -581,24 +621,12 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="otaMethod()">Kiểm tra loa có tự cài được không</button></div>
       <small class="mute" id="otaMethod">Loa cần cầu shell cổng 8080, ADB qua mạng (cổng 5555) hoặc đã root.</small></details>
   </div>
-
-  <div class="card">
-    <h3>Tên mạng của loa</h3>
-    <label class="f">Mở trang điều khiển bằng tên thay vì IP: <b id="hostHint">http://xluc-r1.local:8080</b></label>
-    <input id="hostName" placeholder="xluc-r1">
-    <small class="mute">Chỉ chữ thường, số và dấu gạch ngang. Điện thoại Android cũ có thể chưa mở được tên .local — khi đó dùng IP.</small>
+  <div class="card" id="grp-wd">
+    <h3>Tự phục hồi</h3>
+    <div class="sw"><span>Tự khởi động lại khi bị treo<small>App hoặc trang điều khiển không trả lời thì tự mở lại; nhạc đứng 1 phút thì mở lại bài / chuyển bài</small></span><label class="toggle"><input type="checkbox" id="watchdog"><i></i></label></div>
+    <div class="small mute" id="healthSt" style="margin-top:6px"></div>
   </div>
-
-  <div class="card">
-    <h3>Mic</h3>
-    <div class="row"><button class="btn ghost" onclick="mic(0)">Đo mức âm 3 giây</button><button class="btn ghost" onclick="mic(1)">Ghi rồi phát lại</button></div>
-    <div class="res" id="micr"><span class="mute">Nói vào loa trong lúc đo. Mức “cao nhất” khi nói nên lớn hơn hẳn mức nền.</span></div>
-    <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">Nâng cao: nguồn mic, tần số, ngưỡng</summary>
-      <label class="f">Nguồn mic (1 = MIC, 6 = VOICE_RECOGNITION, 7 = VOICE_COMMUNICATION)</label><input id="micSource">
-      <label class="f">Tần số mẫu (Hz)</label><input id="sampleRate">
-      <label class="f">Ngưỡng tiếng nói tối thiểu (tăng nếu loa nghe nhầm tiếng ồn)</label><input id="vadMin"></details>
-  </div>
-
+  </div></details>
   <div class="savebar"><span id="dirty">Cài đặt được lưu tự động</span></div>
 </section>
 
@@ -638,7 +666,7 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel'];
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim'];
 var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -655,7 +683,12 @@ function go(t,anchor){tab=t;if(t==='set'){api('update',{},true).then(drawOta);eq
   ['home','music','set','log'].forEach(function(k){$('tab-'+k).classList.toggle('on',k===t)});
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
   if(t==='log'){log();errs()}
+  if(anchor){var ae=$(anchor),gd=ae&&ae.closest('details.grp');if(gd)gd.open=true}
   if(anchor)setTimeout(function(){$(anchor).scrollIntoView({behavior:'smooth',block:'start'})},60);else window.scrollTo(0,0)}
+/* nhóm cài đặt: nhớ nhóm nào đang mở (chỉ trên máy này) */
+(function(){var o={};try{o=JSON.parse(localStorage.getItem('xlucGrp')||'{}')}catch(e){}
+  document.querySelectorAll('details.grp').forEach(function(d){if(o[d.id])d.open=true;
+    d.addEventListener('toggle',function(){o[d.id]=d.open;try{localStorage.setItem('xlucGrp',JSON.stringify(o))}catch(e){}})})})();
 function copyText(s,msg){
   function done(){toast(msg||'Đã sao chép')}
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(s).then(done);return}
@@ -668,6 +701,7 @@ function micClass(s){s=(s||'').toLowerCase();
   if(s.indexOf('nói')>=0)return'speak';
   if(/(nhận dạng|suy nghĩ|hỏi|chờ trả lời|kết nối|chuyển|gửi|tìm)/.test(s))return'think';return''}
 function listen(){
+  if(S.busy&&/nói/.test(S.state||'')){api('interrupt').then(function(j){if(j.ok){S.state='đang nghe';drawState();toast('Đã ngắt lời — nói câu mới')}});return}
   if(S.busy){api('stoplisten').then(function(j){if(j.ok){S.busy=false;S.state='sẵn sàng';drawState();toast('Đã dừng')}});return}
   api('listen').then(function(j){if(j.ok){S.state='đang nghe';S.busy=true;drawState()}})}
 function ask(){var t=v('q');if(!t){$('q').focus();return}
@@ -802,6 +836,17 @@ function tmAdd(){var t=v('tmText');if(!t){$('tmText').focus();return}
 function tmQuick(t){$('tmText').value=t;tmAdd()}
 function tmDel(id){api('timers',{action:'cancel',id:id}).then(function(j){if(j.ok){toast('Đã hủy');st()}})}
 
+/* ---------- hình nền ---------- */
+function bgApply(){var on=CFG.bgImage&&CFG.bgImage!=='0';document.body.classList.toggle('hasbg',!!on);$('bgDel').classList.toggle('hidden',!on);
+  if(!on)return;var l=$('bgl'),u='url("/bg?v='+encodeURIComponent(CFG.bgImage)+'")';if(l._u!==u){l.style.backgroundImage=u;l._u=u}
+  l.style.filter='blur('+(+$('bgBlur').value||0)+'px)';$('bgd').style.background='rgba(0,0,0,'+((+$('bgDim').value||0)/100)+')'}
+function bgUp(inp){var f=inp.files[0];if(!f)return;if(f.size>12<<20){toast('Ảnh quá lớn (tối đa 12 MB)',true);return}
+  $('bgSt').textContent='Đang tải lên '+f.name+'…';
+  fetch('/api/bgupload',{method:'POST',body:f}).then(function(r){return r.json()}).then(function(j){inp.value='';
+    if(j.ok===false){toast(j.error,true);$('bgSt').textContent=j.error;return}
+    CFG.bgImage=j.bgImage;bgApply();$('bgSt').textContent='Đã đặt “'+f.name+'” làm hình nền';toast('Đã đổi hình nền')}).catch(function(){toast('Không tải lên được',true)})}
+function bgRemove(){fetch('/api/bgupload',{method:'POST',body:''}).then(function(r){return r.json()}).then(function(j){if(j.ok!==false){CFG.bgImage='0';bgApply();toast('Đã bỏ hình nền')}})}
+
 /* ---------- chỉnh âm ---------- */
 var EQ={};
 function eqHz(h){return h>=1000?(h/1000).toFixed(h%1000?1:0)+' kHz':h+' Hz'}
@@ -855,6 +900,8 @@ function fill(j){CFG=j;F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
   $('nightVolMaxV').textContent=$('nightVolMax').value+'%';$('eqBassV').textContent=Math.round($('eqBass').value/10)+'%';
+  bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
+  $('alarmVolV').textContent=+$('alarmVol').value?$('alarmVol').value+'%':'theo âm lượng hiện tại';
   drawModes();drawConf();drawLed();setDirty(false)}
 function collect(){var o={};F.forEach(function(k){
   if(k==='mode'){var r=document.querySelector('input[name=mode]:checked');if(r)o.mode=r.value;return}
@@ -929,7 +976,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('wakeSt').textContent=j.wakeStatus&&j.wakeStatus!=='tắt'?'Trạng thái: '+j.wakeStatus:'Tắt';
   $('ledSt').textContent=j.led===false?'Loa chưa điều khiển được đèn (dịch vụ msgcenter) — vẫn chọn được, sẽ thử lại khi đổi':'Đổi là áp dụng ngay trên loa';
   $('scanBtn').textContent=j.ledScan?'Dừng dò':'Bắt đầu dò';$('scanNow').textContent=j.ledScan?'Đang hiện mã: '+j.ledScan:'';
-  $('frontSt').textContent=j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
+  $('frontSt').textContent=j.keySvc?'Nút bấm nhận qua dịch vụ trợ năng — chạy cả khi app khác che':j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
   if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('dlnaSt').textContent=j.dlna?'Đang bật — trong app nhạc có nút truyền, chọn tên loa':'Đang tắt';
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);

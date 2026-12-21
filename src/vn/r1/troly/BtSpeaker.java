@@ -21,6 +21,20 @@ public final class BtSpeaker {
     volatile Boolean sink = null;                    // loa có nhận nhạc Bluetooth không (null = chưa rõ)
     private BroadcastReceiver rx;
     private Runnable onConnect;
+    /** Lúc bật chế độ Bluetooth hoặc lúc điện thoại cuối cùng ngắt kết nối (để tự tắt khi lâu không ai dùng). */
+    volatile long idleSince = 0;
+    volatile boolean on = false;
+
+    private String helper(String... args) {
+        try {
+            String out = Root.run(Root.javaCmd(ctx.getApplicationInfo().sourceDir, "vn.r1.troly.BtHelper", args), 20000).trim();
+            L.i("Bluetooth (quyền root): " + (out.isEmpty() ? "không có kết quả" : out));
+            return out;
+        } catch (Throwable e) {
+            L.i("Bluetooth: không chạy được bằng quyền root (" + e.getMessage() + ")");
+            return "";
+        }
+    }
 
     public BtSpeaker(Context ctx) { this.ctx = ctx.getApplicationContext(); }
 
@@ -30,20 +44,29 @@ public final class BtSpeaker {
         try {
             BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
             if (a == null) { status = "loa không có Bluetooth"; return; }
+            this.on = on;
             if (!on) {
                 unregister();
                 try { setScanMode(a, 21 /* SCAN_MODE_CONNECTABLE */, 0); } catch (Throwable ignored) { }
-                status = a.isEnabled() ? "đang bật (không cho tìm thấy)" : "tắt";
+                try { if (connected.isEmpty()) a.disable(); } catch (Throwable ignored) { }
+                connected = "";
+                status = "tắt";
                 return;
             }
+            idleSince = System.currentTimeMillis();
             register();
             if (!a.isEnabled()) { a.enable(); status = "đang bật Bluetooth…"; waitOn(a); }
             if (name != null && !name.trim().isEmpty() && !name.trim().equals(a.getName())) a.setName(name.trim());
             boolean vis = false;
-            try { vis = setScanMode(a, 23 /* SCAN_MODE_CONNECTABLE_DISCOVERABLE */, 0); }
-            catch (Throwable e) { L.i("Bluetooth: không tự bật được chế độ cho tìm thấy (" + e + ")"); }
+            try { vis = setScanMode(a, 23 /* SCAN_MODE_CONNECTABLE_DISCOVERABLE */, 0) && a.getScanMode() == 23; }
+            catch (Throwable e) { L.i("Bluetooth: app không tự bật được chế độ cho tìm thấy (" + e.getClass().getSimpleName() + "), thử bằng quyền root"); }
+            if (!vis) {                                         // app thường không được: nhờ quyền root của loa
+                helper("on", name == null ? "" : name.trim());
+                vis = a.getScanMode() == 23;
+            }
             checkSink(a);
-            status = (vis ? "sẵn sàng — tìm “" + a.getName() + "” trên điện thoại" : "đã bật, tên “" + a.getName() + "” (có thể phải ghép đôi bằng nút trên loa)");
+            status = vis ? "sẵn sàng — tìm “" + a.getName() + "” trên điện thoại rồi kết nối"
+                    : "đã bật nhưng điện thoại có thể không tìm thấy loa (loa không cho bật chế độ hiển thị — xem nhật ký)";
             L.i("Bluetooth: " + status);
         } catch (Throwable e) {
             status = "lỗi: " + e.getMessage();
@@ -89,17 +112,25 @@ public final class BtSpeaker {
                     String act = String.valueOf(i.getAction());
                     if (act.equals(BluetoothDevice.ACTION_ACL_CONNECTED)) {
                         connected = n;
+                        status = "đang kết nối " + n;
                         L.i("Bluetooth: " + n + " đã kết nối");
                         Runnable r = onConnect;
                         if (r != null) r.run();
                     } else if (act.equals(BluetoothDevice.ACTION_ACL_DISCONNECTED)) {
                         if (n.equals(connected)) connected = "";
+                        idleSince = System.currentTimeMillis();
+                        if (BtSpeaker.this.on) status = "sẵn sàng — chờ điện thoại kết nối";
                         L.i("Bluetooth: " + n + " đã ngắt");
                     } else if (act.equals("android.bluetooth.device.action.PAIRING_REQUEST")) {
                         L.i("Bluetooth: " + n + " xin ghép đôi");
-                        try {                                              // cần quyền hệ thống: thử, không được thì để loa tự xử lý
-                            BluetoothDevice.class.getMethod("setPairingConfirmation", boolean.class).invoke(d, true);
-                        } catch (Throwable e) { L.i("Bluetooth: không tự đồng ý ghép đôi được (" + e.getClass().getSimpleName() + ")"); }
+                        boolean ok = false;
+                        try {                                              // cần quyền hệ thống: app thường thường bị từ chối
+                            ok = Boolean.TRUE.equals(BluetoothDevice.class.getMethod("setPairingConfirmation", boolean.class).invoke(d, true));
+                        } catch (Throwable e) { ok = false; }
+                        if (!ok && d != null) {                            // loa không màn hình để bấm đồng ý: đồng ý bằng quyền root
+                            final String mac = d.getAddress();
+                            new Thread(new Runnable() { @Override public void run() { helper("pair", mac); } }, "bt-pair").start();
+                        }
                     }
                 } catch (Throwable e) { L.e("Bluetooth", e); }
             }

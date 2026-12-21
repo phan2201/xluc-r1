@@ -138,6 +138,32 @@ public final class WebServer {
                 });
                 return;
             }
+            if (target.startsWith("/api/bgupload")) {                // hình nền trang điều khiển (ảnh / ảnh động GIF)
+                OutputStream o = s.getOutputStream();
+                JSONObject r;
+                try { r = bgUpload(in, len); }
+                catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())); }
+                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                o.flush();
+                s.close();
+                return;
+            }
+            if (target.startsWith("/bg")) {                           // trả ảnh nền đã tải lên
+                OutputStream o = s.getOutputStream();
+                java.io.File f = bgFile();
+                if (!f.exists()) write(o, 404, "text/plain", "Chưa có hình nền".getBytes("UTF-8"));
+                else {
+                    java.io.FileInputStream fi = new java.io.FileInputStream(f);
+                    byte[] b = new byte[(int) f.length()];
+                    int n = 0, r2;
+                    while (n < b.length && (r2 = fi.read(b, n, b.length - n)) > 0) n += r2;
+                    fi.close();
+                    write(o, 200, imageType(b), b);
+                }
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/api/wakeupload")) {              // tải file âm báo khi gọi (nhạc, meme...)
                 OutputStream o = s.getOutputStream();
                 JSONObject r;
@@ -210,9 +236,42 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.equals("alarmVol") || k.startsWith("bg"))) return false;
         }
         return true;
+    }
+
+    java.io.File bgFile() { return new java.io.File(svc.getFilesDir(), "background.img"); }
+
+    /** Kiểu ảnh theo mấy byte đầu; null nếu không phải ảnh. */
+    static String imageType(byte[] b) {
+        if (b.length > 3 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8) return "image/jpeg";
+        if (b.length > 8 && (b[0] & 0xff) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return "image/png";
+        if (b.length > 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F') return "image/gif";
+        if (b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "image/webp";
+        return null;
+    }
+
+    private JSONObject bgUpload(InputStream in, int len) throws Exception {
+        if (len <= 0) {                                              // gửi rỗng = xóa hình nền
+            bgFile().delete();
+            svc.cfg.update(new JSONObject().put("bgImage", "0"));
+            return ok().put("bgImage", "0");
+        }
+        if (len > 12 << 20) throw new Exception("Ảnh quá lớn (tối đa 12 MB)");
+        byte[] b = new byte[len];
+        int got = 0;
+        while (got < len) { int n = in.read(b, got, len - got); if (n < 0) break; got += n; }
+        if (got < len) throw new Exception("Tải lên bị ngắt giữa chừng");
+        if (imageType(b) == null) throw new Exception("Chỉ nhận ảnh JPG, PNG, WebP hoặc ảnh động GIF");
+        java.io.File tmp = new java.io.File(svc.getFilesDir(), "background.tmp");
+        java.io.FileOutputStream o = new java.io.FileOutputStream(tmp);
+        try { o.write(b); } finally { o.close(); }
+        if (!tmp.renameTo(bgFile())) { bgFile().delete(); if (!tmp.renameTo(bgFile())) throw new Exception("Không lưu được ảnh"); }
+        String v = String.valueOf(System.currentTimeMillis() / 1000);
+        svc.cfg.update(new JSONObject().put("bgImage", v));
+        L.i("Đã đổi hình nền trang điều khiển (" + (len >> 10) + " KB, " + imageType(b) + ")");
+        return ok().put("bgImage", v);
     }
 
     private JSONObject wakeUpload(InputStream in, int len) throws Exception {
@@ -280,6 +339,7 @@ public final class WebServer {
             case "listen": svc.requestListen(); return ok();
             case "stoplisten": svc.stopAll(); return ok();
             case "toggle": svc.toggleListen(); return ok();
+            case "interrupt": if (!svc.interruptAndListen()) svc.stopAll(); return ok();   // đang nói: ngắt lời, nghe câu mới
             case "button": svc.hardwareButton(); return ok();                 // giống bấm nút trên đầu loa
             case "led": {                                                      // xem thử một mã/hiệu ứng đèn
                 String code = in.optString("code").trim();

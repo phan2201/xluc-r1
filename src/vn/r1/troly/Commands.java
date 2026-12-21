@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST, SEARCH }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
@@ -190,8 +190,22 @@ public final class Commands {
             + "tết(?: năm nay| năm sau)?(?: là| vào)? (?:ngày nào|khi nào|bao giờ|hôm nào)");
     private static final Pattern I_NEWS = Pattern.compile("^" + POLITE + "(?:(?:đọc|nghe|xem|điểm|cho (?:tôi|mình|em) nghe|có) )?(?:các |những |vài )?"
             + "(?:tin tức|tin mới|bản tin|thời sự|báo|tin)(?: (?:gì|mới nhất|mới|hôm nay|nóng|sáng nay|tối nay|trong ngày|đi|nhé|nha|nào|với|không|cho tôi nghe))*$");
-    private static final Pattern BT_ON = Pattern.compile("^" + POLITE + "(?:bật|mở|chuyển sang|vào|kết nối|dùng)(?: chế độ)?(?: loa)? (?:bluetooth|bluetooth đi|blue tooth|bờ lu tút)" + END + "$");
-    private static final Pattern BT_OFF = Pattern.compile("^" + POLITE + "(?:tắt|thoát|ngắt)(?: chế độ)?(?: loa)? (?:bluetooth|blue tooth|bờ lu tút)" + END + "$");
+    /** Các cách nhận dạng giọng nói viết chữ Bluetooth (so trên chữ không dấu). */
+    private static final Pattern NEWS_WORD = Pattern.compile("(?:^| )(?:tin tức|bản tin|điểm tin|thời sự|tin nóng|tin mới)(?: |$)");
+    /** "tìm trên mạng giá vàng", "tra cứu lịch thi đấu", "tìm kiếm thông tin về X", "search X". */
+    private static final String SQ = "(?: (?:trên mạng|trên google|trên internet|trên in tơ nét|thông tin|giúp tôi|giúp mình|cho tôi|cho mình|giùm|về|xem|thử))";
+    private static final Pattern SEARCH = Pattern.compile("^" + POLITE + "(?:(?:tìm kiếm|tra cứu|search|google|gu gồ)" + SQ + "*|(?:tìm|tra)" + SQ + "+) (.+?)" + END + "$");
+    private static final Pattern BT_WORD = Pattern.compile("(?:^| )(?:b(?:o |u )?lu(?:e)? ?t(?:oo|o|u|ut)t?h?|blue tooth|lu tut|bluetooth|bluetoth|bluthooth|blutut|bluetut)(?: |$)");
+    /** "bật bluetooth lên", "mở bluetooth cho tôi", "chuyển sang chế độ bluetooth", "kết nối bluetooth" — 1 bật, 0 tắt, -1 không phải. */
+    static int bluetooth(String n) {
+        String p = plain(n);
+        if (words(n) > 10 || !BT_WORD.matcher(p).find()) return -1;
+        String q = " " + p + " ";
+        if (q.contains(" la gi ") || q.contains(" sao ") || q.contains(" khong duoc ") || q.contains(" the nao ") || q.contains(" o dau ")) return -1;
+        if (q.matches(".* (?:tat|ngat|thoat) .*")) return 0;
+        if (q.matches(".* (?:bat|mo|chuyen|vao|ket noi|dung|che do|kich hoat|cho .* ket noi) .*")) return 1;
+        return -1;
+    }
 
     static Cmd info(String n) {
         if (words(n) > 14) return null;
@@ -203,6 +217,9 @@ public final class Commands {
         if (I_TIME.matcher(n).matches()) return new Cmd(Type.INFO, 0, "time");
         if (I_DATE.matcher(n).matches()) return new Cmd(Type.INFO, day, "date");
         if (I_NEWS.matcher(n).matches() && !n.matches("(?:tin|báo)(?: (?:đi|nhé|nha|nào|với))*")) return new Cmd(Type.INFO, 0, "news");
+        // "tin tức hôm nay có gì", "điểm tin sáng nay", "hôm nay có tin gì mới", "đọc báo cho tôi nghe"
+        if ((NEWS_WORD.matcher(n).find() || n.matches(".*(?:^| )(?:đọc báo|có tin gì|tin gì mới|tin mới nhất)(?: .*|$)"))
+                && !p.contains(" là gì ") && !p.contains(" tin nhắn ") && !p.contains(" tin tưởng ")) return new Cmd(Type.INFO, 0, "news");
         return null;
     }
 
@@ -257,8 +274,10 @@ public final class Commands {
         if (FAV_ADD.matcher(n).matches()) return new Cmd(Type.FAV, 0);
         if (FAV_DEL.matcher(n).matches()) return new Cmd(Type.FAV, 1);
         if (FAV_PLAY.matcher(n).matches()) return new Cmd(Type.FAV, 2);
-        if (BT_ON.matcher(n).matches()) return new Cmd(Type.BT, 1);
-        if (BT_OFF.matcher(n).matches()) return new Cmd(Type.BT, 0);
+        int bt = bluetooth(n);
+        if (bt >= 0) return new Cmd(Type.BT, bt);
+        Matcher se = SEARCH.matcher(n);
+        if (se.matches() && words(n) <= 20) return new Cmd(Type.SEARCH, 0, se.group(1).trim());
         Cmd in = info(n);
         if (in != null) return in;
         Cmd pl = playlist(n);

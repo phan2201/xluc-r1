@@ -77,6 +77,7 @@ public class AppIT {
         System.setProperty("r1.ytOff", "1");                     // không gọi YouTube thật (đã có RealNetIT)
         System.setProperty("r1.nctApi", base + "/nct");
         System.setProperty("r1.watchdog", "off");
+        System.setProperty("r1.keysvc", "off");                  // không bật trợ năng qua ADB khi kiểm thử
         System.setProperty("r1.ddg", base + "/ddg");                // tự phục hồi sẽ tắt tiến trình kiểm thử
     }
 
@@ -999,6 +1000,38 @@ public class AppIT {
         post("/api/config", "{\"updateChannel\":\"beta\"}");
         assertTrue(get("/api/update").getString("url").endsWith("/ota/update-beta.json"));
         assertFalse(post("/api/update", "{\"action\":\"rollback\"}").getBoolean("ok"));
+    }
+
+    /** 2.5: bấm nút 3 lần bật / tắt Bluetooth; nói "bật bluetooth lên"; âm lượng báo thức riêng rồi trả lại âm lượng cũ. */
+    @Test public void buttonBluetoothAndAlarmVolume() throws Exception {
+        start("mode", "claude", "claudeKey", "k", "alarmVol", "80");
+        svc.hardwareButton(); svc.hardwareButton(); svc.hardwareButton();
+        waitFor("bấm 3 lần: bật Bluetooth", () -> svc.cfg.b("btOn"), 5000);
+        assertTrue(L.dump().contains("Nút trên loa bấm 3 lần: bật Bluetooth"));
+        assertTrue(post("/api/ask", "{\"text\":\"tắt bluetooth đi\"}").getString("answer").startsWith("Đã tắt"));
+        assertFalse(svc.cfg.b("btOn"));
+        assertTrue(post("/api/ask", "{\"text\":\"bật bluetooth lên\"}").getString("answer").startsWith("Đã bật Bluetooth"));
+        // Hình nền: tải ảnh động lên, trang lấy lại được; file không phải ảnh thì từ chối; gửi rỗng = bỏ
+        byte[] gif = "GIF89a\u0001\u0000\u0001\u0000xxxxxxxx".getBytes("ISO-8859-1");
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/bgupload")).post(RequestBody.create(MediaType.parse("image/gif"), gif)).build()).execute()) {
+            assertTrue(new JSONObject(r.body().string()).getBoolean("ok"));
+        }
+        assertFalse("0".equals(svc.cfg.s("bgImage")));
+        try (Response r = http.newCall(new Request.Builder().url(url("/bg?v=1")).build()).execute()) {
+            assertEquals("image/gif", r.header("Content-Type"));
+            assertEquals(gif.length, r.body().bytes().length);
+        }
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/bgupload")).post(RequestBody.create(MediaType.parse("text/html"), "<html>")).build()).execute()) {
+            assertFalse(new JSONObject(r.body().string()).getBoolean("ok"));
+        }
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/bgupload")).post(RequestBody.create(MediaType.parse("image/gif"), new byte[0])).build()).execute()) {
+            assertEquals("0", new JSONObject(r.body().string()).getString("bgImage"));
+        }
+        // Báo thức kêu ở 80% rồi trả lại 30%
+        svc.setVolume(30);
+        post("/api/ask", "{\"text\":\"hẹn giờ 1 giây\"}");
+        waitFor("kêu ở âm lượng báo thức", () -> svc.getVolume() >= 78, 6000);
+        waitFor("kêu xong trả lại âm lượng (" + svc.getVolume() + ")", () -> !svc.ringing && Math.abs(svc.getVolume() - 30) <= 7, 45000);
     }
 
     /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */

@@ -113,6 +113,7 @@ public final class Xiaozhi {
 
     public String deviceId() { return deviceId; }
     public boolean isActive() { return active; }
+    public boolean isSpeaking() { return active && speaking; }
     public boolean isReady() { return wsUrl != null && activationCode.isEmpty(); }
 
     // ------------------------------------------------------------------ OTA / kích hoạt
@@ -676,7 +677,7 @@ public final class Xiaozhi {
                         || cmd.type == Commands.Type.VOLUME_UP || cmd.type == Commands.Type.VOLUME_DOWN);
                 boolean selfReply = cmd != null && (cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
                         || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
-                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST);
+                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH);
                 if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
                         || cmd.type == Commands.Type.NEXT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên

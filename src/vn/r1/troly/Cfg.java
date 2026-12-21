@@ -70,6 +70,9 @@ public final class Cfg {
         {"eqPreset", "flat"},
         {"eqBands", ""},                // mức từng dải (millibel), cách nhau dấu phẩy — khi eqPreset = custom
         {"eqBass", "0"},                // tăng bass 0..1000
+        {"bgImage", "0"},               // hình nền trang điều khiển: 0 = không có, khác 0 = phiên bản ảnh đã tải lên
+        {"bgBlur", "0"},                // độ mờ hình nền (px)
+        {"bgDim", "45"},                // độ tối phủ lên hình nền (%) để chữ dễ đọc
         {"resumeOnBoot", "true"},       // mất điện, bật lại thì phát tiếp bài / đài đang nghe
         {"nightVol", "false"},          // ban đêm tự nhỏ tiếng
         {"nightVolFrom", "22"},
@@ -80,6 +83,8 @@ public final class Cfg {
         {"dlnaName", "XLUC R1"},
         {"btOn", "false"},              // chế độ loa Bluetooth
         {"btName", "XLUC R1"},
+        {"btAutoOff", "10"},            // phút không có thiết bị kết nối thì tự tắt Bluetooth (0 = không tắt)
+        {"alarmVol", "70"},             // âm lượng khi báo thức / hết giờ / nhắc (0 = dùng âm lượng hiện tại)
         {"haUrl", ""},                  // http://IP-Home-Assistant:8123 — nói "bật đèn phòng khách"
         {"haToken", ""},                // mã truy cập dài hạn của Home Assistant
         {"mqttHost", ""},               // máy chủ MQTT (Mosquitto của Home Assistant): HA tự nhận loa

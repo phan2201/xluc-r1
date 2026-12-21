@@ -54,16 +54,29 @@ public final class News {
         return b.toString().trim();
     }
 
+    static final String[] FALLBACK = {"https://vnexpress.net/rss/tin-moi-nhat.rss", "https://tuoitre.vn/rss/tin-moi-nhat.rss",
+            "https://thanhnien.vn/rss/home.rss", "https://dantri.com.vn/rss/home.rss"};
+
+    /** Thử nguồn trong cài đặt, không được thì lần lượt các báo khác. */
     public String answer() {
-        String url = cfg.s("newsRss").trim();
-        if (url.isEmpty()) url = "https://vnexpress.net/rss/tin-moi-nhat.rss";
-        try {
-            Net.Resp r = Net.send(Net.open(url, "GET"), null, 6000, 12000);
-            if (r.code != 200) throw new Exception("máy chủ tin tức trả về " + r.code);
-            return speak(titles(r.text(), 5), source(url));
-        } catch (Exception e) {
-            L.e("Tin tức", e);
-            return "Xin lỗi, mình chưa đọc được tin tức. Kiểm tra mạng rồi thử lại sau.";
+        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+        String own = cfg.s("newsRss").trim();
+        if (!own.isEmpty()) urls.add(own);
+        for (String u : FALLBACK) urls.add(u);
+        Exception last = null;
+        for (String url : urls) {
+            try {
+                java.net.HttpURLConnection c = Net.open(url, "GET");
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 5.1) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                c.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml, */*");
+                Net.Resp r = Net.send(c, null, 6000, 12000);
+                if (r.code != 200) throw new Exception(source(url) + " trả về " + r.code);
+                List<String> t = titles(r.text(), 5);
+                if (t.isEmpty()) throw new Exception(source(url) + ": không đọc được tin nào");
+                return speak(t, source(url));
+            } catch (Exception e) { last = e; L.i("Tin tức: " + e.getMessage()); }
         }
+        L.e("Tin tức", last);
+        return "Xin lỗi, mình chưa đọc được tin tức. Kiểm tra mạng rồi thử lại sau.";
     }
 }

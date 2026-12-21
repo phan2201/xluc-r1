@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="vn.r1.troly"
-    android:versionCode="25"
-    android:versionName="2.4.1">
+    android:versionCode="26"
+    android:versionName="2.5">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="22" />
 
@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
 
     <application android:label="XLUC R1" android:allowBackup="false" android:largeHeap="true">
         <activity android:name=".MainActivity" android:exported="true"
@@ -26,6 +27,11 @@
             </intent-filter>
         </activity>
         <service android:name=".TroLyService" android:exported="false" />
+        <service android:name=".KeyService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:label="XLUC R1 nút bấm">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/xluc_keys" />
+        </service>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

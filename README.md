@@ -1,7 +1,19 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.4.1.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.5.
+
+### Bản 2.5
+
+- **Nút trên đầu loa** nhận qua dịch vụ trợ năng (app tự bật qua ADB nội bộ): chạy cả khi app khác che màn hình.
+  Đang nói mà bấm nút (hoặc nút mic trên trang web) thì loa ngắt lời và nghe câu mới. **Bấm nhanh 3 lần: bật / tắt Bluetooth.**
+- **Bluetooth**: nhận thêm nhiều cách nói (“bật bluetooth lên”, “bờ lu tút”…); loa không màn hình nên nhờ quyền root của loa để
+  cho điện thoại tìm thấy và tự đồng ý ghép đôi; tự tắt khi lâu không có thiết bị kết nối (mặc định 10 phút).
+- **Báo thức**: nhận thêm “hẹn giờ báo thức 6 giờ”, “6 giờ sáng mai gọi tôi dậy”, “sáng mai 6 giờ báo thức” (trước đây loa
+  không hiểu, chuyển cho AI và AI nói đã đặt dù chưa đặt). **Âm lượng báo thức riêng**, kêu xong trả lại âm lượng cũ.
+- **Tin tức**: nhận thêm “tin tức hôm nay có gì”, “điểm tin”; nguồn lỗi thì tự thử báo khác.
+  **Tìm trên mạng ở chế độ Xiaozhi**: “tìm trên mạng …”, “tra cứu …”.
+- **Trang Cài đặt gọn lại** thành các nhóm thu gọn; **hình nền** trang điều khiển: ảnh hoặc ảnh động GIF, chỉnh độ mờ / độ tối.
 
 ### Bản 2.4.1
 
