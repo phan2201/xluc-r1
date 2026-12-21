@@ -1,9 +1,9 @@
 {
- "versionCode": 19,
- "versionName": "2.0",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/ba68b9ee14cff1e06ec4e22fcf05348e9f270665/XLUC-R1-2.0.apk",
- "sha256": "dac639a5ff6b65cb0a41fccb2578fa7aadb8c53895fe77dbdb95fd3173665fd8",
+ "versionCode": 20,
+ "versionName": "2.0.1",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/57e643228af98c3baddc092f64e0f802fbcca227/XLUC-R1-2.0.1.apk",
+ "sha256": "0009e42a9c0c7d27285fe24107eabb042ea5265f2b77702f7162b668f2055e88",
  "size": 9655662,
- "notes": "Bản 2.0: trình phát ExoPlayer với tốc độ phát và tua bài; thanh % khi cập nhật; cài đặt tự lưu.",
- "source": "13253fda006301162a2691ac287b3ed7297baf32"
+ "notes": "Sửa lỗi OTA báo thành công nhưng vẫn là bản cũ",
+ "source": "b562ecdf850eb191c51eb3c9b19ce4d0cfbc833a"
 }
