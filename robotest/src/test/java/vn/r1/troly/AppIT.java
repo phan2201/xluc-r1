@@ -492,7 +492,7 @@ public class AppIT {
         act.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, 275));
         waitFor("nút: dừng", () -> !svc.xiaozhi.isActive(), 5000);
         assertTrue(L.dump().contains("Nút trên loa: nghe"));
-        assertTrue(L.dump().contains("Nút trên loa: dừng"));
+        assertTrue(L.dump().contains("Nút trên loa: tạm dừng trò chuyện"));
 
         // --- Máy chủ đóng kết nối ngay sau câu trả lời (như xiaozhi.me): loa nối lại và nghe tiếp, im lặng thì thôi
         xz.closeAfterReply = true;

@@ -33,7 +33,8 @@ public final class Cfg {
         {"ttsMode", "google"},          // google | system
         {"wakeMode", "false"},
         {"wakeEngine", "vosk"},         // vosk = ngay trên loa | xiaozhi = máy chủ Xiaozhi nhận dạng (chế độ Xiaozhi) | groq
-        {"wakeConf", "0.45"},           // độ chắc chắn tối thiểu (0..1); thử với mô hình thật: 0.40-0.70 đều 0 nhận nhầm
+        {"wakeConf", "0.40"},           // độ chắc chắn tối thiểu (0..1); thử với mô hình thật: 0.40-0.70 đều 0 nhận nhầm
+        {"wakeGain", "6"},              // tự khuếch đại tiếng mic tối đa bao nhiêu lần trước khi nhận "loa ơi" (1 = tắt)
         {"wakeWords", "loa ơi, ơi loa"},
         {"ledOn", "true"},
         {"rimOn", "true"},              // viền sáng mảnh (503 bật / 505 tắt)
@@ -113,6 +114,7 @@ public final class Cfg {
         boolean ch = false;
         if ("505,309,503".equals(sp.getString("ledThinking", null))) { ed.remove("ledThinking"); ch = true; }
         if ("204".equals(sp.getString("ledSpeaking", null))) { ed.remove("ledSpeaking"); ch = true; }
+        if ("0.45".equals(sp.getString("wakeConf", null))) { ed.remove("wakeConf"); ch = true; }   // mặc định cũ: hạ cho nhạy hơn
         if (ch) ed.apply();
     }
 

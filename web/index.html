@@ -424,6 +424,8 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <label class="f">Từ đánh thức, cách nhau bởi dấu phẩy (từ tiếng Việt thông dụng, ví dụ: loa ơi, ơi loa)</label><input id="wakeWords">
     <label class="f">Độ nhạy: <b id="wakeConfV"></b></label>
     <div class="vol"><small class="mute">Dễ đánh thức</small><input id="wakeConf" type="range" min="0.30" max="0.90" step="0.05" oninput="drawConf()"><small class="mute">Khó nhầm</small></div>
+    <label class="f">Nghe xa (tự tăng tiếng mic khi nói nhỏ): <b id="wakeGainV"></b></label>
+    <div class="vol"><small class="mute">Tắt</small><input id="wakeGain" type="range" min="1" max="10" step="1" oninput="drawConf()"><small class="mute">Rất xa</small></div>
     <label class="f">Âm báo khi bắt đầu nghe (gọi “loa ơi”, bấm nút, bấm mic)</label>
     <select id="wakeSound"><option value="bakayaro">“Bakayaro!” (meme, giọng đọc tiếng Nhật)</option><option value="beep">Tiếng bíp</option><option value="custom">File tự tải lên</option></select>
     <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="wakeTest()">Nghe thử trên loa</button>
@@ -692,7 +694,7 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme'];
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain'];
 var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -727,7 +729,6 @@ function micClass(s){s=(s||'').toLowerCase();
   if(s.indexOf('nói')>=0)return'speak';
   if(/(nhận dạng|suy nghĩ|hỏi|chờ trả lời|kết nối|chuyển|gửi|tìm)/.test(s))return'think';return''}
 function listen(){
-  if(S.busy&&/nói/.test(S.state||'')){api('interrupt').then(function(j){if(j.ok){S.state='đang nghe';drawState();toast('Đã ngắt lời — nói câu mới')}});return}
   if(S.busy){api('stoplisten').then(function(j){if(j.ok){S.busy=false;S.state='sẵn sàng';drawState();toast('Đã dừng')}});return}
   api('listen').then(function(j){if(j.ok){S.state='đang nghe';S.busy=true;drawState()}})}
 function ask(){var t=v('q');if(!t){$('q').focus();return}
@@ -934,7 +935,8 @@ function wxTest(){$('wxRes').className='res';$('wxRes').textContent='Đang xem t
 
 /* ---------- cài đặt ---------- */
 function firstWake(){return((CFG.wakeWords||'loa ơi').split(',')[0]||'').trim()}
-function drawConf(){var x=+$('wakeConf').value;$('wakeConfV').textContent=x.toFixed(2)+(x<0.45?' — dễ đánh thức, có thể nhầm':x>0.7?' — phải nói rõ':' — vừa')}
+function drawConf(){var x=+$('wakeConf').value;$('wakeConfV').textContent=x.toFixed(2)+(x<0.36?' — rất dễ đánh thức, có thể nhầm':x>0.7?' — phải nói rõ':' — vừa');
+  var g=+$('wakeGain').value;$('wakeGainV').textContent=g<=1?'tắt':'tối đa '+g+' lần'+(g>=8?' — có thể nhận nhầm tiếng ồn':'')}
 function ledTest(c){c=(c||'').trim();if(!c){toast('Nhập mã đèn trước',true);return}
   api('led',{code:c}).then(function(j){if(j.ok)toast(j.available?'Đèn đang hiện mã '+c:'Loa chưa điều khiển được đèn',!j.available)})}
 function drawLed(){var m=$('rgbMode').value,c=$('rgbColor').value,c2=$('rgbColor2').value;

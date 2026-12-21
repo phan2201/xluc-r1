@@ -805,6 +805,27 @@ public class Tests {
         eq("không tự tìm: câu thường", null, cmd("kể chuyện cười đi"));
         eq("không tự tìm: kết quả của phép tính (không có từ chỉ lúc)", null, cmd("kết quả của hai cộng hai"));
 
+        // ---- Tự khuếch đại tiếng mic cho từ đánh thức
+        {
+            Agc agc = new Agc(6f);
+            short[] quiet = new short[1600];
+            for (int k = 0; k < 20; k++) {
+                for (int i = 0; i < quiet.length; i++) quiet[i] = (short) (700 * Math.sin(i * 0.2));
+                agc.process(quiet, quiet.length);
+            }
+            eq("nói nhỏ: tăng tiếng", true, Agc.rms(quiet, quiet.length) > 2500);
+            short[] loud = new short[1600];
+            for (int k = 0; k < 5; k++) {
+                for (int i = 0; i < loud.length; i++) loud[i] = (short) (12000 * Math.sin(i * 0.2));
+                agc.process(loud, loud.length);
+            }
+            eq("nói to: không vỡ tiếng", true, agc.gain() < 1.3f);
+            Agc off = new Agc(1f);
+            short[] x = {100, -100};
+            off.process(x, 2);
+            eq("tắt khuếch đại", 100, (int) x[0]);
+        }
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

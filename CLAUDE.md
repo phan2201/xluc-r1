@@ -61,7 +61,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   sau cập nhật (`startupCheck`: ≥4 lần khởi động → `rollback` = `pm install -r -d`, đặt `skipCode` để không tự cập nhật lại bản lỗi).
 - 2.5: `KeyService` (trợ năng lọc phím 275, `res/xml/xluc_keys.xml`; build có `-S res`; bật bằng `settings put secure` qua `Root.run`,
   AppIT tắt bằng `-Dr1.keysvc=off`); `Root` (ADB nội bộ / su) + `BtHelper` (chạy bằng `app_process` quyền root: cho tìm thấy, đồng ý ghép đôi);
-  `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth); hình nền `/api/bgupload` + `/bg` (`background.img`).
+  `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth; đang trò chuyện thì bấm = tạm dừng); `Agc` khuếch đại mic trước Vosk (`wakeGain`); hình nền `/api/bgupload` + `/bg` (`background.img`).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

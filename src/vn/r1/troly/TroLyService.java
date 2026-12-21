@@ -316,9 +316,17 @@ public class TroLyService extends Service {
         return false;
     }
 
+    /**
+     * Bấm nút khi đang trò chuyện: TẠM DỪNG (thôi nói, thôi nghe, kết thúc phiên, bíp trầm), loa về chờ.
+     * Bấm lần nữa để nói câu mới. (Bản 2.5 bấm là ngắt lời rồi nghe lại ngay: phát âm báo, mở phiên mới — trông như loa bị reset.)
+     */
     private void buttonAction() {
-        if (interruptAndListen()) return;                          // đang nói: ngắt lời để nói câu khác
-        if (isBusy()) { L.i("Nút trên loa: dừng"); stopAll(); }
+        if (isBusy()) {
+            L.i("Nút trên loa: tạm dừng trò chuyện");
+            stopAll();
+            new Thread(new Runnable() { @Override public void run() { speaker.beep(false); } }, "beep-pause").start();
+            return;
+        }
         else if (player.isPlaying()) { L.i("Nút trên loa: tắt nhạc"); player.stop(); }
         else { L.i("Nút trên loa: nghe"); requestListen(); }
     }
@@ -427,6 +435,7 @@ public class TroLyService extends Service {
         AudioRecord ar = mic.openAt(16000);
         if (ar == null) { wakeStatus = "không mở được mic"; Thread.sleep(3000); return false; }
         short[] buf = new short[1600];                    // 100 ms
+        Agc agc = new Agc(wakeGain());
         wakeStatus = "đang chờ “" + words.split(",")[0].trim() + "”";
         try {
             ar.startRecording();
@@ -436,6 +445,7 @@ public class TroLyService extends Service {
                 if (n <= 0) { L.i("Mic trả về " + n); break; }
                 if (state.contains("nói")) continue;      // loa đang nói: không nghe chính mình
                 mic.lastLevel = Mic.rms(buf, n);
+                agc.process(buf, n);                       // nói nhỏ / đứng xa: tự tăng tiếng trước khi nhận dạng
                 String hit = wake.feed(buf, n);
                 if (hit != null) { L.i("Nghe thấy từ đánh thức: " + hit); return true; }
             }
@@ -478,6 +488,12 @@ public class TroLyService extends Service {
         short[] s = new short[(wav.length - 44) / 2];
         for (int i = 0; i < s.length; i++) s[i] = (short) ((wav[44 + 2 * i] & 0xff) | (wav[45 + 2 * i] << 8));
         return Speaker.resample(s, rate, 16000);
+    }
+
+    /** Mức khuếch đại tối đa cho từ đánh thức (1 = không khuếch đại). */
+    private float wakeGain() {
+        try { return Math.max(1f, Math.min(10f, Float.parseFloat(cfg.s("wakeGain").trim()))); }
+        catch (Exception e) { return 6f; }
     }
 
     private float wakeConf() {
