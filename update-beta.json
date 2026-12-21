@@ -1,0 +1,9 @@
+{
+ "versionCode": 24,
+ "versionName": "2.4",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/ec86e958e6b58393f1a2da51d09f83680ca6ba3c/XLUC-R1-2.4.apk",
+ "sha256": "e15bb8a1e48b4ecb91e686afff52983279eeab4a3c4836f9bd122d15217f7251",
+ "size": 9729390,
+ "notes": "Danh sách phát tự tạo; nghe tiếp podcast/truyện đang dở; kênh cập nhật thử nghiệm; tự quay về bản trước nếu bản mới lỗi.",
+ "source": "8dfd6b270406326a468bf7ad6cdc9100b72d8bf2"
+}
