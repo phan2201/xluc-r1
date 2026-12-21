@@ -417,6 +417,34 @@ public final class Speaker {
         }
     }
 
+    /** Tiếng chuông "ting-tong" ×3 cho báo thức / hết giờ (dạng sóng, không cần file). */
+    static short[] chimePcm(int rate) {
+        double[][] notes = {{1318.5, 0.18}, {1046.5, 0.32}};
+        int gap = rate / 5;
+        int total = 0;
+        for (double[] nt : notes) total += (int) (rate * nt[1]);
+        short[] s = new short[(total + gap) * 3];
+        int k = 0;
+        for (int rep = 0; rep < 3; rep++) {
+            for (double[] nt : notes) {
+                int n = (int) (rate * nt[1]);
+                for (int i = 0; i < n; i++) {
+                    double env = Math.min(1.0, i / (rate * 0.005)) * Math.exp(-3.0 * i / n);
+                    double v = Math.sin(2 * Math.PI * nt[0] * i / rate) + 0.3 * Math.sin(4 * Math.PI * nt[0] * i / rate);
+                    s[k++] = (short) (v * 10000 * env);
+                }
+            }
+            k += gap;
+        }
+        return s;
+    }
+
+    /** Phát tiếng chuông, chờ phát xong. */
+    public void chime() {
+        try { playPcm(chimePcm(22050), 22050); }
+        catch (Exception e) { L.e("Không phát được tiếng chuông", e); }
+    }
+
     public void beep(boolean high) {
         int rate = 22050, ms = 120;
         int n = rate * ms / 1000;

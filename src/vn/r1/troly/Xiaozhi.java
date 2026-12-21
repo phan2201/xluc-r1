@@ -652,16 +652,18 @@ public final class Xiaozhi {
                 awaitingReply = true;
                 lastActivity = System.currentTimeMillis();
                 Commands.Cmd cmd = Commands.parse(t);
-                if (cmd != null && (cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
-                        || cmd.type == Commands.Type.NEXT || cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE)) {
+                boolean selfReply = cmd != null && (cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
+                        || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER);
+                if (cmd != null && (selfReply || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
+                        || cmd.type == Commands.Type.NEXT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
                     try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "music")); }
                     catch (Exception ignored) { }
                     closed = true;
                 }
-                String local = svc.localCommand(t);       // âm lượng / dừng / nhạc xử lý ngay trên loa
-                if (local != null) L.i("Loa trả lời: " + local);
-                if (local != null && (cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE)) svc.sayAsync(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
+                String local = svc.localCommand(t, true); // âm lượng / dừng / nhạc / hẹn giờ / thời tiết xử lý ngay trên loa
+                if (local != null && !local.isEmpty()) L.i("Loa trả lời: " + local);
+                if (local != null && !local.isEmpty() && selfReply) { svc.lastA = local; svc.sayAsync(local); }   // máy chủ đã thôi trả lời: loa tự xác nhận
                 break;
             }
             case "tts": {

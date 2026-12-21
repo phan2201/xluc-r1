@@ -63,6 +63,8 @@ public final class Cfg {
         {"playShuffle", "false"},       // nghe ngẫu nhiên
         {"playRepeat", "0"},            // lặp lại: 0 tắt, 1 cả danh sách, 2 một bài
         {"playSpeed", "1"},             // tốc độ phát 0.5 – 2 (cần ExoPlayer)
+        {"weatherCity", "Hà Nội"},      // nơi xem thời tiết khi không nói tên nơi
+        {"timeZone", "Asia/Ho_Chi_Minh"},   // múi giờ cho hẹn giờ / báo thức (loa R1 có thể để giờ Trung Quốc)
         {"autoUpdate", "true"},         // tự cập nhật khi có bản mới (lúc loa rảnh)
         {"updateUrl", ""},              // để trống = update.json trên GitHub của app (Updater.REPO)
     };

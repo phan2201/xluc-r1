@@ -168,6 +168,12 @@ public final class WebServer {
             if (method.equals("OPTIONS")) { write(out, 204, "text/plain", new byte[0]); }
             else if (path.equals("/") || path.equals("/index.html")) {
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
+            } else if (path.equals("/api/report")) {             // tải file nhật ký để gửi đi
+                byte[] rep = svc.report().getBytes("UTF-8");
+                String head = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + rep.length
+                        + "\r\nContent-Disposition: attachment; filename=\"xluc-r1-nhat-ky.txt\"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+                out.write(head.getBytes("UTF-8"));
+                out.write(rep);
             } else if (path.startsWith("/api/")) {
                 JSONObject r;
                 try { r = api(path.substring(5), json); }
@@ -190,7 +196,7 @@ public final class WebServer {
         while (it.hasNext()) {
             String k = it.next();
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
-                    || k.equals("wakeSound") || k.equals("autoUpdate"))) return false;
+                    || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone"))) return false;
         }
         return true;
     }
@@ -384,6 +390,51 @@ public final class WebServer {
                 return ok().put("wakeSound", svc.cfg.s("wakeSound")).put("custom", svc.speaker.customWakeFile().exists());
             }
             case "log": return null;
+            case "errors":                                         // lỗi đã lưu (còn sau khi khởi động lại)
+                if ("clear".equals(in.optString("action"))) { L.clearErrors(); L.i("Đã xóa nhật ký lỗi"); }
+                return ok().put("text", L.errors()).put("count", L.errorCount());
+            case "timers": {                                       // hẹn giờ / báo thức / nhắc việc
+                String act = in.optString("action");
+                String msg = null;
+                if (act.equals("add")) {
+                    String t = in.optString("text").trim();
+                    if (t.isEmpty()) throw new Exception("Hãy nhập câu hẹn giờ, ví dụ: báo thức 6 giờ 30 sáng");
+                    Timers.Spec sp = Timers.parse(t, System.currentTimeMillis(), svc.tz());
+                    if (sp == null || !"add".equals(sp.op))
+                        throw new Exception("Chưa hiểu câu này. Ví dụ: “hẹn giờ 10 phút”, “báo thức 6 giờ sáng mở VOV”, “nhắc tôi uống thuốc lúc 8 giờ tối”, “tắt nhạc sau 30 phút”");
+                    msg = svc.timerCommand(t);
+                } else if (act.equals("cancel")) {
+                    if (!svc.timers.cancelId(in.optInt("id", -1))) throw new Exception("Không còn mục này");
+                } else if (act.equals("stop")) {
+                    svc.stopAll();
+                }
+                JSONObject r = ok().put("items", svc.timers.json(System.currentTimeMillis(), svc.tz()));
+                return msg != null ? r.put("message", msg) : r;
+            }
+            case "fav": {                                          // bài yêu thích
+                String act = in.optString("action");
+                if (act.equals("add")) {
+                    Music.Item cur = svc.player.current();
+                    if (cur == null) throw new Exception("Chưa phát bài nào");
+                    svc.favs.add(cur);
+                } else if (act.equals("toggle")) {
+                    Music.Item cur = svc.player.current();
+                    if (cur == null) throw new Exception("Chưa phát bài nào");
+                    if (!svc.favs.remove(cur.q)) svc.favs.add(cur);
+                } else if (act.equals("remove")) {
+                    svc.favs.remove(in.optString("q"));
+                } else if (act.equals("play")) {
+                    java.util.List<Music.Item> l = svc.favs.list();
+                    if (l.isEmpty()) throw new Exception("Danh sách yêu thích còn trống");
+                    svc.player.playList(l, in.optInt("index", 0));
+                }
+                return ok().put("items", svc.favs.json()).put("fav", svc.favs.has(svc.player.current()));
+            }
+            case "weather": {                                      // xem thử thời tiết (trang cài đặt)
+                String a = svc.weather.answer(in.optString("place").trim(), in.optInt("day", 0), false);
+                if (in.optBoolean("say")) svc.sayAsync(a);
+                return ok().put("text", a);
+            }
             default: throw new Exception("Không có API: " + name);
         }
     }

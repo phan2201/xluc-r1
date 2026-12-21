@@ -45,6 +45,26 @@ public class Tests {
 
     static String cmd(String s) { Commands.Cmd c = Commands.parse(s); return c == null ? null : c.toString(); }
 
+    // ---- hẹn giờ: giờ giả "bây giờ" = 21/12/2026 15:00 giờ Việt Nam
+    static final java.util.TimeZone VN = java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh");
+    static long vnTime(int day, int h, int m) {
+        java.util.Calendar c = java.util.Calendar.getInstance(VN);
+        c.clear();
+        c.set(2026, java.util.Calendar.DECEMBER, day, h, m, 0);
+        return c.getTimeInMillis();
+    }
+    static final long NOW = vnTime(21, 15, 0);
+    static String tm(String s) { Timers.Spec x = Timers.parse(s, NOW, VN); return x == null ? null : x.toString(); }
+    /** "add alarm 22/12 06:30" — dễ đọc hơn mili giây. */
+    static String tmAt(String s) {
+        Timers.Spec x = Timers.parse(s, NOW, VN);
+        if (x == null) return null;
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.US);
+        f.setTimeZone(VN);
+        return x.op + " " + x.kind + " " + f.format(new java.util.Date(x.at)) + (x.daily ? " hằng ngày" : "")
+                + (x.label != null && !x.label.isEmpty() ? " [" + x.label + "]" : "") + (x.action != null && !x.action.isEmpty() ? " ->" + x.action : "");
+    }
+
     public static void main(String[] a) {
         // ---- Lệnh điều khiển: phải nhận
         eq("dừng", "STOP", cmd("Dừng"));
@@ -75,7 +95,7 @@ public class Tests {
         eq("dừng xe", null, cmd("Làm sao để dừng xe an toàn khi đổ dốc"));
         eq("mở nhạc gì", null, cmd("mở nhạc gì cho em bé ngủ ngon bây giờ"));
         eq("âm lượng câu hỏi dài", null, cmd("Âm lượng 50 đề xi ben có hại cho tai không nếu nghe cả ngày dài"));
-        eq("thời tiết", null, cmd("Hôm nay thời tiết Hà Nội thế nào"));
+        eq("thời tiết: trả lời ngay trên loa", "WEATHER=0::hà nội", cmd("Hôm nay thời tiết Hà Nội thế nào"));
         eq("rỗng", null, cmd(""));
 
         // ---- Từ đánh thức
@@ -406,6 +426,153 @@ public class Tests {
         eq("ADB: độ dài dữ liệu", 7, AdbLocal.rle(cn, 12));
         eq("ADB: tổng kiểm tra", 'h' + 'o' + 's' + 't' + ':' + ':', AdbLocal.rle(cn, 16));
         eq("ADB: magic = lệnh XOR 0xffffffff", ~AdbLocal.CNXN, AdbLocal.rle(cn, 20));
+
+        // ---- Hẹn giờ đếm ngược / tắt nhạc
+        eq("hẹn giờ 10 phút", "add countdown 600s", tm("Hẹn giờ 10 phút"));
+        eq("hẹn giờ mười lăm phút", "add countdown 900s", tm("hẹn giờ mười lăm phút"));
+        eq("đếm ngược 1 tiếng 30 phút", "add countdown 5400s", tm("đếm ngược 1 tiếng 30 phút"));
+        eq("hẹn giờ 1 tiếng rưỡi", "add countdown 5400s", tm("hẹn giờ một tiếng rưỡi"));
+        eq("hẹn giờ nửa tiếng", "add countdown 1800s", tm("loa ơi hẹn giờ nửa tiếng nhé"));
+        eq("hẹn giờ 30 giây", "add countdown 30s", tm("hẹn giờ 30 giây"));
+        eq("hẹn giờ 5 phút để luộc trứng", "add countdown 300s [luộc trứng]", tm("hẹn giờ 5 phút để luộc trứng"));
+        eq("hẹn giờ 10p", "add countdown 600s", tm("hẹn giờ 10p"));
+        eq("hẹn giờ hai mươi lăm phút", "add countdown 1500s", tm("hẹn giờ hai mươi lăm phút"));
+        eq("tắt nhạc sau 30 phút", "add sleep 1800s", tm("Tắt nhạc sau 30 phút"));
+        eq("hẹn giờ tắt nhạc 1 tiếng", "add sleep 3600s", tm("hẹn giờ tắt nhạc 1 tiếng"));
+        eq("45 phút nữa tắt nhạc", "add sleep 2700s", tm("45 phút nữa tắt nhạc"));
+        eq("hẹn giờ đi ngủ 20 phút", "add sleep 1200s", tm("hẹn giờ đi ngủ 20 phút"));
+        eq("hẹn giờ 6 giờ sáng = báo thức", "add alarm 22/12 06:00", tmAt("hẹn giờ 6 giờ sáng"));
+        // ---- Báo thức
+        eq("báo thức 6 giờ 30 sáng", "add alarm 22/12 06:30", tmAt("Báo thức 6 giờ 30 sáng"));
+        eq("báo thức 6:30", "add alarm 22/12 06:30", tmAt("đặt báo thức lúc 6:30"));
+        eq("báo thức 6h15", "add alarm 22/12 06:15", tmAt("báo thức 6h15"));
+        eq("báo thức 6 giờ = 6 giờ sáng", "add alarm 22/12 06:00", tmAt("báo thức 6 giờ"));
+        eq("báo thức 11 giờ (không nói sáng/tối): lúc gần nhất", "add alarm 21/12 23:00", tmAt("báo thức 11 giờ"));
+        eq("nhắc lúc 8 giờ (không nói sáng/tối): lúc gần nhất", "add remind 21/12 20:00 [gọi điện]", tmAt("nhắc tôi gọi điện lúc 8 giờ"));
+        eq("báo thức 5 giờ chiều", "add alarm 21/12 17:00", tmAt("báo thức năm giờ chiều"));
+        eq("báo thức 2 giờ chiều (đã qua -> mai)", "add alarm 22/12 14:00", tmAt("báo thức 2 giờ chiều"));
+        eq("báo thức 7 giờ kém 15", "add alarm 22/12 06:45", tmAt("báo thức 7 giờ kém 15 sáng"));
+        eq("báo thức 6 giờ rưỡi sáng mai", "add alarm 22/12 06:30", tmAt("báo thức 6 giờ rưỡi sáng mai"));
+        eq("báo thức hằng ngày", "add alarm 22/12 06:00 hằng ngày", tmAt("đặt báo thức 6 giờ sáng hằng ngày"));
+        eq("báo thức mở VOV", "add alarm 22/12 06:00 ->vov giao thông", tmAt("báo thức 6 giờ sáng mở VOV giao thông"));
+        eq("đánh thức tôi lúc 5 giờ 45", "add alarm 22/12 05:45", tmAt("đánh thức tôi lúc 5 giờ 45 sáng"));
+        eq("báo thức sau 20 phút", "add alarm 21/12 15:20", tmAt("báo thức sau 20 phút"));
+        eq("báo thức 22 giờ", "add alarm 21/12 22:00", tmAt("báo thức 22 giờ"));
+        eq("báo thức 12 giờ trưa", "add alarm 22/12 12:00", tmAt("báo thức 12 giờ trưa"));
+        eq("báo thức 9 giờ tối", "add alarm 21/12 21:00", tmAt("báo thức chín giờ tối"));
+        // ---- Nhắc việc
+        eq("nhắc uống thuốc 8 giờ tối", "add remind 21/12 20:00 [uống thuốc]", tmAt("Nhắc tôi uống thuốc lúc 8 giờ tối"));
+        eq("nhắc sau 15 phút tắt bếp", "add remind 21/12 15:15 [tắt bếp]", tmAt("nhắc tôi sau 15 phút tắt bếp nhé"));
+        eq("nhắc tắt bếp 10 phút nữa", "add remind 21/12 15:10 [tắt bếp]", tmAt("nhắc mình tắt bếp 10 phút nữa"));
+        eq("nhắc ba uống thuốc (ba không phải số)", "add remind 21/12 20:00 [ba uống thuốc]", tmAt("nhắc ba uống thuốc lúc 8 giờ tối"));
+        eq("nhắc hằng ngày", "add remind 22/12 07:00 hằng ngày [tập thể dục]", tmAt("nhắc tôi tập thể dục lúc 7 giờ sáng hằng ngày"));
+        eq("nhắc không có giờ: không nhận", null, tm("nhắc tôi uống thuốc"));
+        // ---- Hủy / xem
+        eq("hủy báo thức", "cancel alarm", tm("Hủy báo thức"));
+        eq("tắt báo thức", "cancel alarm", tm("tắt báo thức đi"));
+        eq("hủy hẹn giờ", "cancel timer", tm("hủy hẹn giờ"));
+        eq("hủy hẹn giờ tắt nhạc", "cancel sleep", tm("hủy hẹn giờ tắt nhạc"));
+        eq("xóa lời nhắc", "cancel remind", tm("xóa hết lời nhắc"));
+        eq("còn bao lâu", "list", tm("còn bao lâu nữa"));
+        eq("có báo thức nào không", "list", tm("có báo thức nào không"));
+        // ---- Không phải hẹn giờ
+        eq("mấy giờ rồi: không", null, tm("mấy giờ rồi"));
+        eq("hẹn giờ là gì: không", null, tm("hẹn giờ là gì"));
+        eq("báo thức không giờ: không", null, tm("báo thức"));
+        eq("dừng: không", null, tm("dừng lại"));
+        eq("mở bài 5 phút: không", null, tm("mở bài hát năm phút"));
+        eq("lệnh: hẹn giờ là TIMER", "TIMER", cmd("hẹn giờ 10 phút"));
+        eq("lệnh: tắt nhạc sau 30 phút là TIMER", "TIMER", cmd("tắt nhạc sau 30 phút"));
+        eq("lệnh: tắt nhạc vẫn là STOP", "STOP", cmd("tắt nhạc"));
+        eq("lệnh: tắt báo thức là TIMER", "TIMER", cmd("tắt báo thức"));
+        eq("đọc thời lượng", "1 tiếng 30 phút", Timers.speakDur(5400000));
+        eq("đọc thời lượng giây", "45 giây", Timers.speakDur(45000));
+        eq("đọc giờ", "6 giờ 30 sáng mai", Timers.speakTime(vnTime(22, 6, 30), NOW, VN));
+        eq("đọc giờ tối", "8 giờ tối", Timers.speakTime(vnTime(21, 20, 0), NOW, VN));
+        {
+            Timers t = new Timers(null);
+            t.add(Timers.parse("hẹn giờ 10 phút", NOW, VN));
+            t.add(Timers.parse("báo thức 6 giờ sáng hằng ngày", NOW, VN));
+            t.add(Timers.parse("tắt nhạc sau 30 phút", NOW, VN));
+            t.add(Timers.parse("tắt nhạc sau 20 phút", NOW, VN));
+            eq("chỉ giữ một hẹn giờ tắt nhạc", 3, t.all().size());
+            eq("tới giờ: hẹn giờ 10 phút", 1, t.due(NOW + 600000, VN).size());
+            eq("không kêu lại", 0, t.due(NOW + 601000, VN).size());
+            List<Timers.Entry> d = t.due(vnTime(22, 6, 0), VN);
+            eq("báo thức tới giờ (tắt nhạc lỡ quá 15 phút thì bỏ)", 1, d.size());
+            eq("báo thức hằng ngày dời sang hôm sau", vnTime(23, 6, 0), t.all().get(0).at);
+            eq("đọc lời báo thức", "Chào buổi sáng! Báo thức: bây giờ là 6 giờ sáng.", Timers.ring(d.get(0), vnTime(22, 6, 0), VN));
+            eq("hủy hẹn giờ (gồm tắt nhạc): không còn", 0, t.cancel(Timers.TIMER));
+            eq("hủy báo thức", 1, t.cancel(Timers.ALARM));
+            eq("đã hết", "Hiện không có hẹn giờ hay báo thức nào.", t.describe(NOW, VN));
+        }
+        // ---- Bài yêu thích
+        eq("thích bài này", "FAV=0", cmd("Thích bài này"));
+        eq("tôi thích bài này quá", "FAV=0", cmd("tôi thích bài này quá"));
+        eq("lưu bài này vào yêu thích", "FAV=0", cmd("lưu bài này vào danh sách yêu thích"));
+        eq("thêm vào yêu thích", "FAV=0", cmd("thêm vào yêu thích"));
+        eq("bỏ thích bài này", "FAV=1", cmd("bỏ thích bài này"));
+        eq("xóa bài này khỏi yêu thích", "FAV=1", cmd("xóa bài này khỏi danh sách yêu thích"));
+        eq("mở nhạc yêu thích", "FAV=2", cmd("Mở nhạc yêu thích"));
+        eq("phát danh sách yêu thích", "FAV=2", cmd("phát danh sách yêu thích"));
+        eq("cho tôi nghe bài hát yêu thích", "FAV=2", cmd("cho tôi nghe những bài hát yêu thích của tôi"));
+        eq("nghe nhạc tôi thích", "FAV=2", cmd("nghe nhạc tôi thích"));
+        eq("bạn thích bài gì: không phải lệnh", null, cmd("bạn thích bài hát nào nhất"));
+        {
+            Favorites f = new Favorites(null);
+            Music.Item it = new Music.Item("Lạc trôi", "yt:Llw9Q6akRo4", "http://tam-thoi");
+            eq("lưu bài", true, f.add(it));
+            eq("lưu lại lần nữa: đã có", false, f.add(it));
+            eq("có trong yêu thích", true, f.has(it));
+            eq("danh sách không giữ link tạm", null, f.list().get(0).url);
+            eq("bỏ thích", true, f.remove("yt:Llw9Q6akRo4"));
+            eq("đã bỏ", 0, f.size());
+        }
+        // ---- Thời tiết
+        eq("thời tiết hôm nay", "WEATHER=0::", cmd("Thời tiết hôm nay thế nào"));
+        eq("ngày mai có mưa không", "WEATHER=1:rain:", cmd("ngày mai có mưa không"));
+        eq("trời hôm nay có mưa không", "WEATHER=0:rain:", cmd("trời hôm nay có mưa không"));
+        eq("thời tiết ở Đà Nẵng", "WEATHER=0::đà nẵng", cmd("thời tiết ở Đà Nẵng"));
+        eq("thời tiết Huế ngày mai", "WEATHER=1::huế", cmd("thời tiết Huế ngày mai"));
+        eq("bây giờ bao nhiêu độ", "WEATHER=0::", cmd("bây giờ bao nhiêu độ"));
+        eq("thời tiết thành phố Hồ Chí Minh", "WEATHER=0::hồ chí minh", cmd("thời tiết thành phố Hồ Chí Minh hôm nay"));
+        eq("nhiệt độ sôi của nước: không", null, cmd("nhiệt độ sôi của nước là bao nhiêu"));
+        eq("thời tiết là gì: không", null, cmd("thời tiết là gì"));
+        eq("mã thời tiết", "có mưa rào", Weather.describe(81));
+        eq("Sài Gòn -> tên tìm được", "Ho Chi Minh City", Weather.stripPrefix("Sài Gòn"));
+        try {
+            org.json.JSONObject f = new org.json.JSONObject("{\"current\":{\"temperature_2m\":24.4,\"apparent_temperature\":27.1,\"relative_humidity_2m\":80,\"weather_code\":3},"
+                    + "\"daily\":{\"weather_code\":[3,63],\"temperature_2m_max\":[27.2,25],\"temperature_2m_min\":[20.1,19],\"precipitation_probability_max\":[40,75]}}");
+            eq("đọc thời tiết hôm nay", "Hà Nội bây giờ trời nhiều mây, 24 độ, cảm giác như 27 độ, độ ẩm 80 phần trăm. Hôm nay từ 20 đến 27 độ, khả năng mưa 40 phần trăm.",
+                    Weather.speak(f, "Hà Nội", 0, false));
+            eq("đọc thời tiết ngày mai", "Ngày mai ở Hà Nội có mưa vừa, từ 19 đến 25 độ, khả năng mưa 75 phần trăm. Nhớ mang theo áo mưa nhé.",
+                    Weather.speak(f, "Hà Nội", 1, true));
+        } catch (Exception e) { eq("đọc thời tiết", "ok", String.valueOf(e)); }
+        // ---- Nhật ký lỗi lưu ra file
+        {
+            String en = L.entry("21/12 15:00:00", "2.1", "Thử", new RuntimeException("hỏng"));
+            eq("mục lỗi có vị trí", true, en.startsWith("21/12 15:00:00 · 2.1  Thử — java.lang.RuntimeException: hỏng\n    at "));
+            eq("đếm mục lỗi", 2, L.countEntries(en + L.entry("21/12 15:01:00", "", "B", null)));
+            StringBuilder big = new StringBuilder();
+            for (int i = 0; i < 400; i++) big.append(L.entry("21/12 15:00:00", "", "lỗi số " + i, null));
+            String cut = L.trim(big.toString(), 4000);
+            eq("cắt file lỗi: ngắn lại", true, cut.length() <= 2000);
+            eq("cắt file lỗi: bắt đầu ở đầu mục", true, cut.startsWith("21/12"));
+            eq("cắt file lỗi: giữ lỗi mới nhất", true, cut.contains("lỗi số 399"));
+            try {
+                java.io.File tf = java.io.File.createTempFile("xluc-err", ".txt");
+                tf.delete();
+                L.persist(tf);
+                L.e("Lỗi thử", new IllegalStateException("x"));
+                eq("lỗi được lưu ra file", true, L.errors().contains("Lỗi thử — java.lang.IllegalStateException: x"));
+                eq("số lỗi", 1, L.errorCount());
+                L.persist(tf);
+                eq("khởi động lại vẫn còn", 1, L.errorCount());
+                L.clearErrors();
+                eq("xóa nhật ký lỗi", "", L.errors());
+                L.persist(null);
+            } catch (Exception e) { eq("file lỗi", "ok", String.valueOf(e)); }
+        }
 
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);

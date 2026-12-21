@@ -128,6 +128,7 @@ details.card[open]>summary{margin-bottom:12px}
 .rep1{position:absolute;right:3px;bottom:1px;font-size:10px;display:none}.rep-one .rep1{display:block}
 .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line);margin-bottom:12px;overflow-x:auto}
 .seg button{flex:1;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-weight:600;cursor:pointer;white-space:nowrap}
+#mSeg{display:grid;grid-template-columns:repeat(3,1fr)}#mSeg button{padding:8px 4px}
 .seg button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff}
 .list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .it{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
@@ -138,6 +139,11 @@ details.card[open]>summary{margin-bottom:12px}
 .it .m small{color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn.sm{padding:7px 11px;border-radius:10px;font-size:13px}.btn.sm.ico{width:34px;height:34px;padding:0}
 .btn.red{background:#e5484d}
+.it.tm .ph{width:40px;height:40px;font-size:20px}
+.fav{margin-left:auto;flex:none;align-self:center}.fav.on{color:#e5484d}.fav.on svg{fill:#e5484d}
+.ring{align-items:center;justify-content:space-between;background:rgba(229,72,77,.12);border-radius:12px;padding:8px 10px;margin-top:8px}
+.tabs button{position:relative}
+.nb{position:absolute;top:2px;left:calc(50% + 6px);background:#e5484d;color:#fff;border-radius:9px;font-size:10px;padding:0 5px;line-height:16px;font-style:normal}
 .warnc{border-color:#b45309;background:color-mix(in srgb,#f59e0b 12%,var(--card))}
 /* cài đặt */
 .modes{display:grid;gap:8px}
@@ -205,6 +211,22 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <div class="hint" id="modeHint">Bấm nút rồi nói sau tiếng bíp</div>
   </div>
 
+  <div class="card" id="tmCard">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg>Hẹn giờ &amp; báo thức</h3>
+    <div id="ringBar" class="row ring hidden"><b>🔔 Đang kêu</b><button class="btn red sm" onclick="api('timers',{action:'stop'}).then(st)">Tắt chuông</button></div>
+    <div class="list" id="tmList"><div class="empty">Chưa có hẹn giờ nào</div></div>
+    <form class="ask" onsubmit="tmAdd();return false">
+      <input id="tmText" placeholder="Ví dụ: báo thức 6 giờ 30 sáng mở VOV" autocomplete="off">
+      <button class="btn">Thêm</button>
+    </form>
+    <div class="chips" style="margin-top:10px">
+      <button class="chip" onclick="tmQuick('hẹn giờ 5 phút')">Hẹn giờ 5 phút</button>
+      <button class="chip" onclick="tmQuick('tắt nhạc sau 30 phút')">Tắt nhạc sau 30 phút</button>
+      <button class="chip" onclick="tmQuick('báo thức 6 giờ sáng hằng ngày')">Báo thức 6 giờ hằng ngày</button>
+    </div>
+    <small class="mute" style="display:block;margin-top:10px">Hoặc nói: “hẹn giờ 10 phút”, “nhắc tôi uống thuốc lúc 8 giờ tối”, “còn bao lâu”, “hủy báo thức”. Đang kêu thì nói “dừng” hoặc bấm nút trên loa.</small>
+  </div>
+
   <div class="card">
     <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Hỏi đáp</h3>
     <div id="chat" class="chatlog"><div class="empty">Câu hỏi và câu trả lời sẽ hiện ở đây</div></div>
@@ -248,6 +270,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <div class="now big">
       <div class="art idle" id="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
       <div style="min-width:0"><div class="t" id="npTitle">Chưa phát gì</div><div class="s" id="npArtist"></div><div class="s" id="npSub">Tìm bài hát hoặc chọn một đài bên dưới</div></div>
+      <button class="btn ghost round mini fav hidden" id="favBtn" onclick="favToggle()" title="Yêu thích" aria-label="Yêu thích"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2.1 0 3.7 1.2 5 3 1.3-1.8 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button>
     </div>
     <div class="prog"><span id="tPos">0:00</span><div class="pbar seek" id="seekBar" title="Bấm để tua"><i id="pBar"></i></div><span id="tDur">0:00</span></div>
     <div class="ctl">
@@ -273,7 +296,8 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <button data-p="youtube" class="on" onclick="mtab('youtube')">YouTube</button>
       <button data-p="nct" onclick="mtab('nct')">NhacCuaTui</button>
       <button data-p="radio" onclick="mtab('radio')">Radio</button>
-      <button data-p="queue" onclick="mtab('queue')">Danh sách chờ</button>
+      <button data-p="fav" onclick="mtab('fav')">Yêu thích</button>
+      <button data-p="queue" onclick="mtab('queue')">Đang chờ</button>
     </div>
     <div id="mp-search">
       <form class="ask" style="margin-top:0" onsubmit="msearch();return false">
@@ -295,6 +319,10 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
       <small class="mute" style="display:block;margin-top:10px">Nói: “mở đài VOV giao thông”, “nghe VOV một”, “bật đài âm nhạc”, “mở VOH”.</small>
     </div>
     <div id="mp-queue" class="hidden"><div class="list" id="queueList"></div></div>
+    <div id="mp-fav" class="hidden">
+      <div class="row" id="favAll"><button class="btn sm" onclick="favPlay(0)">▶ Phát tất cả</button><small class="mute">Nói: “mở nhạc yêu thích”, “thích bài này”, “bỏ thích bài này”.</small></div>
+      <div class="list" id="favList"></div>
+    </div>
   </div>
 
   <div class="card info hidden" id="msHint">
@@ -457,6 +485,19 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
     <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="api('button').then(function(j){if(j.ok)toast('Đã giả lập bấm nút')})">Thử như bấm nút</button></div>
   </div>
 
+  <div class="card" id="grp-weather">
+    <h3>Thời tiết &amp; giờ</h3>
+    <label class="f">Nơi xem thời tiết (khi không nói tên nơi)</label>
+    <div class="row"><input id="weatherCity" placeholder="Hà Nội" autocomplete="off"><button class="btn ghost" onclick="wxTest()">Xem thử</button></div>
+    <div class="res" id="wxRes"></div>
+    <label class="f">Múi giờ (cho báo thức, hẹn giờ, giờ trong nhật ký)</label>
+    <select id="timeZone"><option value="Asia/Ho_Chi_Minh">Việt Nam (GMT+7)</option><option value="Asia/Bangkok">Thái Lan, Lào, Campuchia (GMT+7)</option>
+      <option value="Asia/Shanghai">Trung Quốc, Đài Loan (GMT+8)</option><option value="Asia/Seoul">Hàn Quốc (GMT+9)</option><option value="Asia/Tokyo">Nhật Bản (GMT+9)</option>
+      <option value="Australia/Sydney">Úc – Sydney</option><option value="Europe/Berlin">Đức, Pháp, Séc… (giờ Trung Âu)</option><option value="Europe/London">Anh</option>
+      <option value="America/New_York">Mỹ – bờ Đông</option><option value="America/Los_Angeles">Mỹ – bờ Tây</option></select>
+    <small class="mute" style="display:block;margin-top:8px">Nói: “thời tiết hôm nay”, “ngày mai có mưa không”, “thời tiết ở Đà Nẵng”. Dữ liệu từ Open-Meteo, miễn phí, không cần khóa.</small>
+  </div>
+
   <div class="card" id="grp-ota">
     <h3>Cập nhật phần mềm</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
@@ -492,11 +533,20 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
 <!-- ================= NHẬT KÝ ================= -->
 <section id="tab-log" class="tab">
   <div class="card">
+    <h3>Lỗi đã lưu <span class="small mute" id="errN"></span></h3>
+    <small class="mute">Lỗi được giữ lại cả khi loa khởi động lại. Khi cần hỗ trợ, bấm “Tải file nhật ký” rồi gửi file đó.</small>
+    <div class="row" style="margin-top:10px"><a class="btn" href="/api/report" download="xluc-r1-nhat-ky.txt">Tải file nhật ký</a>
+      <button class="btn ghost" onclick="copyText($('errs').textContent,'Đã sao chép lỗi')">Sao chép</button>
+      <button class="btn ghost" onclick="errClear()">Xóa</button></div>
+    <pre id="errs">Đang tải…</pre>
+  </div>
+  <div class="card">
     <h3>Nhật ký của loa</h3>
     <small class="mute">Khi gặp lỗi, bấm “Sao chép” rồi gửi nội dung này để được hỗ trợ.</small>
     <div class="row" style="margin-top:10px"><button class="btn" onclick="copyText($('log').textContent,'Đã sao chép nhật ký')">Sao chép</button>
       <button class="btn ghost" onclick="log()">Tải lại</button>
-      <label class="row small mute" style="margin-left:auto;gap:6px"><span>Tự cập nhật</span><span class="toggle"><input type="checkbox" id="autoLog" checked><i></i></span></label></div>
+      <label class="row small mute" style="margin-left:auto;gap:6px"><span>Chỉ lỗi</span><span class="toggle"><input type="checkbox" id="onlyErr" onchange="log()"><i></i></span></label>
+      <label class="row small mute" style="gap:6px"><span>Tự cập nhật</span><span class="toggle"><input type="checkbox" id="autoLog" checked><i></i></span></label></div>
     <pre id="log">Đang tải…</pre>
     <div class="small mute" style="margin-top:10px" id="ver"></div>
   </div>
@@ -507,7 +557,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
   <button data-t="home" class="on" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>Trợ lý</button>
   <button data-t="music" onclick="go('music')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Nhạc</button>
   <button data-t="set" onclick="go('set')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Cài đặt</button>
-  <button data-t="log" onclick="go('log')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Nhật ký</button>
+  <button data-t="log" onclick="go('log')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Nhật ký<i class="nb hidden" id="errBadge"></i></button>
 </div></nav>
 <div class="toast" id="toast"></div>
 
@@ -515,7 +565,7 @@ background:#1f2333;color:#fff;padding:11px 16px;border-radius:12px;font-size:14p
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo'];
+'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone'];
 var BOOL={webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -531,7 +581,7 @@ function api(n,b,get){
 function go(t,anchor){tab=t;if(t==='set')api('update',{},true).then(drawOta);
   ['home','music','set','log'].forEach(function(k){$('tab-'+k).classList.toggle('on',k===t)});
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
-  if(t==='log')log();
+  if(t==='log'){log();errs()}
   if(anchor)setTimeout(function(){$(anchor).scrollIntoView({behavior:'smooth',block:'start'})},60);else window.scrollTo(0,0)}
 function copyText(s,msg){
   function done(){toast(msg||'Đã sao chép')}
@@ -582,8 +632,8 @@ var MSRC='youtube',RES=[];
 function theme(){var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
   document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}}
 function mtab(p){document.querySelectorAll('#mSeg button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-p')===p)});
-  $('mp-search').classList.toggle('hidden',p==='radio'||p==='queue');$('mp-radio').classList.toggle('hidden',p!=='radio');
-  $('mp-queue').classList.toggle('hidden',p!=='queue');if(p==='youtube'||p==='nct'){if(MSRC!==p){MSRC=p;RES=[];if(v('url'))msearch()}}
+  $('mp-search').classList.toggle('hidden',p==='radio'||p==='queue'||p==='fav');$('mp-radio').classList.toggle('hidden',p!=='radio');
+  $('mp-queue').classList.toggle('hidden',p!=='queue');$('mp-fav').classList.toggle('hidden',p!=='fav');if(p==='fav')loadFav();if(p==='youtube'||p==='nct'){if(MSRC!==p){MSRC=p;RES=[];if(v('url'))msearch()}}
   if(p==='queue')loadQueue()}
 function fmt(ms){ms=Math.max(0,Math.round((ms||0)/1000));var h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),x=ms%60;
   return(h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x}
@@ -629,7 +679,42 @@ function drawMusic(){
   $('spdRow').classList.toggle('off',!!S.engine&&S.engine!=='ExoPlayer');
   $('modeTxt').textContent=[S.shuffle?'Ngẫu nhiên':'',['','Lặp cả danh sách','Lặp một bài'][S.repeat||0]].filter(Boolean).join(' · ');
   if(tab==='music'&&!$('mp-queue').classList.contains('hidden')&&drawMusic._q!==S.qIndex+'|'+t){drawMusic._q=S.qIndex+'|'+t;loadQueue()}
+  $('favBtn').classList.toggle('hidden',!t);$('favBtn').classList.toggle('on',!!S.fav);
   $('msHint').classList.toggle('hidden',!!S.musicServer)}
+
+/* ---------- bài yêu thích ---------- */
+var FAV=[];
+function favToggle(){api('fav',{action:'toggle'}).then(function(j){if(!j.ok)return;S.fav=j.fav;drawMusic();
+  toast(j.fav?'♥ Đã lưu vào yêu thích':'Đã bỏ khỏi yêu thích');if(!$('mp-fav').classList.contains('hidden'))drawFav(j.items)})}
+function loadFav(){api('fav',{},true).then(function(j){if(j.ok)drawFav(j.items)})}
+function drawFav(items){FAV=items||[];$('favAll').classList.toggle('hidden',!FAV.length);
+  $('favList').innerHTML=FAV.length?FAV.map(function(it,i){return itemHtml(it,i,S.musicUrl===it.title,
+    '<button class="btn sm ico ghost" onclick="favDel('+i+')" title="Bỏ khỏi yêu thích">✕</button><button class="btn sm red" onclick="favPlay('+i+')">▶ Phát</button>')}).join('')
+    :'<div class="empty">Chưa có bài yêu thích. Đang nghe bài hay thì bấm ♥ ở trên, hoặc nói “thích bài này”.</div>'}
+function favPlay(i){api('fav',{action:'play',index:i}).then(function(j){if(j.ok){toast('▶ '+(FAV[i]?FAV[i].title:'Nhạc yêu thích'));st()}})}
+function favDel(i){if(!FAV[i])return;api('fav',{action:'remove',q:FAV[i].q}).then(function(j){if(j.ok){drawFav(j.items);st()}})}
+
+/* ---------- hẹn giờ ---------- */
+var TM_IC={countdown:'⏱',sleep:'🌙',alarm:'⏰',remind:'🔔'};
+function durTxt(ms){var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return[h?h+' giờ':'',m?m+' phút':'',x?x+' giây':''].filter(Boolean).join(' ')}
+function tmTitle(t){return t.kind==='countdown'?'Hẹn giờ '+durTxt(t.dur)+(t.label?' · '+t.label:''):t.kind==='sleep'?'Tắt nhạc lúc '+t.when
+  :t.kind==='alarm'?'Báo thức '+t.when+(t.action?' → mở '+t.action:''):'Nhắc: '+t.label}
+function tmSub(t){return(t.daily?'Hằng ngày · ':'')+(t.kind==='remind'?t.when+' · ':'')+'còn '+fmt(t.left)}
+function drawTimers(){var a=S.timers||[],key=a.map(function(t){return t.id+t.kind+t.at}).join(',');
+  $('ringBar').classList.toggle('hidden',!S.ringing);
+  if(drawTimers._k!==key){drawTimers._k=key;$('tmList').innerHTML=a.length?a.map(function(t){return'<div class="it tm"><div class="ph">'+(TM_IC[t.kind]||'⏱')+
+    '</div><div class="m"><b>'+esc(tmTitle(t))+'</b><small class="tl" data-id="'+t.id+'"></small></div><button class="btn sm ico ghost" onclick="tmDel('+t.id+')" title="Hủy" aria-label="Hủy">✕</button></div>'}).join('')
+    :'<div class="empty">Chưa có hẹn giờ nào</div>'}
+  a.forEach(function(t){var e=document.querySelector('.tl[data-id="'+t.id+'"]');if(e)e.textContent=tmSub(t)})}
+function tmAdd(){var t=v('tmText');if(!t){$('tmText').focus();return}
+  api('timers',{action:'add',text:t}).then(function(j){if(j.ok){toast(j.message||'Đã thêm');$('tmText').value='';st()}})}
+function tmQuick(t){$('tmText').value=t;tmAdd()}
+function tmDel(id){api('timers',{action:'cancel',id:id}).then(function(j){if(j.ok){toast('Đã hủy');st()}})}
+
+/* ---------- thời tiết ---------- */
+function wxTest(){$('wxRes').className='res';$('wxRes').textContent='Đang xem thời tiết…';
+  api('weather',{place:v('weatherCity')}).then(function(j){$('wxRes').textContent=j.ok?j.text:''})}
 
 /* ---------- cài đặt ---------- */
 function firstWake(){return((CFG.wakeWords||'loa ơi').split(',')[0]||'').trim()}
@@ -711,8 +796,11 @@ document.addEventListener('change',function(e){if(inSet(e))saveSoon(150)});
 document.addEventListener('change',function(e){if(e.target.name==='mode'){drawModes();setDirty(true)}});
 
 /* ---------- nhật ký ---------- */
+function errs(){api('errors',{},true).then(function(j){if(!j.ok)return;$('errs').textContent=j.text||'Không có lỗi nào 👍';$('errN').textContent=j.count?'('+j.count+')':''})}
+function errClear(){if(!confirm('Xóa hết lỗi đã lưu?'))return;api('errors',{action:'clear'}).then(function(j){if(j.ok){errs();st();toast('Đã xóa')}})}
 function log(){fetch('/api/log').then(function(r){return r.text()}).then(function(t){var p=$('log');
   var atEnd=p.scrollHeight-p.scrollTop-p.clientHeight<40;
+  if($('onlyErr').checked)t=t.split('\n').filter(function(l){return l.indexOf('LỖI')>=0}).join('\n');
   p.innerHTML=esc(t||'(trống)').split('\n').map(function(l){return l.indexOf('LỖI')>=0?'<span class="e">'+l+'</span>':l}).join('\n');
   if(atEnd)p.scrollTop=p.scrollHeight})}
 
@@ -730,7 +818,8 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('ledSt').textContent=j.led===false?'Loa chưa điều khiển được đèn (dịch vụ msgcenter) — vẫn chọn được, sẽ thử lại khi đổi':'Đổi là áp dụng ngay trên loa';
   $('scanBtn').textContent=j.ledScan?'Dừng dò':'Bắt đầu dò';$('scanNow').textContent=j.ledScan?'Đang hiện mã: '+j.ledScan:'';
   $('frontSt').textContent=j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
-  drawState();syncChat();drawMusic()})
+  $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
+  drawState();syncChat();drawMusic();drawTimers()})
   .catch(function(){if(++failCount>1){$('conn').className='dot off';$('sub').textContent='Mất kết nối với loa — đang thử lại…'}})}
 fetch('/api/config').then(function(r){return r.json()}).then(fill);
 st();setInterval(st,1500);setInterval(function(){if(tab==='log'&&$('autoLog').checked)log()},3000);

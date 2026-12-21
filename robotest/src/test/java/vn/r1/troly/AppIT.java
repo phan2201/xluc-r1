@@ -236,7 +236,7 @@ public class AppIT {
         };
         start("mode", "claude", "claudeKey", "sk-ant-x");
 
-        assertEquals("Hà Nội hôm nay **nắng**.", post("/api/ask", "{\"text\":\"Thời tiết Hà Nội\"}").getString("answer"));
+        assertEquals("Hà Nội hôm nay **nắng**.", post("/api/ask", "{\"text\":\"Giá vàng Hà Nội\"}").getString("answer"));
         List<RecordedRequest> reqs = seenPath("/v1/messages");
         assertEquals(2, reqs.size());
         RecordedRequest r1 = reqs.get(0);
@@ -249,7 +249,7 @@ public class AppIT {
         assertEquals("low", b1.getJSONObject("output_config").getString("effort"));
         assertEquals("web_search_20260318", b1.getJSONArray("tools").getJSONObject(0).getString("type"));
         assertFalse(b1.has("temperature"));
-        assertEquals("Thời tiết Hà Nội", b1.getJSONArray("messages").getJSONObject(0).getString("content"));
+        assertEquals("Giá vàng Hà Nội", b1.getJSONArray("messages").getJSONObject(0).getString("content"));
         assertEquals(2, new JSONObject(reqs.get(1).getBody().clone().readUtf8()).getJSONArray("messages").length());
 
         assertEquals("Xin lỗi, mình không thể trả lời câu này.", post("/api/ask", "{\"text\":\"câu bị từ chối\"}").getString("answer"));
@@ -780,6 +780,74 @@ public class AppIT {
         assertEquals("Đang mở đài vov giao thông.", post("/api/ask", "{\"text\":\"Mở VOV giao thông\"}").getString("answer"));
         waitFor("phát VOV GT", () -> svc.player.title().startsWith("Radio VOV Giao thông"), 5000);
         post("/api/stop", "{}");
+    }
+
+    /** 2.1: hẹn giờ / báo thức / tắt nhạc, bài yêu thích, thời tiết, nhật ký lỗi lưu ra file. */
+    @Test public void timersFavoritesWeatherAndErrorLog() throws Exception {
+        System.setProperty("r1.geoApi", base + "/geo");
+        System.setProperty("r1.weatherApi", base + "/wx");
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().startsWith("/geo")) return json(new JSONObject().put("results", new JSONArray()
+                            .put(new JSONObject().put("name", "Da Nang").put("latitude", 16.0).put("longitude", 108.2).put("country_code", "US"))
+                            .put(new JSONObject().put("name", "Đà Nẵng").put("latitude", 16.07).put("longitude", 108.22).put("country_code", "VN"))));
+                    if (r.getPath().startsWith("/wx")) return json(new JSONObject("{\"current\":{\"temperature_2m\":24.4,\"apparent_temperature\":25,"
+                            + "\"relative_humidity_2m\":80,\"weather_code\":3},\"daily\":{\"weather_code\":[3,63],\"temperature_2m_max\":[27.2,25],"
+                            + "\"temperature_2m_min\":[20.1,19],\"precipitation_probability_max\":[40,75]}}"));
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "claude");
+        // ---- Hẹn giờ
+        assertEquals("Đã hẹn giờ 10 phút.", post("/api/ask", "{\"text\":\"Hẹn giờ 10 phút\"}").getString("answer"));
+        assertEquals("Nhạc sẽ tắt sau 30 phút.", post("/api/ask", "{\"text\":\"tắt nhạc sau 30 phút\"}").getString("answer"));
+        JSONObject al = post("/api/timers", "{\"action\":\"add\",\"text\":\"báo thức 6 giờ sáng mở VOV\"}");
+        assertTrue(al.toString(), al.getString("message").startsWith("Đã đặt báo thức 6 giờ sáng"));
+        assertFalse(post("/api/timers", "{\"action\":\"add\",\"text\":\"xin chào\"}").getBoolean("ok"));
+        JSONArray tm = get("/api/status").getJSONArray("timers");
+        assertEquals(3, tm.length());
+        assertEquals("countdown", tm.getJSONObject(0).getString("kind"));
+        assertTrue(post("/api/ask", "{\"text\":\"còn bao lâu\"}").getString("answer").startsWith("Hẹn giờ còn"));
+        int alarmId = tm.getJSONObject(2).getInt("id");
+        assertEquals(2, post("/api/timers", "{\"action\":\"cancel\",\"id\":" + alarmId + "}").getJSONArray("items").length());
+        assertEquals("Đã hủy 2 hẹn giờ.", post("/api/ask", "{\"text\":\"hủy hẹn giờ\"}").getString("answer"));
+        assertEquals("Không có báo thức nào.", post("/api/ask", "{\"text\":\"hủy báo thức\"}").getString("answer"));
+        post("/api/ask", "{\"text\":\"hẹn giờ 1 giây\"}");
+        waitFor("hết giờ thì kêu", () -> L.dump().contains("Tới giờ: countdown"), 5000);
+        waitFor("kêu xong", () -> !svc.ringing, 15000);
+        // ---- Hẹn giờ tắt nhạc + bài yêu thích
+        post("/api/ask", "{\"text\":\"Mở đài VOV một\"}");
+        waitFor("phát VOV1", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 5000);
+        assertEquals("Đã lưu Radio VOV1 vào yêu thích.", post("/api/ask", "{\"text\":\"thích bài này\"}").getString("answer"));
+        assertEquals("Bài này đã có trong yêu thích rồi.", post("/api/ask", "{\"text\":\"lưu bài này vào yêu thích\"}").getString("answer"));
+        assertTrue(get("/api/status").getBoolean("fav"));
+        assertEquals(1, get("/api/fav").getJSONArray("items").length());
+        post("/api/ask", "{\"text\":\"tắt nhạc sau 2 giây\"}");
+        waitFor("hẹn giờ tắt nhạc", () -> !svc.player.isPlaying() && L.dump().contains("Hẹn giờ tắt nhạc: đã tắt"), 6000);
+        assertEquals("Đang mở 1 bài yêu thích.", post("/api/ask", "{\"text\":\"mở nhạc yêu thích\"}").getString("answer"));
+        waitFor("phát lại bài yêu thích", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 5000);
+        assertFalse(post("/api/fav", "{\"action\":\"toggle\"}").getBoolean("fav"));
+        assertEquals(0, get("/api/fav").getJSONArray("items").length());
+        post("/api/stop", "{}");
+        // ---- Thời tiết
+        String w = post("/api/ask", "{\"text\":\"thời tiết ở Đà Nẵng thế nào\"}").getString("answer");
+        assertEquals("Đà Nẵng bây giờ trời nhiều mây, 24 độ, độ ẩm 80 phần trăm. Hôm nay từ 20 đến 27 độ, khả năng mưa 40 phần trăm.", w);
+        String wx = seenPath("/wx").get(0).getPath();
+        assertTrue(wx, wx.contains("latitude=16.07") && wx.contains("timezone=Asia%2FHo_Chi_Minh"));
+        assertTrue(post("/api/weather", "{\"place\":\"Đà Nẵng\",\"day\":1}").getString("text").startsWith("Ngày mai ở Đà Nẵng có mưa vừa"));
+        // ---- Nhật ký lỗi: lưu ra file, tải về được, xóa được
+        L.e("Lỗi thử nghiệm", new RuntimeException("hỏng"));
+        JSONObject er = get("/api/errors");
+        assertTrue(er.getString("text"), er.getString("text").contains("Lỗi thử nghiệm — java.lang.RuntimeException: hỏng\n    at "));
+        assertTrue(get("/api/status").getInt("errors") >= 1);
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/report")).build()).execute()) {
+            assertTrue(String.valueOf(r.header("Content-Disposition")).contains("xluc-r1-nhat-ky.txt"));
+            String body = r.body().string();
+            assertTrue(body, body.contains("LỖI ĐÃ LƯU") && body.contains("Lỗi thử nghiệm") && body.contains("NHẬT KÝ GẦN ĐÂY"));
+        }
+        assertEquals(0, post("/api/errors", "{\"action\":\"clear\"}").getInt("count"));
     }
 
     /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */

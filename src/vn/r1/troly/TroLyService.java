@@ -14,6 +14,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.TimeZone;
 import org.json.JSONObject;
 
 /** Dịch vụ chạy nền: web điều khiển, vòng nghe mic, xử lý câu hỏi. */
@@ -32,6 +33,11 @@ public class TroLyService extends Service {
     VoskModel vosk;
     Led led;
     Mdns mdns;
+    Timers timers;
+    Favorites favs;
+    Weather weather;
+    /** Đang kêu báo thức / hết giờ / nhắc việc: nói "dừng" hoặc bấm nút để tắt. */
+    volatile boolean ringing = false;
     private WifiManager.MulticastLock mcLock;
     private WakeVosk wake;
     private String wakeKey = "";
@@ -59,8 +65,13 @@ public class TroLyService extends Service {
         if (last != null) L.i("Lần chạy trước app bị lỗi, gửi đoạn này để được sửa:\n" + last);
         YouTubeSource.checkLastRun(getFilesDir());
         cfg = new Cfg(this);
+        L.persist(new java.io.File(getFilesDir(), "errors.txt"));
+        timers = new Timers(new java.io.File(getFilesDir(), "timers.json"));
+        favs = new Favorites(new java.io.File(getFilesDir(), "favorites.json"));
+        weather = new Weather(cfg);
         updater = new Updater(this, cfg);
         updater.reportLastRun();
+        L.version = updater.currentName();
         mic = new Mic(cfg);
         stt = new Stt(cfg);
         claude = new Claude(cfg);
@@ -95,6 +106,7 @@ public class TroLyService extends Service {
         t.start();
         new Thread(new Runnable() { @Override public void run() { ledLoop(); } }, "led-loop").start();
         new Thread(new Runnable() { @Override public void run() { otaLoop(); } }, "ota").start();
+        new Thread(new Runnable() { @Override public void run() { timerLoop(); } }, "timers").start();
         try {
             mcLock = ((WifiManager) getSystemService(WIFI_SERVICE)).createMulticastLock("xluc-mdns");
             mcLock.setReferenceCounted(false);
@@ -199,6 +211,7 @@ public class TroLyService extends Service {
 
     /** Dừng nghe, dừng nói, kết thúc phiên Xiaozhi. */
     public void stopAll() {
+        ringing = false;
         listenRequested = false;
         cancelReply = true;
         mic.abort = true;
@@ -576,12 +589,36 @@ public class TroLyService extends Service {
         return msg;
     }
 
-    String localCommand(String text) {
+    String localCommand(String text) { return localCommand(text, false); }
+
+    /**
+     * Lệnh điều khiển ngay trên loa. Trả về câu xác nhận, hoặc null nếu không phải lệnh.
+     * async = gọi từ luồng nhận tin của Xiaozhi: việc cần mạng (thời tiết) chạy riêng rồi tự đọc, trả về "".
+     */
+    String localCommand(String text, boolean async) {
         Commands.Cmd c = Commands.parse(text);
         if (c == null) return null;
         L.i("Lệnh trên loa: " + c);
         switch (c.type) {
-            case STOP: player.stop(); return "Đã dừng.";
+            case STOP:
+                if (ringing) { ringing = false; speaker.stop(); return "Đã tắt."; }
+                player.stop(); return "Đã dừng.";
+            case TIMER: return timerCommand(text);
+            case FAV: return favCommand(c.value);
+            case WEATHER: {
+                String q = c.query;
+                final boolean rain = q.startsWith("rain:");
+                final String place = q.substring(q.indexOf(':') + 1);
+                final int day = c.value;
+                if (!async) return weather.answer(place, day, rain);
+                new Thread(new Runnable() { @Override public void run() {
+                    String a = weather.answer(place, day, rain);
+                    lastA = a;
+                    L.i("Thời tiết: " + a);
+                    sayAsync(a);
+                } }, "weather").start();
+                return "";
+            }
             case VOLUME_SET: setVolume(c.value); return "Âm lượng " + getVolume() + " phần trăm.";
             case VOLUME_UP: setVolume(getVolume() + c.value); return "Đã tăng âm lượng.";
             case VOLUME_DOWN: setVolume(getVolume() - c.value); return "Đã giảm âm lượng.";
@@ -616,6 +653,98 @@ public class TroLyService extends Service {
         }
     }
 
+    TimeZone tz() {
+        String id = cfg.s("timeZone").trim();
+        TimeZone z = TimeZone.getTimeZone(id.isEmpty() ? "Asia/Ho_Chi_Minh" : id);
+        L.timeZone(z);
+        return z;
+    }
+
+    String timerCommand(String text) {
+        long now = System.currentTimeMillis();
+        Timers.Spec sp = Timers.parse(text, now, tz());
+        if (sp == null) return null;
+        switch (sp.op) {
+            case "cancel": {
+                boolean wasRinging = ringing && (Timers.ALARM.equals(sp.kind) || Timers.TIMER.equals(sp.kind) || Timers.REMIND.equals(sp.kind));
+                if (wasRinging) { ringing = false; speaker.stop(); }
+                int n = timers.cancel(sp.kind);
+                if (n == 0 && wasRinging) return "Đã tắt chuông.";
+                String what = Timers.ALARM.equals(sp.kind) ? "báo thức" : Timers.REMIND.equals(sp.kind) ? "lời nhắc"
+                        : Timers.SLEEP.equals(sp.kind) ? "hẹn giờ tắt nhạc" : "hẹn giờ";
+                return n == 0 ? "Không có " + what + " nào." : "Đã hủy " + (n > 1 ? n + " " : "") + what + ".";
+            }
+            case "list": return timers.describe(now, tz());
+            default:
+                try { timers.add(sp); } catch (Exception e) { return String.valueOf(e.getMessage()) + "."; }
+                L.i("Đã đặt: " + sp);
+                return Timers.confirm(sp, now, tz());
+        }
+    }
+
+    /** Kiểm tra hẹn giờ mỗi giây. */
+    private void timerLoop() {
+        while (running) {
+            try {
+                Thread.sleep(1000);
+                for (Timers.Entry e : timers.due(System.currentTimeMillis(), tz())) fire(e);
+            } catch (InterruptedException e) { return;
+            } catch (Throwable e) { L.e("Hẹn giờ", e); }
+        }
+    }
+
+    private void fire(final Timers.Entry e) {
+        L.i("Tới giờ: " + e.kind + (e.label.isEmpty() ? "" : " — " + e.label));
+        if (Timers.SLEEP.equals(e.kind)) { player.stop(); L.i("Hẹn giờ tắt nhạc: đã tắt"); return; }
+        final String msg = Timers.ring(e, System.currentTimeMillis(), tz());
+        final boolean music = Timers.ALARM.equals(e.kind) && !e.action.isEmpty();
+        final int times = music ? 1 : Timers.ALARM.equals(e.kind) ? 4 : 2;
+        ringing = true;
+        brain.submit(new Callable<String>() {
+            @Override public String call() {
+                String old = state;
+                state = "báo giờ";
+                player.duck(true);
+                try {
+                    for (int i = 0; i < times && ringing; i++) {
+                        if (i > 0) Thread.sleep(Timers.ALARM.equals(e.kind) ? 8000 : 3000);
+                        if (!ringing) break;
+                        speaker.chime();
+                        if (ringing) speaker.say(msg);
+                    }
+                } catch (InterruptedException ignored) {
+                } finally {
+                    ringing = false;
+                    player.duck(false);
+                    state = "sẵn sàng".equals(old) || "báo giờ".equals(old) ? "sẵn sàng" : old;
+                }
+                if (music) playAsync(e.action.matches("(?i)(?:đài|radio|kênh) .+") ? "radio: " + e.action.replaceFirst("^\\S+ ", "")
+                        : Commands.radioName(e.action) != null ? "radio: " + e.action : e.action);
+                return msg;
+            }
+        });
+    }
+
+    String favCommand(int what) {
+        Music.Item cur = player.current();
+        switch (what) {
+            case 0:
+                if (cur == null) return "Chưa phát bài nào để lưu.";
+                try { return favs.add(cur) ? "Đã lưu " + cur.title + " vào yêu thích." : "Bài này đã có trong yêu thích rồi."; }
+                catch (Exception e) { return "Bài này không lưu được."; }
+            case 1:
+                if (cur == null) return "Chưa phát bài nào.";
+                return favs.remove(cur.q) ? "Đã bỏ bài này khỏi yêu thích." : "Bài này không có trong yêu thích.";
+            default: {
+                java.util.List<Music.Item> l = favs.list();
+                if (l.isEmpty()) return "Danh sách yêu thích còn trống. Khi đang nghe bài hay, nói: thích bài này.";
+                int from = player.shuffle ? new java.util.Random().nextInt(l.size()) : 0;
+                player.playList(l, from);
+                return "Đang mở " + l.size() + " bài yêu thích.";
+            }
+        }
+    }
+
     /** Tìm và phát nhạc ở luồng riêng (tìm trên YouTube / Zing có thể mất vài giây). */
     public void playAsync(final String input) {
         new Thread(new Runnable() {
@@ -640,6 +769,25 @@ public class TroLyService extends Service {
         pct = Math.max(0, Math.min(100, pct));
         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
         am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(pct * max / 100f), 0);
+    }
+
+    /** File nhật ký đầy đủ để người dùng tải về gửi đi. */
+    String report() {
+        StringBuilder b = new StringBuilder();
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.US);
+        f.setTimeZone(tz());
+        b.append("XLUC R1 ").append(updater.currentName()).append(" · Android ").append(android.os.Build.VERSION.RELEASE)
+         .append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(") · ").append(android.os.Build.MODEL).append('\n');
+        b.append("Lúc: ").append(f.format(new java.util.Date())).append(" · chạy được ")
+         .append(Timers.speakDur(android.os.SystemClock.elapsedRealtime())).append(" từ lúc bật loa\n");
+        Runtime rt = Runtime.getRuntime();
+        b.append("Bộ nhớ app: ").append((rt.totalMemory() - rt.freeMemory()) >> 20).append("/").append(rt.maxMemory() >> 20).append(" MB")
+         .append(" · chế độ ").append(cfg.s("mode")).append(" · trình phát ").append(player.engineName()).append('\n');
+        b.append("\n===== LỖI ĐÃ LƯU (").append(L.errorCount()).append(") =====\n");
+        String e = L.errors();
+        b.append(e.isEmpty() ? "(không có)\n" : e);
+        b.append("\n===== NHẬT KÝ GẦN ĐÂY =====\n").append(L.dump());
+        return b.toString();
     }
 
     public JSONObject status() throws Exception {
@@ -677,6 +825,11 @@ public class TroLyService extends Service {
                 .put("xzCode", xiaozhi.activationCode)
                 .put("deviceId", xiaozhi.deviceId())
                 .put("oaModel", oa.currentModel())
+                .put("fav", favs.has(player.current()))
+                .put("favCount", favs.size())
+                .put("timers", timers.json(System.currentTimeMillis(), tz()))
+                .put("ringing", ringing)
+                .put("errors", L.errorCount())
                 .put("lastQ", lastQ)
                 .put("lastA", lastA)
                 .put("tls", Tls.tlsInfo)

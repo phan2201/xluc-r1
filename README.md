@@ -1,7 +1,18 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.0.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.1.
+
+### Bản 2.1
+
+- **Hẹn giờ, báo thức, nhắc việc** chạy ngay trên loa, không cần mạng, loa khởi động lại vẫn còn: “hẹn giờ 10 phút”,
+  “tắt nhạc sau 30 phút”, “báo thức 6 giờ 30 sáng mở VOV”, “báo thức 6 giờ sáng hằng ngày”, “nhắc tôi uống thuốc lúc 8 giờ tối”,
+  “còn bao lâu”, “hủy báo thức”. Đang kêu thì nói “dừng” hoặc bấm nút trên loa. Xem / thêm / hủy ở trang Trợ lý.
+- **Bài yêu thích**: “thích bài này”, “bỏ thích bài này”, “mở nhạc yêu thích”; nút ♥ và mục “Yêu thích” ở trang Nhạc.
+- **Thời tiết** (Open-Meteo, miễn phí): “thời tiết hôm nay”, “ngày mai có mưa không”, “thời tiết ở Đà Nẵng” — loa tự trả lời,
+  không tốn lượt trợ lý AI. Chọn nơi mặc định và múi giờ trong Cài đặt.
+- **Nhật ký lỗi lưu lại** cả khi loa khởi động lại, có vị trí lỗi; nút “Tải file nhật ký” để gửi khi cần hỗ trợ,
+  lọc “Chỉ lỗi”, số lỗi hiện trên thanh dưới.
 
 ### Bản 2.0.1
 

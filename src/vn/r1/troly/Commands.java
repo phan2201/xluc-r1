@@ -10,14 +10,15 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
         Cmd(Type t, int v) { this(t, v, null); }
         Cmd(Type t, int v, String q) { type = t; value = v; query = q; }
         @Override public String toString() {
-            return type + (type == Type.VOLUME_SET ? "=" + value : "") + (query != null ? ":" + query : "");
+            return type + (type == Type.VOLUME_SET || type == Type.FAV || type == Type.WEATHER ? "=" + value : "")
+                    + (query != null && type != Type.TIMER ? ":" + query : "");
         }
     }
 
@@ -134,6 +135,50 @@ public final class Commands {
         return null;
     }
 
+    // ---- Bài yêu thích: value 0 = lưu bài đang phát, 1 = bỏ khỏi yêu thích, 2 = mở danh sách yêu thích
+    private static final String FAVLIST = "(?:danh sách |mục |list )?(?:yêu thích|bài yêu thích|nhạc yêu thích|bài hát yêu thích)";
+    private static final String SONG = "(?:bài|bài hát|ca khúc|bản nhạc|nhạc|bài nhạc)";
+    private static final Pattern FAV_ADD = Pattern.compile("^" + POLITE + "(?:(?:tôi|mình|em|con) )?(?:rất |cũng )?(?:thích|yêu thích|lưu|lưu lại|thả tim|thêm|đánh dấu|ghi nhớ)"
+            + "(?: lại)? (?:" + SONG + "(?: này| đang phát| đang nghe| hiện tại)?(?: vào " + FAVLIST + ")?|vào " + FAVLIST + ")(?: (?:quá|ghê|lắm|thế))?" + TAIL + END + "$");
+    private static final Pattern FAV_DEL = Pattern.compile("^" + POLITE + "(?:(?:(?:bỏ|xóa|xoá|gỡ|loại)(?: " + SONG + ")?(?: này)? (?:khỏi|ra khỏi) " + FAVLIST + ")"
+            + "|(?:(?:tôi|mình|em) )?(?:bỏ thích|hết thích|không thích|không còn thích)(?: " + SONG + "(?: này)?)?(?: nữa)?)" + TAIL + END + "$");
+    private static final Pattern FAV_PLAY = Pattern.compile("^" + POLITE + WANT + "(?:mở|phát|bật|nghe|cho nghe)" + TO_ME + " (?:lại )?(?:danh sách |list |những |các |mấy )?(?:" + SONG + " )?"
+            + "(?:yêu thích|tôi thích|mình thích|em thích|ưa thích|đã lưu|đã thích)(?: của (?:tôi|mình|em))?" + TO_ME + END + "$");
+
+    // ---- Thời tiết: value 0 = hôm nay / bây giờ, 1 = ngày mai; query = nơi (null = nơi trong cài đặt); "rain" ở đầu nếu hỏi về mưa
+    private static final Pattern WEATHER_Q = Pattern.compile("(?:^| )(?:thời tiết|dự báo thời tiết|nhiệt độ|bao nhiêu độ|mấy độ|độ ẩm)(?: |$)"
+            + "|(?:^| )trời (?:.* )?(?:mưa|nắng|nóng|lạnh|rét|thế nào|ra sao|như thế nào|đẹp|có mưa)(?: |$)|(?:^| )(?:có mưa không|mưa không|có mưa ko)(?: |$)");
+    private static final String NOT_PLACE = "(?:hôm nay|ngày mai|mai|bây giờ|hiện tại|hiện giờ|lúc này|sáng nay|chiều nay|tối nay|đêm nay|thế nào|ra sao|như thế nào|"
+            + "bao nhiêu độ|mấy độ|bao nhiêu|có mưa không|có mưa|mưa không|có nắng không|nóng không|lạnh không|rét không|không|nhé|nha|vậy|thế|"
+            + "đi|nào|ạ|thì sao|sao|có|trời|tại|ở|của|là|nhiệt độ|độ ẩm|dự báo|thời tiết|ngoài trời|xem|cho tôi biết|cho tôi|cho mình|đọc|nói|giúp tôi|mưa|nắng|nóng|lạnh|rét|đẹp|được)";
+
+    /** Lệnh hỏi thời tiết; null nếu không phải. */
+    static Cmd weather(String n) {
+        if (words(n) > 16 || !WEATHER_Q.matcher(n).find()) return null;
+        String p = " " + n + " ";
+        if (p.contains(" là gì ") || p.contains(" tại sao ") || p.contains(" vì sao ") || p.contains(" nghĩa là ") || p.contains(" cách ")) return null;
+        if (p.contains(" nhiệt độ ") && !p.contains(" trời ") && !p.contains(" bây giờ ") && !p.contains(" hôm nay ") && !p.contains(" ngày mai ")
+                && !p.contains(" ở ") && !p.contains(" tại ") && !p.contains(" ngoài ")) return null;   // "nhiệt độ sôi của nước"
+        if (n.startsWith("nghe nói") || n.startsWith("hôm qua")) return null;
+        boolean topic = Pattern.compile("(?:^| )(?:thời tiết|dự báo|nhiệt độ|bao nhiêu độ|mấy độ|độ ẩm)(?: |$)").matcher(n).find();
+        if (!topic && !(p.contains(" không ") || p.contains(" thế nào ") || p.contains(" ra sao ") || p.contains(" chưa ") || p.contains(" sao ")))
+            return null;                                   // "trời mưa to quá": kể chuyện, không phải hỏi
+        int day = p.contains(" ngày mai ") || p.contains(" mai ") ? 1 : 0;
+        boolean rain = p.contains(" mưa ");
+        String place = null;
+        Matcher m = Pattern.compile("(?:^| )(?:ở|tại)(?: thành phố| tỉnh)? (.+)$").matcher(n);
+        String tail = m.find() ? m.group(1) : null;
+        if (tail == null) { int i = n.indexOf("thời tiết "); if (i >= 0) tail = n.substring(i + 10); }
+        if (tail != null) {
+            String t = (" " + tail + " ");
+            String prev;
+            do { prev = t; t = t.replaceAll(" " + NOT_PLACE + "(?= )", " "); } while (!t.equals(prev));
+            t = t.trim().replaceFirst("^(?:thành phố|tỉnh|tp|thủ đô|thị xã|huyện|quận) ", "");
+            if (!t.isEmpty() && words(t) <= 5) place = t;
+        }
+        return new Cmd(Type.WEATHER, day, (rain ? "rain:" : ":") + (place == null ? "" : place));
+    }
+
     private static int words(String n) { return n.isEmpty() ? 0 : n.split(" ").length; }
 
     /** null nếu không phải lệnh điều khiển. */
@@ -141,6 +186,12 @@ public final class Commands {
         if (text == null) return null;
         String n = norm(text).replaceFirst("^(?:(?:loa ơi|ơi loa|này|ê|alo|ok) )+", "");
         if (n.isEmpty()) return null;
+        if (Timers.parse(text, System.currentTimeMillis(), java.util.TimeZone.getDefault()) != null) return new Cmd(Type.TIMER, 0, text);
+        if (FAV_ADD.matcher(n).matches()) return new Cmd(Type.FAV, 0);
+        if (FAV_DEL.matcher(n).matches()) return new Cmd(Type.FAV, 1);
+        if (FAV_PLAY.matcher(n).matches()) return new Cmd(Type.FAV, 2);
+        Cmd we = weather(n);
+        if (we != null) return we;
         Cmd li = light(n);
         if (li != null) return li;
         if (words(n) <= 9) {                                    // "phát ngẫu nhiên", "lặp lại bài này", "tắt lặp lại"
