@@ -645,6 +645,29 @@ public class AppIT {
         waitFor("dừng", () -> !svc.xiaozhi.isActive(), 5000);
     }
 
+    /** 2.15: Claude trả lời dạng dòng chảy: loa đọc câu đầu trong khi câu sau còn đang viết, lịch sử vẫn đúng. */
+    @Test public void claudeStreamsAndSpeaksEarly() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                if (!r.getPath().equals("/v1/messages")) return new MockResponse().setResponseCode(404);
+                StringBuilder b = new StringBuilder("data: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":9}}}\n\n"
+                        + "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n");
+                for (String t : new String[]{"Trời hôm nay ", "nắng đẹp. ", "Bạn nhớ ", "mang mũ nhé."})
+                    b.append("data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"").append(t).append("\"}}\n\n");
+                b.append("data: {\"type\":\"content_block_stop\",\"index\":0}\n\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":12}}\n\ndata: {\"type\":\"message_stop\"}\n\n");
+                return new MockResponse().setHeader("Content-Type", "text/event-stream; charset=utf-8").setBody(b.toString());
+            }
+        };
+        start("mode", "claude", "claudeKey", "k");
+        assertEquals("Trời hôm nay nắng đẹp. Bạn nhớ mang mũ nhé.", post("/api/ask", "{\"text\":\"Kể mình nghe về hôm nay\"}").getString("answer"));
+        assertTrue(new JSONObject(seenPath("/v1/messages").get(0).getBody().clone().readUtf8()).getBoolean("stream"));
+        post("/api/ask", "{\"text\":\"Còn gì nữa không\"}");
+        JSONArray m = new JSONObject(seenPath("/v1/messages").get(1).getBody().clone().readUtf8()).getJSONArray("messages");
+        assertEquals("Trời hôm nay nắng đẹp. Bạn nhớ mang mũ nhé.", m.getJSONObject(1).getJSONArray("content").getJSONObject(0).getString("text"));
+        assertEquals(2, get("/api/claudeusage").getJSONObject("day").getInt("asks"));
+        assertEquals("sẵn sàng", svc.state);
+    }
+
     /** Một lần nhấn nút báo từ nhiều đường chỉ tính một; nhấn đầu làm ngay. */
     @Test public void buttonFromSeveralSourcesCountsOnce() throws Exception {
         start("mode", "claude", "claudeKey", "k");

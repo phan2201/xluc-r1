@@ -61,6 +61,7 @@ public final class Xiaozhi {
     private volatile boolean finish;                            // câu lệnh kết thúc cuộc trò chuyện (mở nhạc, dừng)
     volatile long lastTurn;                                     // lần cuối có câu hỏi / câu trả lời (để biết phiên có bị kẹt không)
     private long listenStart;
+    private volatile long lastVoice, sttAt;                     // đo tốc độ phản hồi: lúc dứt lời, lúc máy chủ nghe ra chữ
     private volatile boolean bargeIn;
     private volatile boolean awaitingReply;
     private volatile boolean userStop;
@@ -307,7 +308,15 @@ public final class Xiaozhi {
                          + "(Google TTS lỗi). Hãy bấm nút Nghe rồi nói.";
                 }
             }
-            if (!connect()) {
+            boolean linked;
+            if (text == null) {
+                java.util.concurrent.Future<Boolean> f = takePreconnect();
+                if (f == null) f = connectAsync();
+                svc.speaker.wakeSound();                          // âm báo phát ngay trong lúc nối, không đợi nối xong
+                linked = ok(f) && !closed;
+                if (!linked && !userStop) linked = connectNow();  // kết nối trước đã hỏng / bị máy chủ đóng: nối lại
+            } else linked = connectNow();
+            if (!linked) {
                 if (userStop) return "";
                 if (text == null) svc.sayAsync("Không kết nối được máy chủ Xiaozhi.");
                 return "Không kết nối được máy chủ Xiaozhi";
@@ -331,13 +340,15 @@ public final class Xiaozhi {
                     }
                     if (localReplied) {                           // đợi loa nói xong câu tự trả lời rồi mới nghe tiếp (không tự nghe mình)
                         long until = System.currentTimeMillis() + 60000;
-                        Thread.sleep(300);
-                        while (!userStop && svc.speakingLocal() && System.currentTimeMillis() < until) Thread.sleep(200);
+                        Thread.sleep(150);
+                        while (!userStop && svc.speakingLocal() && System.currentTimeMillis() < until) Thread.sleep(60);
                         if (userStop) break;
                     }
                     if (lost == 0) L.i("Máy chủ đóng phiên sau câu trả lời: nối lại để nghe tiếp");
-                    close();
-                    if (!connect()) { if (userStop) break; closed = true; continue; }
+                    closeWs();
+                    java.util.concurrent.Future<Boolean> f = connectAsync();   // nối lại trong lúc loa nói nốt đoạn cuối
+                    drain();
+                    if (!ok(f)) { if (userStop) break; closed = true; continue; }
                     streamMic(ar, micRate, true);
                 }
             }
@@ -347,6 +358,7 @@ public final class Xiaozhi {
             if (text == null) svc.sayAsync("Có lỗi khi kết nối trợ lý Xiaozhi. Hãy xem nhật ký trên trang web.");
         } finally {
             if (ar != null) { try { ar.stop(); } catch (Exception ignored) { } ar.release(); }
+            drain();                                             // câu cuối ("tạm biệt…") nói hết rồi mới đóng, không cụt đuôi
             close();
             active = false;
             svc.player.duck(false);
@@ -358,6 +370,45 @@ public final class Xiaozhi {
         }
         return answer.toString().trim();
     }
+
+    // ---- nối trước: vừa có dấu hiệu gọi "loa ơi" / bấm nút là nối ngay, song song với âm báo và mở mic
+    private final java.util.concurrent.ExecutorService conn = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private java.util.concurrent.Future<Boolean> pre;
+    private long preAt;
+
+    private java.util.concurrent.Future<Boolean> connectAsync() {
+        return conn.submit(new java.util.concurrent.Callable<Boolean>() { @Override public Boolean call() throws Exception { return connect(); } });
+    }
+
+    /** Nối sẵn máy chủ, chưa mở phiên. true nếu bắt đầu nối. */
+    synchronized boolean preconnect() {
+        if (active || pre != null || !isReady() || wsUrl == null) return false;
+        userStop = false;
+        micRate = 16000;
+        preAt = System.currentTimeMillis();
+        pre = connectAsync();
+        return true;
+    }
+
+    /** Hóa ra không ai gọi: bỏ kết nối vừa nối trước. */
+    synchronized void cancelPreconnect() {
+        if (pre == null) return;
+        pre = null;
+        conn.submit(new Runnable() { @Override public void run() { if (!active) { close(); status = "sẵn sàng"; } } });
+    }
+
+    private synchronized java.util.concurrent.Future<Boolean> takePreconnect() {
+        java.util.concurrent.Future<Boolean> f = pre;
+        pre = null;
+        return f != null && micRate == 16000 && System.currentTimeMillis() - preAt < 8000 ? f : null;
+    }
+
+    private static boolean ok(java.util.concurrent.Future<Boolean> f) {
+        try { return f.get(25, TimeUnit.SECONDS); } catch (Exception e) { return false; }
+    }
+
+    /** Nối ngay và chờ. Mọi lần nối đều qua một luồng để không giẫm lên nhau. */
+    private boolean connectNow() { return ok(connectAsync()); }
 
     private boolean connect() throws Exception {
         lastTurn = System.currentTimeMillis();
@@ -379,6 +430,8 @@ public final class Xiaozhi {
                 .header("Client-Id", clientId)
                 .build();
         status = "đang kết nối";
+        WebSocket old = ws;
+        if (old != null) old.cancel();         // kết nối nối trước đã quá hạn
         ws = http.newWebSocket(req, new Conn(gen));
         if (!helloLatch.await(10, TimeUnit.SECONDS) || closed) {
             if (!userStop) L.i("Không nhận được hello từ máy chủ Xiaozhi");
@@ -393,11 +446,24 @@ public final class Xiaozhi {
     }
 
     private void close() {
+        closeWs();
+        stopTrack();
+    }
+
+    private void closeWs() {
         WebSocket w = ws;
         ws = null;
         if (w != null) try { w.close(1000, "bye"); } catch (Exception ignored) { }
         closed = true;
-        stopTrack();
+    }
+
+    /** Lúc phần âm thanh còn trong bộ đệm phát xong (tính khi máy chủ báo nói xong). */
+    private volatile long drainUntil = 0;
+
+    private void drain() {
+        while (!userStop && System.currentTimeMillis() < drainUntil) {
+            try { Thread.sleep(20); } catch (InterruptedException e) { return; }
+        }
     }
 
     /** Chờ trợ lý nói xong (dùng khi gửi câu chữ). */
@@ -428,7 +494,7 @@ public final class Xiaozhi {
                 if (!isReady()) return 0;
                 active = true;
                 micRate = 16000;
-                if (!connect()) return 0;
+                if (!connectNow()) return 0;
                 sendSpeech(pcm);
                 long t0 = System.currentTimeMillis();
                 while (passiveResult == 0 && !closed && !userStop && System.currentTimeMillis() - t0 < 8000) Thread.sleep(50);
@@ -516,9 +582,13 @@ public final class Xiaozhi {
         short[] pcm = new short[frame];
         byte[] out = new byte[1500];
         int vadMin = cfg.i("vadMin");
-        if (followUp) svc.speaker.beep(true);              // nghe tiếp: tiếng bíp ngắn, không phát lại âm báo dài
-        else svc.speaker.wakeSound();
+        if (followUp) svc.speaker.beep(true);              // nghe tiếp: tiếng bíp ngắn (lần đầu: âm báo đã phát trong lúc nối)
+        try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO); } catch (Throwable ignored) { }
+        Vad vad = new Vad(vadMin);
+        String speed = cfg.s("speed");
         startListening();
+        if (!followUp && svc.wakeAt > 0) L.i("Sẵn sàng nghe sau " + (System.currentTimeMillis() - svc.wakeAt) + " ms từ lúc gọi");
+        svc.wakeAt = 0;
         try { ar.startRecording(); } catch (IllegalStateException ignored) { }
         while (!closed && !userStop) {
                 int got = 0;
@@ -552,7 +622,7 @@ public final class Xiaozhi {
                     break;
                 }
                 if (!listening) {
-                    if (!awaitingReply && now - lastActivity > 1200) startListening();  // trợ lý nói xong: nghe tiếp
+                    if (!awaitingReply && now - lastActivity > 150 && now > drainUntil) startListening();  // trợ lý nói xong: nghe tiếp
                     continue;
                 }
                 int lv = Mic.rms(pcm, frame);
@@ -560,9 +630,9 @@ public final class Xiaozhi {
                 int n = enc.encode(pcm, 0, frame, out, 0, out.length);
                 WebSocket w = ws;
                 if (w != null && n > 0) w.send(ByteString.of(out, 0, n));
-                if (lv > vadMin) { lastActivity = now; speechMs += FRAME_MS; silenceAfterMs = 0; }
+                if (vad.speech(lv)) { lastActivity = lastVoice = now; speechMs += FRAME_MS; silenceAfterMs = 0; }
                 else if (speechMs > 0) silenceAfterMs += FRAME_MS;
-                if (!awaitingReply && speechMs >= 400 && silenceAfterMs >= 1500) sendStopListening();
+                if (!awaitingReply && speechMs >= 240 && silenceAfterMs >= Vad.endSilence(speed, speechMs)) sendStopListening();
                 else if (!awaitingReply && speechMs >= 400 && now - listenStart > MAX_LISTEN_MS) {
                     L.i("Nghe quá lâu (xung quanh ồn): gửi phần đã nghe");   // trước đây nghe mãi tới khi tự phục hồi cắt phiên
                     sendStopListening();
@@ -586,8 +656,10 @@ public final class Xiaozhi {
             decoder = new OpusDecoder(rate, 1);
             int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
             track = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min * 4, rate), AudioTrack.MODE_STREAM);
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, rate * 2 / 1000 * bufMs), AudioTrack.MODE_STREAM);
             track.play();
+            written = 0;
+            drainUntil = 0;
         } catch (Exception e) { L.e("Không mở được loa phát", e); }
       }
     }
@@ -602,8 +674,26 @@ public final class Xiaozhi {
       }
     }
 
+    /**
+     * Android chỉ bắt đầu phát khi bộ đệm đầy: bộ đệm dài bao nhiêu là câu trả lời trễ bấy nhiêu (trước đây ~0,5 giây).
+     * Bắt đầu ngắn; mạng giật làm đứt tiếng thì câu sau tự dài ra.
+     */
+    private volatile int bufMs = 240;
+    static final int BUF_MAX = 800;
+    private long written = 0;
+
     private final short[] pcmOut = new short[5760];
     private volatile int downRate = 24000;
+
+    /** Tiếng đầu tiên của câu trả lời: ghi lại loa mất bao lâu. */
+    private void firstSound() {
+        long now = System.currentTimeMillis(), v = lastVoice;
+        if (v == 0) return;
+        lastVoice = 0;
+        double total = (now + bufMs - v) / 1000.0;
+        svc.latency = String.format(Locale.US, "%.1f giây từ lúc dứt lời", total);
+        L.i("Phản hồi: " + svc.latency + (sttAt >= v ? String.format(Locale.US, " (nghe ra chữ %.1f, trợ lý nghĩ %.1f)", (sttAt - v) / 1000.0, (now - sttAt) / 1000.0) : ""));
+    }
 
     private void playOpus(byte[] data) {
         synchronized (audioLock) {
@@ -611,7 +701,16 @@ public final class Xiaozhi {
             if (track == null || decoder == null) return;
             try {
                 int n = decoder.decode(data, 0, data.length, pcmOut, 0, pcmOut.length, false);
-                if (n > 0) track.write(pcmOut, 0, n);
+                if (n > 0) {
+                    int rate = track.getSampleRate();
+                    if (written > rate / 1000L * bufMs * 2 && bufMs < BUF_MAX && track.getPlaybackHeadPosition() >= written) {
+                        bufMs = Math.min(BUF_MAX, bufMs * 8 / 5);
+                        L.i("Tiếng bị đứt vì mạng chậm: câu sau đệm " + bufMs + " ms");
+                    }
+                    if (written == 0) firstSound();
+                    track.write(pcmOut, 0, n);
+                    written += n;
+                }
             } catch (Exception e) { L.e("Giải mã Opus", e); }
         }
     }
@@ -689,7 +788,7 @@ public final class Xiaozhi {
                     break;
                 }
                 L.i("Nghe được: " + t);
-                lastTurn = System.currentTimeMillis();
+                lastTurn = sttAt = System.currentTimeMillis();
                 String call = Commands.afterWakeWord(t, svc.cfg.s("wakeWords"));
                 if (call != null && call.length() < 2) {          // đang trò chuyện mà gọi "loa ơi": bíp rồi nghe câu mới, không kết thúc
                     L.i("Gọi tên giữa cuộc trò chuyện: nghe câu mới");
@@ -754,6 +853,13 @@ public final class Xiaozhi {
                     L.i("Trợ lý: " + t);
                     if (Commands.assistantGoodbye(t)) bye = true;
                 } else if ("stop".equals(st)) {
+                    synchronized (audioLock) {
+                        if (track != null) {
+                            long left = 0;
+                            try { left = Math.max(0, written - track.getPlaybackHeadPosition()) * 1000 / track.getSampleRate(); track.stop(); } catch (Exception ignored) { }
+                            drainUntil = System.currentTimeMillis() + Math.min(3000, left) + 120;      // phát nốt phần còn trong bộ đệm
+                        }
+                    }
                     speaking = false;
                     replied = true;
                     status = "chờ";

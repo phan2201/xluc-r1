@@ -1,9 +1,19 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.14.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.15 (kênh thử nghiệm; kênh ổn định: 2.14).
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.15 — phản hồi nhanh
+
+- **Gọi là có tiếng ngay**: âm báo phát song song với việc nối máy chủ (trước đây nối xong mới phát); nghe giống “loa ơi” là loa đã nối trước.
+- **Dứt lời là trả lời**: chờ 0,66 giây im lặng thay vì 1,5 giây (câu rất ngắn 0,9 giây); tự thích nghi với tiếng tivi, quạt. Chọn Ultra / Cân bằng / Từ tốn ở
+  Cài đặt → Nghe & nút bấm → Tốc độ phản hồi. Hay ngập ngừng giữa câu mà bị cắt lời thì chọn Cân bằng.
+- **Tiếng trả lời phát sớm hơn ~0,25 giây** (bộ đệm ngắn, mạng giật thì tự dài ra); nghe câu tiếp ngay khi nói xong; câu cuối không bị cụt đuôi.
+- **“Loa ơi” nhạy hơn**: bỏ các từ dễ lẫn khỏi bộ nhận dạng (đo bằng mô hình thật với giọng máy: bắt 13/32 mẫu khó, trước là 5/32, nhận nhầm không tăng).
+- **Claude viết tới đâu loa đọc tới đó**; câu ngắn hay dùng (“Đã dừng.”…) lưu sẵn, đọc ngay.
+- Trang cài đặt hiện “Lần trả lời gần nhất” mất bao nhiêu giây; Nhật ký ghi rõ chậm ở khâu nào.
 
 ### Bản 2.14 — gộp phần sửa của 2.11–2.13
 

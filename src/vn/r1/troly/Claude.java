@@ -40,7 +40,10 @@ public final class Claude {
     double dayLimit() { return ClaudeUsage.limit(cfg.s("claudeLimitDay")); }
     double monthLimit() { return ClaudeUsage.limit(cfg.s("claudeLimitMonth")); }
 
-    public synchronized String ask(String text) throws Exception {
+    public synchronized String ask(String text) throws Exception { return ask(text, null); }
+
+    /** sink != null: chữ tới đâu báo tới đó để loa đọc luôn. */
+    public synchronized String ask(String text, ClaudeStream.Sink sink) throws Exception {
         if (cfg.s("claudeKey").isEmpty()) throw new Exception("Chưa nhập khóa API Claude");
         String stop = usage.blocked(dayLimit(), monthLimit(), System.currentTimeMillis(), tz());
         if (stop != null) { L.i("Claude: đã chạm giới hạn tiền, không gửi câu hỏi"); return stop; }
@@ -49,12 +52,12 @@ public final class Claude {
         lastUse = System.currentTimeMillis();
         String a;
         try {
-            a = askOnce(text);
+            a = askOnce(text, sink);
         } catch (BadRequest e) {
             if (history.length() == 0 || noMoney(e.getMessage())) throw e;
             L.i("Claude báo lỗi 400, làm mới hội thoại và thử lại");
             reset();
-            a = askOnce(text);
+            a = askOnce(text, sink);
         }
         lastUse = System.currentTimeMillis();
         usage.asked(lastUse, tz());
@@ -65,7 +68,7 @@ public final class Claude {
 
     private static final class BadRequest extends Exception { BadRequest(String m) { super(m); } }
 
-    private String askOnce(String text) throws Exception {
+    private String askOnce(String text, ClaudeStream.Sink sink) throws Exception {
         int base = history.length();
         SimpleDateFormat f = new SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", new Locale("vi", "VN"));
         f.setTimeZone(tz());
@@ -76,7 +79,7 @@ public final class Claude {
             StringBuilder answer = new StringBuilder();
             int searches = 0;
             for (int round = 0; ; round++) {
-                JSONObject resp = call();
+                JSONObject resp = call(sink);
                 String stop = resp.optString("stop_reason");
                 JSONArray content = resp.optJSONArray("content");
                 if (content == null) content = new JSONArray();
@@ -164,19 +167,38 @@ public final class Claude {
         return b;
     }
 
-    private JSONObject call() throws Exception {
+    private JSONObject call(ClaudeStream.Sink sink) throws Exception {
         if (head == null) { head = buildHead(); headKey = headKey(); }
         String model = head.getString("model");
         JSONObject body = new JSONObject(head.toString()).put("messages", history);
+        if (sink != null) body.put("stream", true);
         HttpURLConnection c = Net.open(URL, "POST");
         c.setRequestProperty("x-api-key", cfg.s("claudeKey"));
         c.setRequestProperty("anthropic-version", "2026-10-21");
         if (fallbacks(model)) c.setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01");
         c.setRequestProperty("content-type", "application/json");
-        Net.Resp r = Net.send(c, body.toString().getBytes("UTF-8"));
+        if (sink != null) c.setRequestProperty("Accept", "text/event-stream");
+        Net.Resp r = new Net.Resp();
+        JSONObject resp = null;
+        if (sink == null) r = Net.send(c, body.toString().getBytes("UTF-8"));
+        else {
+            byte[] b = body.toString().getBytes("UTF-8");
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(90000);
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(b.length);
+            c.getOutputStream().write(b);
+            c.getOutputStream().close();
+            r.code = c.getResponseCode();
+            if (r.code == 200 && String.valueOf(c.getContentType()).contains("event-stream")) {
+                java.io.InputStream in = c.getInputStream();
+                try { resp = ClaudeStream.read(in, sink); } finally { in.close(); }
+            } else r.body = Net.readAll(r.code >= 400 ? c.getErrorStream() : c.getInputStream());
+            c.disconnect();
+        }
         if (r.code == 400) throw new BadRequest("Claude lỗi 400: " + r.text());
         if (r.code != 200) throw new Exception("Claude lỗi " + r.code + ": " + r.text());
-        JSONObject resp = new JSONObject(r.text());
+        if (resp == null) resp = new JSONObject(r.text());
         usage.add(resp.optString("model", model), resp.optJSONObject("usage"), System.currentTimeMillis(), tz());
         return resp;
     }

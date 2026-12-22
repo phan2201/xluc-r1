@@ -151,6 +151,47 @@ public class Tests {
             try (AdbLocal a4 = AdbLocal.connect("127.0.0.1", port, 1000)) { eq("ADB: sau lỗi vẫn dùng được", true, a4 != null); }
             srv.close();
         } catch (Exception e) { eq("ADB một kết nối", null, e); }
+        { // nhận ra lúc dứt lời, cả khi có tiếng tivi
+            java.util.Random rnd = new java.util.Random(5);
+            for (int noise : new int[]{40, 250, 600, 900}) {
+                Vad v = new Vad(300);
+                int silent = 0, speech = 0, endAt = -1;
+                for (int t = 0; t < 12000; t += 60) {
+                    boolean talking = t >= 600 && t < 3000 && (t / 60) % 7 != 0;           // nói 2,4 giây, có chỗ ngắt giữa các tiếng
+                    int lv = talking ? 2500 + rnd.nextInt(3000) : (int) (noise * (0.8 + 0.4 * rnd.nextDouble()));
+                    if (v.speech(lv)) { speech += 60; silent = 0; } else if (speech > 0) silent += 60;
+                    if (speech >= 240 && silent >= Vad.endSilence("ultra", speech)) { endAt = t; break; }
+                }
+                eq("dứt lời khi ồn " + noise + " (kết thúc lúc " + endAt + ")", true, endAt >= 3400 && endAt <= 4200);
+            }
+            eq("câu ngắn chờ thêm", 900, Vad.endSilence("ultra", 300));
+            eq("chế độ từ tốn", 1500, Vad.endSilence("careful", 300));
+            eq("ngưỡng từ đánh thức", "0.750", String.format(java.util.Locale.US, "%.3f", WakeVosk.effective(0.40f)));
+        }
+        { // cắt câu để đọc ngay khi AI đang viết
+            eq("chưa đủ câu", 0, Speaker.sentenceEnd("Hôm nay trời", true));
+            eq("câu đầu", 18, Speaker.sentenceEnd("Hôm nay trời nắng. Nhiệt", true));
+            eq("chưa chắc hết câu (3.5)", 0, Speaker.sentenceEnd("Giá là 3.5", true));
+            eq("câu đầu dài: cắt ở dấu phẩy", true, Speaker.sentenceEnd("Theo dự báo của trung tâm khí tượng thủy văn quốc gia, hôm nay", true) > 0);
+            eq("câu sau gom dài hơn", 0, Speaker.sentenceEnd("Ừ nhé. Tiếp", false));
+        }
+        try { // ghép dòng chảy của Claude
+            String sse = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-haiku-5-5\",\"content\":[],\"usage\":{\"input_tokens\":50,\"output_tokens\":1}}}\n\n"
+                + "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}\n\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"abc\"}}\n\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\ndata: {\"type\":\"ping\"}\n\n"
+                + "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Để mình \"}}\n\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"tìm.\"}}\n\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\n"
+                + "data: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"web_search\",\"input\":{}}}\n\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"query\\\":\"}}\n\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\\\"giá vàng\\\"}\"}}\n\ndata: {\"type\":\"content_block_stop\",\"index\":2}\n\n"
+                + "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":33}}\n\ndata: {\"type\":\"message_stop\"}\n\n";
+            final StringBuilder heard = new StringBuilder();
+            org.json.JSONObject r = ClaudeStream.read(new java.io.ByteArrayInputStream(sse.getBytes("UTF-8")), new ClaudeStream.Sink() { @Override public void text(String d) { heard.append(d).append('|'); } });
+            eq("dòng chảy: đọc từng đoạn", "Để mình |tìm.|", heard.toString());
+            eq("dòng chảy: lý do dừng", "tool_use", r.getString("stop_reason"));
+            eq("dòng chảy: chữ ký giữ nguyên", "abc", r.getJSONArray("content").getJSONObject(0).getString("signature"));
+            eq("dòng chảy: tham số công cụ", "giá vàng", r.getJSONArray("content").getJSONObject(2).getJSONObject("input").getString("query"));
+            eq("dòng chảy: token", "50/33", r.getJSONObject("usage").getInt("input_tokens") + "/" + r.getJSONObject("usage").getInt("output_tokens"));
+            boolean cut = false;
+            try { ClaudeStream.read(new java.io.ByteArrayInputStream(sse.substring(0, 600).getBytes("UTF-8")), null); } catch (Exception e) { cut = true; }
+            eq("dòng chảy: đứt giữa chừng thì báo lỗi", true, cut);
+        } catch (Exception e) { eq("dòng chảy Claude", null, e); }
         eq("bảng phím", "[164, 353]", ButtonReader.fromKeyLayout("key 353   PHICOMM_OK\nkey 28    ENTER\nkey 164 MEDIA_PLAY_PAUSE\n# key 9 HEADSETHOOK\n").toString());
         String ks = TroLyService.KEY_SERVICE;
         eq("bật trợ năng: chưa có", null, TroLyService.keyServiceCmds(null)[1]);

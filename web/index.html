@@ -636,6 +636,9 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     <div class="sw" style="border-top:0;padding-top:0"><span>Gọi “loa ơi” không cần bấm nút<small id="wakeSt">Tắt</small></span><label class="toggle"><input type="checkbox" id="wakeMode"><i></i></label></div>
     <label class="f">Cách nhận</label>
     <select id="wakeEngine"><option value="vosk">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value="xiaozhi">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value="groq">Gửi lên Groq — cần khóa Groq bên dưới</option></select>
+    <label class="f">Tốc độ phản hồi</label>
+    <select id="speed"><option value="ultra">Ultra — vừa dứt lời là trả lời</option><option value="balanced">Cân bằng — hay ngập ngừng thì chọn mục này</option><option value="careful">Từ tốn — chờ lâu, không bị cắt lời</option></select>
+    <small class="mute" id="latSt" style="display:block;margin-top:6px"></small>
     <label class="f">Từ đánh thức, cách nhau bởi dấu phẩy (từ tiếng Việt thông dụng, ví dụ: loa ơi, ơi loa)</label><input id="wakeWords">
     <label class="f">Độ nhạy: <b id="wakeConfV"></b></label>
     <div class="vol"><small class="mute">Dễ đánh thức</small><input id="wakeConf" type="range" min="0.30" max="0.90" step="0.05" oninput="drawConf()"><small class="mute">Khó nhầm</small></div>
@@ -1024,7 +1027,7 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth'];
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed'];
 var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -1573,6 +1576,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('wakeSt').textContent=j.wakeStatus&&j.wakeStatus!=='tắt'?'Trạng thái: '+j.wakeStatus:'Tắt';
   $('ledSt').textContent=j.led===false?'Loa chưa điều khiển được đèn (dịch vụ msgcenter) — vẫn chọn được, sẽ thử lại khi đổi':'Đổi là áp dụng ngay trên loa';
   $('scanBtn').textContent=j.ledScan?'Dừng dò':'Bắt đầu dò';$('scanNow').textContent=j.ledScan?'Đang hiện mã: '+j.ledScan:'';
+  $('latSt').textContent=j.latency?'Lần trả lời gần nhất: '+j.latency+'.':'';
   $('frontSt').textContent=j.btnRaw?'Nút đọc thẳng từ phần cứng — luôn chạy, kể cả khi app khác che':j.keySvc?'Nút bấm nhận qua dịch vụ trợ năng — chạy cả khi app khác che':j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
   if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('dlnaSt').textContent=j.dlna?'Đang bật — trong app nhạc có nút truyền, chọn tên loa':'Đang tắt';
   $('healthSt').textContent=j.health||'';

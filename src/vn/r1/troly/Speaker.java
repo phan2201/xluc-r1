@@ -106,15 +106,111 @@ public final class Speaker {
             final String p = parts.get(i);
             final int idx = i;
             files.add(dl.submit(new Callable<File>() {
-                @Override public File call() throws Exception { return fetchGoogle(p, idx); }
+                @Override public File call() throws Exception { return fetch(p, idx); }
             }));
         }
         for (Future<File> f : files) {
             if (stopFlag) break;
             File file = f.get(45, TimeUnit.SECONDS);
             playFile(file.getAbsolutePath());
-            file.delete();
+            drop(file);
         }
+    }
+
+    // ---- câu ngắn hay dùng ("Đã dừng.", "Âm lượng 50 phần trăm."): giữ file lại, lần sau đọc ngay khỏi tải
+    static final int CACHE_CHARS = 90, CACHE_FILES = 200;
+
+    private File cacheDir() { return new File(ctx.getFilesDir(), "tts"); }
+
+    File fetch(String text, int idx) throws Exception {
+        if (text.length() > CACHE_CHARS) return fetchGoogle(text, idx);
+        byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest(text.getBytes("UTF-8"));
+        StringBuilder n = new StringBuilder();
+        for (byte b : h) n.append(String.format("%02x", b & 0xff));
+        File dir = cacheDir(), f = new File(dir, n + ".mp3");
+        if (f.length() > 100) { f.setLastModified(System.currentTimeMillis()); return f; }
+        File t = fetchGoogle(text, idx);
+        dir.mkdirs();
+        File[] all = dir.listFiles();
+        if (all != null && all.length >= CACHE_FILES) {                 // đầy: bỏ câu lâu không dùng nhất
+            File old = all[0];
+            for (File x : all) if (x.lastModified() < old.lastModified()) old = x;
+            old.delete();
+        }
+        return t.renameTo(f) ? f : t;
+    }
+
+    private void drop(File f) { if (!cacheDir().equals(f.getParentFile())) f.delete(); }
+
+    /** Đọc câu trả lời ngay trong lúc nó còn đang được viết: đủ một câu là tải giọng đọc và phát, không chờ cả đoạn. */
+    final class Talk implements ClaudeStream.Sink {
+        private final StringBuilder pend = new StringBuilder();
+        private final java.util.concurrent.LinkedBlockingQueue<Object> q = new java.util.concurrent.LinkedBlockingQueue<>();
+        private final Object END = new Object();
+        private final Runnable onStart;
+        private Thread player;
+        private int count = 0;
+
+        Talk(Runnable onStart) { this.onStart = onStart; stopFlag = false; }
+
+        @Override public synchronized void text(String delta) {
+            pend.append(delta);
+            int cut;
+            while ((cut = sentenceEnd(pend, count == 0)) > 0) { String s = pend.substring(0, cut); pend.delete(0, cut); push(s); }
+        }
+
+        private void push(String raw) {
+            final String s = clean(raw);
+            if (s.isEmpty()) return;
+            final boolean sysTts = "system".equals(cfg.s("ttsMode")) && sysReady;
+            for (final String p : split(s, 180)) {
+                final int idx = 500 + count++;
+                q.add(sysTts ? p : new Object[]{p, dl.submit(new Callable<File>() { @Override public File call() throws Exception { return fetch(p, idx); } })});
+            }
+            if (player == null) { player = new Thread(new Runnable() { @Override public void run() { playLoop(); } }, "talk"); player.start(); }
+        }
+
+        @SuppressWarnings("unchecked") private void playLoop() {
+            boolean first = true;
+            try {
+                while (true) {
+                    Object o = q.take();
+                    if (o == END) return;
+                    if (stopFlag) continue;
+                    if (o instanceof String) { if (first) onStart.run(); first = false; saySystem((String) o); continue; }
+                    Object[] a = (Object[]) o;
+                    try {
+                        File f = ((Future<File>) a[1]).get(45, TimeUnit.SECONDS);
+                        if (first) onStart.run();
+                        first = false;
+                        if (!stopFlag) playFile(f.getAbsolutePath());
+                        drop(f);
+                    } catch (Exception e) { L.e("Google TTS lỗi", e); if (sysReady && !stopFlag) saySystem((String) a[0]); }
+                }
+            } catch (InterruptedException ignored) { }
+        }
+
+        /** Đã có câu nào được đọc / sắp đọc chưa. */
+        synchronized boolean any() { return count > 0; }
+
+        /** Đọc nốt phần còn lại, chờ đọc xong. */
+        void finish() {
+            synchronized (this) { push(pend.toString()); pend.setLength(0); q.add(END); }
+            Thread t = player;
+            if (t != null) try { t.join(300000); } catch (InterruptedException ignored) { }
+        }
+    }
+
+    /** Vị trí cắt sau câu đầu tiên đã trọn trong b (0 = chưa đủ). Câu mở đầu cắt sớm cho nhanh, câu sau gom dài hơn cho tự nhiên. */
+    static int sentenceEnd(CharSequence b, boolean first) {
+        int min = first ? 8 : 40;
+        for (int i = 0; i < b.length(); i++) {
+            char c = b.charAt(i);
+            if (c == '\n' && i + 1 >= min) return i + 1;
+            boolean end = ".!?…".indexOf(c) >= 0 || (first && i >= 45 && ",;:".indexOf(c) >= 0);
+            if (end && i + 1 >= min && i + 1 < b.length() && Character.isWhitespace(b.charAt(i + 1))) return i + 1;
+        }
+        return 0;
     }
 
     private static final String[] TTS_HOSTS = System.getProperty("r1.ttsHosts") != null   // đổi được khi kiểm thử

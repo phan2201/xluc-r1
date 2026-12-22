@@ -61,6 +61,7 @@ public final class Cfg {
         {"hostName", "xluc-r1"},        // tên mạng: http://xluc-r1.local:8080          // giữ màn hình app ở trên cùng để nhận nút bấm trên đầu loa
         {"micSource", "1"},             // 1 = MIC, 6 = VOICE_RECOGNITION, 7 = VOICE_COMMUNICATION
         {"sampleRate", "16000"},
+        {"speed", "ultra"},             // tốc độ phản hồi: ultra | balanced | careful (im bao lâu thì coi là nói xong)
         {"vadMin", "300"},              // ngưỡng năng lượng tối thiểu để coi là có tiếng nói
         {"radioUrl", ""},
         {"musicServer", ""},            // http://IP-máy-tính:8765 (tools/r1-music-server.py)

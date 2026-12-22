@@ -23,7 +23,10 @@ public final class WakeVosk {
      * @param phrases các cụm từ đánh thức (ví dụ "loa ơi"); từ không có trong mô hình sẽ bị bỏ qua
      * @param minConf độ chắc chắn tối thiểu 0..1 (cao = khó đánh thức nhầm hơn, nhưng phải nói rõ hơn)
      */
-    public WakeVosk(Model model, List<String> phrases, float minConf) throws java.io.IOException {
+    public WakeVosk(Model model, List<String> phrases, float minConf) throws java.io.IOException { this(model, phrases, minConf, false); }
+
+    /** strict = giữ cả các từ dễ lẫn làm từ nhiễu (khó đánh thức hơn): dùng lúc loa đang nói để không tự nghe nhầm giọng mình. */
+    WakeVosk(Model model, List<String> phrases, float minConf, boolean strict) throws java.io.IOException {
         StringBuilder g = new StringBuilder("[");
         for (String p : phrases) {
             String n = norm(p);
@@ -34,7 +37,7 @@ public final class WakeVosk {
         // Từ nhiễu: câu nói thường bị "ép" thành các từ này thay vì thành từ đánh thức (thử với mô hình thật:
         // không có từ nhiễu thì 4/6 câu thường bị nhận nhầm; có từ nhiễu thì 0/24). Bỏ các từ nghe giống "loa"/"ơi".
         for (String w : FILLER.split(" ")) {
-            if (w.isEmpty() || NEAR.contains(" " + w + " ") || inPhrases(w)) continue;
+            if (w.isEmpty() || NEAR.contains(" " + w + " ") || (!strict && LIKE.contains(" " + w + " ")) || inPhrases(w)) continue;
             g.append(jsonStr(w)).append(',');
         }
         g.append("\"[unk]\"]");
@@ -52,6 +55,18 @@ public final class WakeVosk {
         + "cám ơn cảm vâng dạ ừ à ạ nhé nha ô ôi a ừm kìa gà mèo chó nhà cửa xe đường nước cơm ăn uống ngủ học vui buồn tốt xấu nhỏ "
         + "to cao thấp mới cũ nhanh chậm nóng lạnh mưa nắng gió thời tiết tin tức hà nội sài gòn việt nam hai ba bốn sáu bảy tám chín";
     static final String NEAR = " là lại lá lo lời mười hơi tươi chơi vui lớn loại lắm la lòa ";
+
+    /**
+     * Từ mà mô hình hay nghe nhầm từ "loa ơi" thành (nhất là giọng trầm: "giờ người", "gòn người", "loa mưa"): để làm từ nhiễu thì chúng giành mất.
+     * Đo với mô hình thật, 32 mẫu gọi / 39 đoạn nói thường: bỏ nhóm này + ngưỡng 0,75 bắt được 13 (trước 5), nhận nhầm vẫn 5.
+     */
+    static final String LIKE = " người gòn gà giờ ngày gì cô chó của mưa mới dạ cửa vì thì khi thế nhà quá nào ";
+
+    /** Thanh "độ nhạy" 0,30–0,90 của người dùng -> ngưỡng thật cho bộ từ mới (mặc định 0,40 -> 0,75). */
+    static float effective(float conf) { return 0.6f + 0.375f * conf; }
+
+    /** Vừa có dấu hiệu giống từ đánh thức (kết quả tạm, chưa chắc): dùng để nối máy chủ trước cho nhanh. */
+    boolean maybe() { return matchPartial(rec.getPartialResult(), phrases) != null; }
 
     private boolean inPhrases(String w) {
         for (String[] p : phrases) for (String x : p) if (x.equals(w)) return true;

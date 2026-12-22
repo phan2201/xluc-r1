@@ -376,6 +376,8 @@ public class TroLyService extends Service {
 
     public void requestListen() {
         if (xiaozhi.isActive()) { xiaozhi.bargeIn(); return; }
+        wakeAt = System.currentTimeMillis();
+        if (isXiaozhiMode()) xiaozhi.preconnect();       // nối máy chủ song song với việc nhả / mở lại mic
         listenRequested = true;
         mic.abort = true;              // ngắt lượt chờ từ đánh thức hiện tại để nghe ngay
         synchronized (lock) { lock.notifyAll(); }
@@ -404,7 +406,7 @@ public class TroLyService extends Service {
                     player.duck(true);
                     speaker.wakeSound();
                 }
-                byte[] wav = mic.recordUtterance(manual ? 7000 : 15000, 900, 12000);
+                byte[] wav = mic.recordUtterance(manual ? 7000 : 15000, Vad.recordSilence(cfg.s("speed")), 12000);
                 if (wav == null) {
                     if (manual && !listenRequested) {
                         L.i("Không nghe thấy tiếng nói");
@@ -457,10 +459,14 @@ public class TroLyService extends Service {
         float conf = wakeConf();
         if (wake == null || !words.equals(wakeKey)) {
             if (wake != null) wake.close();
-            wake = new WakeVosk(vosk.model(), Arrays.asList(words.split(",")), conf);
+            if (wakeLive != null) wakeLive.close();
+            wake = new WakeVosk(vosk.model(), Arrays.asList(words.split(",")), WakeVosk.effective(conf));
+            wakeLive = new WakeVosk(vosk.model(), Arrays.asList(words.split(",")), conf, true);
             wakeKey = words;
         }
-        wake.setMinConf(conf);
+        wake.setMinConf(WakeVosk.effective(conf));
+        wakeLive.setMinConf(conf);
+        long preAt = 0;                                   // lúc nối trước máy chủ vì nghe giống từ đánh thức
         wake.reset();
         AudioRecord ar = mic.openAt(16000);
         if (ar == null) { wakeStatus = "không mở được mic"; Thread.sleep(3000); return false; }
@@ -477,7 +483,10 @@ public class TroLyService extends Service {
                 mic.lastLevel = Mic.rms(buf, n);
                 agc.process(buf, n);                       // nói nhỏ / đứng xa: tự tăng tiếng trước khi nhận dạng
                 String hit = wake.feed(buf, n);
-                if (hit != null) { L.i("Nghe thấy từ đánh thức: " + hit); return true; }
+                if (hit != null) { wakeAt = System.currentTimeMillis(); L.i("Nghe thấy từ đánh thức: " + hit); return true; }
+                long now = System.currentTimeMillis();
+                if (preAt == 0) { if (isXiaozhiMode() && wake.maybe() && xiaozhi.preconnect()) preAt = now; }
+                else if (now - preAt > 3000) { xiaozhi.cancelPreconnect(); if (now - preAt > 15000) preAt = 0; }   // nghe nhầm: bỏ, 15 giây sau mới nối trước lần nữa
             }
         } finally {
             try { ar.stop(); } catch (Exception ignored) { }
@@ -487,15 +496,18 @@ public class TroLyService extends Service {
     }
 
     private boolean liveWake = false;
+    private WakeVosk wakeLive;
+    volatile long wakeAt = 0;                             // lúc nhận ra "loa ơi" / bấm nút, để đo tốc độ phản hồi
+    volatile String latency = "";
 
     /** Trợ lý Xiaozhi đang nói mà người dùng gọi "loa ơi": true. Gọi từ luồng nghe mic (cùng luồng với vòng chờ từ đánh thức). */
     boolean heardWakeWhileSpeaking(short[] pcm, int n, int rate) {
-        if (rate != 16000 || wake == null || !cfg.b("wakeMode") || !useVosk()) return false;
+        if (rate != 16000 || wakeLive == null || !cfg.b("wakeMode") || !useVosk()) return false;
         try {
-            if (!liveWake) { wake.reset(); liveWake = true; }
-            String hit = wake.feedLive(pcm, n);
+            if (!liveWake) { wakeLive.reset(); liveWake = true; }
+            String hit = wakeLive.feedLive(pcm, n);
             if (hit == null) return false;
-            wake.reset();
+            wakeLive.reset();
             L.i("Đang nói thì nghe gọi: " + hit);
             return true;
         } catch (Throwable e) { L.i("Nghe từ đánh thức lúc đang nói: " + e); return false; }
@@ -680,6 +692,7 @@ public class TroLyService extends Service {
         cancelReply = false;
         lastQ = text;
         String answer = localCommand(text);
+        Speaker.Talk talk = null;
         if (answer == null && isXiaozhiMode()) {
             state = "đang hỏi Xiaozhi";
             String a = xiaozhi.runSession(text);      // máy chủ Xiaozhi tự đọc câu trả lời
@@ -691,7 +704,16 @@ public class TroLyService extends Service {
             state = "đang suy nghĩ";
             player.duck(true);
             try {
-                answer = "openai".equals(cfg.s("mode")) ? oa.ask(text) : claude.ask(text);
+                if ("openai".equals(cfg.s("mode"))) answer = oa.ask(text);
+                else {                                              // Claude viết tới đâu loa đọc tới đó
+                    final long t0 = System.currentTimeMillis();
+                    talk = speaker.new Talk(new Runnable() { @Override public void run() {
+                        state = "đang nói";
+                        latency = String.format(java.util.Locale.US, "%.1f giây từ lúc gửi câu hỏi", (System.currentTimeMillis() - t0) / 1000.0);
+                        L.i("Phản hồi: bắt đầu đọc sau " + latency);
+                    } });
+                    answer = claude.ask(text, talk);
+                }
             } catch (Exception e) {
                 L.e("Claude", e);
                 answer = "Xin lỗi, mình không kết nối được tới trợ lý. " + shortErr(e);
@@ -699,6 +721,14 @@ public class TroLyService extends Service {
         }
         lastA = answer;
         L.i("Trả lời: " + answer);
+        if (talk != null && talk.any()) {
+            if (cancelReply) speaker.stop();
+            if (answer.startsWith("Xin lỗi, mình không")) talk.text("\n" + answer);   // lỗi hoặc bị từ chối giữa chừng
+            talk.finish();
+            player.duck(false);
+            state = "sẵn sàng";
+            return answer;
+        }
         if (cancelReply) { L.i("Đã dừng: không đọc câu trả lời"); state = "sẵn sàng"; player.duck(false); return answer; }
         sayNow(answer);
         return answer;
@@ -1437,7 +1467,7 @@ public class TroLyService extends Service {
                 .put("wakeStatus", wakeStatusText())
                 .put("led", led.available)
                 .put("front", MainActivity.visible)
-                .put("keySvc", KeyService.running).put("btnRaw", btnReader.running)
+                .put("latency", latency).put("keySvc", KeyService.running).put("btnRaw", btnReader.running)
                 .put("host", mdns != null ? mdns.host() : "")
                 .put("micRate", mic.lastRate)
                 .put("micLevel", mic.lastLevel)

@@ -79,6 +79,9 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.12 → 2.14: `OtherApps` (pm hide/unhide app cài thêm khi người dùng bấm, `/api/otherapps`). Tự tắt trợ lý gốc (`stockLoop`) đã BỎ ở 2.14 theo yêu cầu người dùng; làm bằng `tools/windows/tat-tro-ly-goc.bat`.
   Đèn: ghi `/sys/class/leds/multi_leds0/led_color` dạng `7fff rrggbb` (mặt nạ 15 bóng + màu, cần root/selinux) — theo r1-helper, CHƯA dùng; có thể làm dải màu thật và độ sáng.
 - 2.13: `ButtonReader` + `KeyHelper` (app_process quyền shell, chạy tách, đọc /dev/input, báo về cổng nội bộ kèm token) thay cho `AdbLocal.stream`; `AdbLocal.connect` có khóa một-người-dùng + thử lại; `Root.shell` (không cần root) cho pm/settings.
+- 2.15 (tốc độ): `Vad` (ngưỡng thích nghi, `speed` ultra|balanced|careful); `Xiaozhi.preconnect/connectAsync` (mọi lần nối qua luồng `conn`), `drain()` phát nốt bộ đệm, `bufMs` tự dài khi đứt tiếng;
+  `WakeVosk.LIKE` + `effective()` (bộ từ nhạy), `wakeLive` (bộ từ chặt) lúc loa đang nói; `ClaudeStream` (SSE) + `Speaker.Talk` đọc theo câu; kho giọng đọc `files/tts`; `svc.latency`. AI kiểu OpenAI chưa đọc theo dòng chảy.
+  Đo từ đánh thức: `pip install vosk` + `vosk-model-small-vn-0.4` + Google TTS đổi cao độ bằng ffmpeg.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
