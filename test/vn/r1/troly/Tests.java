@@ -230,6 +230,28 @@ public class Tests {
             for (long t = 0; t < 10000; t += 100) rr.add(LedFx.rim("rainbowrim", true, "500", false, t, 3000));
             eq("viền cầu vồng chớp", 2, rr.size());
         }
+        try { // tiền Claude: giá, sang ngày / tháng mới, giới hạn, lưu file
+            org.json.JSONObject u = new org.json.JSONObject().put("input_tokens", 1000000).put("output_tokens", 1000000);
+            eq("giá Haiku 5.5", "0.600", String.format(java.util.Locale.US, "%.3f", ClaudeUsage.cost("claude-haiku-5-5", u)));
+            eq("giá Opus 5.6", "24.000", String.format(java.util.Locale.US, "%.3f", ClaudeUsage.cost("claude-opus-5-6", u)));
+            eq("giá lượt tìm trả phí", "0.030", String.format(java.util.Locale.US, "%.3f", ClaudeUsage.cost("claude-haiku-5-5",
+                    new org.json.JSONObject().put("server_tool_use", new org.json.JSONObject().put("web_search_requests", 3)))));
+            java.io.File f = java.io.File.createTempFile("usage", ".json"); f.delete();
+            java.util.TimeZone vn = java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh");
+            long t0 = 1798722000000L;                                       // 31/12/2026 20:00 giờ VN
+            ClaudeUsage c = new ClaudeUsage(f);
+            c.add("claude-haiku-5-5", u, t0 - 86400000L, vn);
+            c.add("claude-haiku-5-5", u, t0, vn);
+            c = new ClaudeUsage(f);                                          // mở lại app: đọc từ file
+            eq("còn dưới giới hạn ngày", null, c.blocked(1, 0, t0, vn));
+            eq("chạm giới hạn ngày", true, c.blocked(0.5, 0, t0, vn).contains("hôm nay"));
+            eq("chạm giới hạn tháng", true, c.blocked(1, 1.1, t0, vn).contains("tháng này"));
+            eq("sang năm mới đếm lại", null, c.blocked(0.5, 1.1, t0 + 5 * 3600000L, vn));
+            eq("không đặt giới hạn", null, c.blocked(0, 0, t0, vn));
+            eq("giới hạn dấu phẩy", 2.5, ClaudeUsage.limit("2,5"));
+            eq("giới hạn chữ lạ", 0.0, ClaudeUsage.limit("abc"));
+            f.delete();
+        } catch (Exception e) { eq("tiền Claude", null, e); }
         { // âm báo thức tự tạo: đủ dài, không câm
             for (short[] p : new short[][]{Speaker.digitalPcm(22050), Speaker.bellPcm(22050), Speaker.softPcm(22050)}) {
                 int mx = 0; for (short v : p) mx = Math.max(mx, Math.abs(v));

@@ -67,6 +67,9 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   (`seq`, `rim()` viền chớp theo hiệu ứng); `ledBright` (thử nghiệm: chỉnh /sys/class/leds/* bằng root, `/api/ledbright?action=probe`);
   âm báo thức `alarmSound` (chime|bell|digital|soft|custom; `Speaker.alarmSound`, file `alarm-custom` qua `/api/alarmupload`, `/api/alarmtest`).
 - 2.9: kính mờ `uiGlass` (off|medium|strong → `html[data-glass]`, khối CSS cuối `<style>` trong `@supports`, nền màu `#orbs`); ô con trong thẻ chỉ tô `--in`, đừng thêm `backdrop-filter` lồng nhau.
+  `Claude`: phần đầu (`buildHead`: system, tools, model) đóng băng tới khi đổi cài đặt / cuộc mới, chỉ NỐI THÊM `history` (khối thinking bị ràng buộc với phần đứng trước);
+  giờ nằm trong câu hỏi, không cho vào system. `claudeSearch` free = công cụ `web_search` tự chạy bằng `WebSearch` | anthropic. `ClaudeUsage` (`claude-usage.json`, bảng giá `MODELS`
+  — sửa giá thì sửa cả `CLM` trong index.html), giới hạn `claudeLimitDay/Month`, `/api/claudeusage`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

@@ -258,7 +258,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("ui"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.startsWith("ui"))) return false;
         }
         return true;
     }
@@ -493,6 +493,9 @@ public final class WebServer {
             }
             case "log": return null;
             case "ping": return ok();
+            case "claudeusage":                                    // token / tiền Claude đã dùng + bảng giá model
+                return svc.claude.usage.json(System.currentTimeMillis(), svc.claude.tz()).put("ok", true)
+                        .put("limitDay", svc.claude.dayLimit()).put("limitMonth", svc.claude.monthLimit());
             case "alarmtest": {                                    // nghe thử âm báo thức
                 new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(); } }, "alarm-test").start();
                 return ok().put("custom", svc.speaker.alarmFile().exists());

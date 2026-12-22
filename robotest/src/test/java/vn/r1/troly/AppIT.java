@@ -250,9 +250,13 @@ public class AppIT {
         assertEquals("claude-opus-5-5", b1.getString("model"));
         assertEquals("default", b1.getString("fallbacks"));
         assertEquals("low", b1.getJSONObject("output_config").getString("effort"));
-        assertEquals("web_search_20260318", b1.getJSONArray("tools").getJSONObject(0).getString("type"));
+        assertEquals("web_search", b1.getJSONArray("tools").getJSONObject(0).getString("name"));
+        assertTrue("mặc định loa tự tìm, không dùng loại tính phí", b1.getJSONArray("tools").getJSONObject(0).has("input_schema"));
         assertFalse(b1.has("temperature"));
-        assertEquals("Giá vàng Hà Nội", b1.getJSONArray("messages").getJSONObject(0).getString("content"));
+        JSONArray q1 = b1.getJSONArray("messages").getJSONObject(0).getJSONArray("content");
+        assertTrue(q1.getJSONObject(0).getString("text").startsWith("[Lúc hỏi: "));
+        assertEquals("Giá vàng Hà Nội", q1.getJSONObject(1).getString("text"));
+        assertFalse("giờ không được nằm trong lời dặn", b1.getString("system").matches("(?s).*\\d\\d:\\d\\d.*"));
         assertEquals(2, new JSONObject(reqs.get(1).getBody().clone().readUtf8()).getJSONArray("messages").length());
 
         assertEquals("Xin lỗi, mình không thể trả lời câu này.", post("/api/ask", "{\"text\":\"câu bị từ chối\"}").getString("answer"));
@@ -267,6 +271,55 @@ public class AppIT {
         RecordedRequest rh = seenPath("/v1/messages").get(0);
         assertNull(rh.getHeader("anthropic-beta"));
         assertFalse(new JSONObject(rh.getBody().clone().readUtf8()).has("fallbacks"));
+    }
+
+    /** Tìm web miễn phí qua công cụ, phần đầu cuộc trò chuyện không đổi, đếm tiền và chặn khi chạm giới hạn. */
+    @Test public void claudeFreeSearchKeepsPrefixAndStopsAtBudget() throws Exception {
+        final AtomicInteger n = new AtomicInteger();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().startsWith("/ddg")) return new MockResponse().setBody("<a class=\"result__a\" href=\"https://a.vn/\">Giá vàng hôm nay</a>"
+                            + "<a class=\"result__snippet\" href=\"x\">SJC 150 triệu</a>");
+                    if (!r.getPath().equals("/v1/messages")) return new MockResponse().setResponseCode(404);
+                    JSONObject u = new JSONObject().put("input_tokens", 100000).put("output_tokens", 10000);
+                    if (n.incrementAndGet() == 1) return json(new JSONObject().put("model", "claude-haiku-5-5").put("stop_reason", "tool_use").put("usage", u).put("content", new JSONArray()
+                            .put(new JSONObject().put("type", "thinking").put("thinking", "").put("signature", "sig"))
+                            .put(new JSONObject().put("type", "text").put("text", "Để mình tìm."))
+                            .put(new JSONObject().put("type", "tool_use").put("id", "t1").put("name", "web_search").put("input", new JSONObject().put("query", "giá vàng SJC")))));
+                    return json(new JSONObject().put("model", "claude-haiku-5-5").put("stop_reason", "end_turn").put("usage", u).put("content",
+                            new JSONArray().put(new JSONObject().put("type", "text").put("text", "SJC 150 triệu."))));
+                } catch (Exception e) { return new MockResponse().setResponseCode(500); }
+            }
+        };
+        start("mode", "claude", "claudeKey", "k", "claudeModel", "claude-haiku-5-5");
+        assertEquals("SJC 150 triệu.", post("/api/ask", "{\"text\":\"Vàng SJC bao nhiêu một lượng\"}").getString("answer"));
+        assertTrue(seenPath("/ddg").size() == 1);
+        post("/api/ask", "{\"text\":\"Thế còn vàng nhẫn thì sao\"}");
+        List<RecordedRequest> rs = seenPath("/v1/messages");
+        assertEquals(3, rs.size());
+        JSONObject a = new JSONObject(rs.get(0).getBody().clone().readUtf8()), b = new JSONObject(rs.get(1).getBody().clone().readUtf8()),
+                c = new JSONObject(rs.get(2).getBody().clone().readUtf8());
+        for (String k : new String[]{"system", "tools", "model", "output_config"}) {
+            assertEquals(k, a.get(k).toString(), b.get(k).toString());
+            assertEquals(k, a.get(k).toString(), c.get(k).toString());
+        }
+        JSONArray mb = b.getJSONArray("messages"), mc = c.getJSONArray("messages");
+        assertEquals("sig", mb.getJSONObject(1).getJSONArray("content").getJSONObject(0).getString("signature"));
+        JSONObject tr = mb.getJSONObject(2).getJSONArray("content").getJSONObject(0);
+        assertEquals("t1", tr.getString("tool_use_id"));
+        assertTrue(tr.getString("content").contains("SJC 150 triệu"));
+        assertEquals(5, mc.length());                                                    // chỉ nối thêm, không sửa câu trước
+        for (int i = 0; i < mb.length(); i++) assertEquals(mb.get(i).toString(), mc.get(i).toString());
+
+        JSONObject us = get("/api/claudeusage");                                         // 3 lần gọi × (0,01 + 0,005) $
+        assertEquals(0.045, us.getJSONObject("day").getDouble("usd"), 1e-9);
+        assertEquals(2, us.getJSONObject("month").getInt("asks"));
+        post("/api/config", "{\"claudeLimitDay\":\"0,04\"}");
+        assertTrue(post("/api/ask", "{\"text\":\"Kể thêm về chuyện đó\"}").getString("answer").contains("hết số tiền Claude"));
+        assertEquals("chạm giới hạn thì không gọi API", 3, seenPath("/v1/messages").size());
+        post("/api/config", "{\"claudeLimitDay\":\"0\"}");
+        assertEquals("SJC 150 triệu.", post("/api/ask", "{\"text\":\"Kể thêm về chuyện đó\"}").getString("answer"));
     }
 
     @Test public void claudeMissingKeyAndBadKeyGiveClearAnswer() throws Exception {

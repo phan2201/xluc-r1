@@ -93,7 +93,7 @@ public class TroLyService extends Service {
         }
         mic = new Mic(cfg);
         stt = new Stt(cfg);
-        claude = new Claude(cfg);
+        claude = new Claude(cfg, new java.io.File(getFilesDir(), "claude-usage.json"));
         oa = new OpenAiChat(cfg);
         speaker = new Speaker(this, cfg);
         music = new Music(cfg);
@@ -663,6 +663,7 @@ public class TroLyService extends Service {
 
     private static String shortErr(Exception e) {
         String m = String.valueOf(e.getMessage());
+        if (Claude.noMoney(m)) return "Tài khoản Claude đã hết tiền, hãy nạp thêm.";
         if (m.contains("401")) return "Khóa API không đúng.";
         if (m.contains("429")) return "Hết hạn mức, thử lại sau.";
         if (m.contains("Chưa nhập")) return m + ".";

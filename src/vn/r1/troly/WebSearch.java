@@ -10,7 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Tìm trên mạng cho chế độ AI miễn phí (Claude và Xiaozhi tự tìm được): DuckDuckGo, không được thì Wikipedia tiếng Việt.
+ * Tìm trên mạng cho chế độ AI miễn phí và Claude (Xiaozhi tự tìm được): DuckDuckGo, không được thì Wikipedia tiếng Việt.
  * Không cần khóa API.
  */
 public final class WebSearch {

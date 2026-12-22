@@ -3,12 +3,17 @@
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
 (hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.9.
 
-### Bản 2.9 — giao diện kính mờ
+### Bản 2.9 — giao diện kính mờ, Claude tiết kiệm hơn
 
 - **Hiệu ứng kính mờ** cho toàn bộ trang điều khiển: thẻ, thanh đầu trang, thanh “đang phát” trong suốt và làm mờ nền phía sau;
   thanh thẻ dưới cùng nổi, bo tròn; nền có các mảng màu chuyển động chậm theo màu chủ đạo.
 - Chọn **Tắt / Vừa / Mạnh** ở Cài đặt → Giao diện → Hiệu ứng kính mờ (lưu trên loa). Dùng được cùng hình nền và trang trí theo mùa,
   cả nền sáng và tối. Trình duyệt cũ không làm mờ được thì tự dùng giao diện thường.
+
+- **Claude nhớ câu trước tốt hơn**: giờ hiện tại gửi kèm từng câu hỏi thay vì sửa lời dặn mỗi phút (dễ làm máy chủ báo lỗi và loa quên cuộc trò chuyện).
+- **Claude tìm web miễn phí**: loa tự tìm bằng DuckDuckGo; vẫn chọn được công cụ tìm của Anthropic (0,01 $ mỗi lượt).
+- **Tiền Claude đã dùng** hôm nay và tháng này, đặt **giới hạn** theo ngày / tháng; chạm mức thì loa báo và thôi hỏi Claude. Số tiền là ước tính theo giá niêm yết.
+- **Chọn model Claude từ danh sách** kèm giá (Haiku, Sonnet, Opus, Fable), vẫn tự gõ được model khác.
 
 ### Bản 2.8 — đèn và báo thức
 

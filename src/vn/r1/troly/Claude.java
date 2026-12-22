@@ -4,6 +4,7 @@ import java.net.HttpURLConnection;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -14,37 +15,67 @@ import org.json.JSONObject;
 public final class Claude {
     // Có thể đổi bằng system property khi chạy kiểm thử (máy chủ giả); trên loa luôn là địa chỉ thật
     private static final String URL = System.getProperty("r1.claudeUrl", "https://api.anthropic.com/v1/messages");
+    private static final int MAX_SEARCH = 3;                        // số lượt tìm tối đa mỗi câu hỏi
     private final Cfg cfg;
+    final ClaudeUsage usage;
     private JSONArray history = new JSONArray();
     private long lastUse = 0;
+    /**
+     * Phần đầu của cuộc trò chuyện (model, lời dặn, công cụ) giữ nguyên từng chữ tới khi bắt đầu cuộc mới: khối "thinking" Claude trả về
+     * chỉ dùng lại được khi mọi thứ đứng trước nó không đổi, đổi là máy chủ có thể báo lỗi 400 và loa quên hết câu trước.
+     * Vì vậy giờ hiện tại đi kèm từng câu hỏi, không nằm trong lời dặn.
+     */
+    private JSONObject head = null;
+    private String headKey = "";
 
-    public Claude(Cfg cfg) { this.cfg = cfg; }
+    public Claude(Cfg cfg, java.io.File usageFile) { this.cfg = cfg; this.usage = new ClaudeUsage(usageFile); }
 
-    public synchronized void reset() { history = new JSONArray(); }
+    public synchronized void reset() { history = new JSONArray(); head = null; }
+
+    TimeZone tz() {
+        String id = cfg.s("timeZone").trim();
+        return TimeZone.getTimeZone(id.isEmpty() ? "Asia/Ho_Chi_Minh" : id);
+    }
+
+    double dayLimit() { return ClaudeUsage.limit(cfg.s("claudeLimitDay")); }
+    double monthLimit() { return ClaudeUsage.limit(cfg.s("claudeLimitMonth")); }
 
     public synchronized String ask(String text) throws Exception {
         if (cfg.s("claudeKey").isEmpty()) throw new Exception("Chưa nhập khóa API Claude");
-        // Cuộc hội thoại mới sau 5 phút im lặng hoặc khi quá dài (chỉ nối thêm hoặc làm mới, không cắt giữa chừng).
-        if (System.currentTimeMillis() - lastUse > 5 * 60 * 1000 || history.length() > 24) reset();
+        String stop = usage.blocked(dayLimit(), monthLimit(), System.currentTimeMillis(), tz());
+        if (stop != null) { L.i("Claude: đã chạm giới hạn tiền, không gửi câu hỏi"); return stop; }
+        // Cuộc hội thoại mới sau 5 phút im lặng, khi quá dài hoặc khi đổi cài đặt (chỉ nối thêm hoặc làm mới, không cắt giữa chừng).
+        if (System.currentTimeMillis() - lastUse > 5 * 60 * 1000 || history.length() > 24 || !headKey.equals(headKey())) reset();
         lastUse = System.currentTimeMillis();
+        String a;
         try {
-            return askOnce(text);
+            a = askOnce(text);
         } catch (BadRequest e) {
-            if (history.length() == 0) throw e;
+            if (history.length() == 0 || noMoney(e.getMessage())) throw e;
             L.i("Claude báo lỗi 400, làm mới hội thoại và thử lại");
             reset();
-            return askOnce(text);
+            a = askOnce(text);
         }
+        lastUse = System.currentTimeMillis();
+        usage.asked(lastUse, tz());
+        return a;
     }
+
+    static boolean noMoney(String err) { return err != null && err.toLowerCase(Locale.US).contains("credit balance"); }
 
     private static final class BadRequest extends Exception { BadRequest(String m) { super(m); } }
 
     private String askOnce(String text) throws Exception {
         int base = history.length();
-        history.put(new JSONObject().put("role", "user").put("content", text));
+        SimpleDateFormat f = new SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", new Locale("vi", "VN"));
+        f.setTimeZone(tz());
+        history.put(new JSONObject().put("role", "user").put("content", new JSONArray()
+                .put(new JSONObject().put("type", "text").put("text", "[Lúc hỏi: " + f.format(new Date()) + "]"))
+                .put(new JSONObject().put("type", "text").put("text", text))));
         try {
             StringBuilder answer = new StringBuilder();
-            for (int round = 0; round < 4; round++) {
+            int searches = 0;
+            for (int round = 0; ; round++) {
                 JSONObject resp = call();
                 String stop = resp.optString("stop_reason");
                 JSONArray content = resp.optJSONArray("content");
@@ -55,11 +86,30 @@ public final class Claude {
                 }
                 // Nối nguyên văn nội dung trả về (kể cả thinking / kết quả tìm kiếm) vào lịch sử.
                 history.put(new JSONObject().put("role", "assistant").put("content", content));
+                boolean toolStop = "tool_use".equals(stop);
+                JSONArray results = new JSONArray();
+                boolean dangling = false;                                 // có lệnh gọi công cụ mà không trả kết quả
+                StringBuilder said = new StringBuilder();
                 for (int i = 0; i < content.length(); i++) {
                     JSONObject blk = content.getJSONObject(i);
-                    if ("text".equals(blk.optString("type"))) answer.append(blk.optString("text"));
+                    if ("text".equals(blk.optString("type"))) said.append(blk.optString("text"));
+                    if (!"tool_use".equals(blk.optString("type"))) continue;
+                    if (!toolStop) { dangling = true; continue; }
+                    JSONObject in = blk.optJSONObject("input");
+                    String q = in == null ? "" : in.optString("query").trim(), res;
+                    if (q.isEmpty()) q = text;
+                    if (searches++ >= MAX_SEARCH) res = "Đã hết lượt tìm cho câu này. Hãy trả lời bằng thông tin đang có.";
+                    else { L.i("Tìm trên mạng: " + q); res = WebSearch.asText(WebSearch.search(q, 5)); }
+                    results.put(new JSONObject().put("type", "tool_result").put("tool_use_id", blk.optString("id")).put("content", res));
                 }
-                if (!"pause_turn".equals(stop)) break;   // tìm kiếm web còn dở: gửi lại để Claude làm tiếp
+                if (!toolStop) answer.append(said);                       // câu dẫn kiểu "để mình tìm" không đọc lại
+                if (results.length() > 0 && round < MAX_SEARCH + 2) {
+                    history.put(new JSONObject().put("role", "user").put("content", results));
+                    continue;
+                }
+                if ("pause_turn".equals(stop) && round < 4) continue;     // tìm kiếm web còn dở: gửi lại để Claude làm tiếp
+                if (toolStop || dangling) rollback(base);                 // không để lịch sử có lệnh gọi thiếu kết quả
+                break;
             }
             String a = answer.toString().trim();
             return a.isEmpty() ? "Mình chưa có câu trả lời." : a;
@@ -73,33 +123,61 @@ public final class Claude {
         while (history.length() > len) history.remove(history.length() - 1);
     }
 
-    private JSONObject call() throws Exception {
-        String now = new SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", new Locale("vi", "VN")).format(new Date());
-        JSONObject body = new JSONObject();
-        body.put("model", cfg.s("claudeModel"));
-        body.put("max_tokens", 4096);
-        body.put("system", cfg.s("systemPrompt") + "\n\nThời gian hiện tại ở Việt Nam: " + now + ".");
-        body.put("messages", history);
-        body.put("output_config", new JSONObject().put("effort", cfg.s("effort")));
-        String model = cfg.s("claudeModel");
-        // Dự phòng khi bị bộ lọc an toàn từ chối: chỉ các model hỗ trợ mới gửi tham số này
-        boolean fallbacks = model.startsWith("claude-opus-5") || model.startsWith("claude-fable-5")
-                || model.startsWith("claude-mythos-5") || model.startsWith("claude-sonnet-5-5");
-        if (fallbacks) body.put("fallbacks", "default");
+    private String headKey() {
+        return cfg.s("claudeModel") + "|" + cfg.s("effort") + "|" + cfg.s("webSearch") + "|" + cfg.s("claudeSearch") + "|" + cfg.s("systemPrompt")
+                + "|" + cfg.s("claudeKey").hashCode();
+    }
+
+    /** Dự phòng khi bị bộ lọc an toàn từ chối: chỉ các model hỗ trợ mới gửi tham số này. */
+    static boolean fallbacks(String model) {
+        return model.startsWith("claude-opus-5") || model.startsWith("claude-fable-5") || model.startsWith("claude-mythos-5")
+                || model.startsWith("claude-sonnet-5-5") || model.startsWith("claude-sonnet-5-6");
+    }
+
+    private JSONObject buildHead() throws Exception {
+        String model = cfg.s("claudeModel").trim();
+        JSONObject b = new JSONObject();
+        b.put("model", model);
+        b.put("max_tokens", 4096);
+        b.put("system", cfg.s("systemPrompt") + "\n\nMỗi câu hỏi có kèm giờ Việt Nam lúc hỏi trong dấu ngoặc vuông để bạn biết ngày giờ; đừng đọc phần đó ra.");
+        if (!model.startsWith("claude-haiku-4") && !model.startsWith("claude-sonnet-4-5"))   // model cũ báo lỗi nếu có effort
+            b.put("output_config", new JSONObject().put("effort", cfg.s("effort")));
+        if (fallbacks(model)) b.put("fallbacks", "default");
         if (cfg.b("webSearch")) {
-            body.put("tools", new JSONArray().put(new JSONObject()
-                    .put("type", "web_search_20260318").put("name", "web_search").put("max_uses", 3)
-                    .put("user_location", new JSONObject().put("type", "approximate").put("country", "VN")
-                            .put("timezone", "Asia/Ho_Chi_Minh"))));
+            JSONObject t;
+            if ("anthropic".equals(cfg.s("claudeSearch"))) {
+                t = new JSONObject().put("type", "web_search_20260318").put("name", "web_search").put("max_uses", MAX_SEARCH)
+                        .put("user_location", new JSONObject().put("type", "approximate").put("country", "VN")
+                                .put("timezone", "Asia/Ho_Chi_Minh"));
+            } else {                                                      // loa tự tìm bằng DuckDuckGo: không mất phí mỗi lượt
+                t = new JSONObject().put("name", "web_search")
+                        .put("description", "Tìm thông tin trên Internet: tin tức, sự kiện mới, giá cả, kết quả thể thao, lịch chiếu, thông tin "
+                                + "về người / nơi chốn / sản phẩm. Dùng khi câu hỏi cần thông tin mới hoặc bạn không chắc chắn; "
+                                + "câu trò chuyện hay kiến thức phổ thông thì trả lời luôn. Trả về tiêu đề và đoạn trích của vài trang.")
+                        .put("input_schema", new JSONObject().put("type", "object")
+                                .put("properties", new JSONObject().put("query", new JSONObject().put("type", "string")
+                                        .put("description", "Từ khóa tìm kiếm, nên bằng tiếng Việt")))
+                                .put("required", new JSONArray().put("query")));
+            }
+            b.put("tools", new JSONArray().put(t));
         }
+        return b;
+    }
+
+    private JSONObject call() throws Exception {
+        if (head == null) { head = buildHead(); headKey = headKey(); }
+        String model = head.getString("model");
+        JSONObject body = new JSONObject(head.toString()).put("messages", history);
         HttpURLConnection c = Net.open(URL, "POST");
         c.setRequestProperty("x-api-key", cfg.s("claudeKey"));
         c.setRequestProperty("anthropic-version", "2026-10-21");
-        if (fallbacks) c.setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01");
+        if (fallbacks(model)) c.setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01");
         c.setRequestProperty("content-type", "application/json");
         Net.Resp r = Net.send(c, body.toString().getBytes("UTF-8"));
         if (r.code == 400) throw new BadRequest("Claude lỗi 400: " + r.text());
         if (r.code != 200) throw new Exception("Claude lỗi " + r.code + ": " + r.text());
-        return new JSONObject(r.text());
+        JSONObject resp = new JSONObject(r.text());
+        usage.add(resp.optString("model", model), resp.optJSONObject("usage"), System.currentTimeMillis(), tz());
+        return resp;
     }
 }

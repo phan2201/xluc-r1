@@ -563,10 +563,16 @@ html[data-glass] .tab{animation-name:slide}
   </div>
   <div class="card" data-mode="claude">
     <h3>Claude</h3>
-    <label class="f">Khóa API (console.anthropic.com)</label><input id="claudeKey" type="password" autocomplete="off">
-    <label class="f">Model</label><input id="claudeModel">
+    <div id="clUse"></div>
+    <label class="f">Khóa API (tạo và nạp tiền ở platform.claude.com)</label><input id="claudeKey" type="password" autocomplete="off">
+    <label class="f">Model (giá mỗi 1 triệu token đọc vào / trả lời)</label>
+    <select id="claudeModel" onchange="clModel(this)"></select>
     <label class="f">Mức suy nghĩ</label><select id="effort"><option value="low">Thấp — trả lời nhanh</option><option value="medium">Vừa</option><option value="high">Cao — kỹ hơn, chậm hơn</option></select>
-    <details style="margin-top:6px"><summary class="mute small" style="cursor:pointer">Lời dặn trợ lý (nâng cao)</summary>
+    <label class="f">Tìm trên mạng bằng</label><select id="claudeSearch"><option value="free">DuckDuckGo — miễn phí</option><option value="anthropic">Anthropic — kỹ hơn, 0,01 $ mỗi lượt tìm</option></select>
+    <div class="row" style="margin-top:4px;flex-wrap:nowrap"><div style="flex:1;min-width:0"><label class="f" style="margin-top:10px">Giới hạn mỗi ngày ($)</label><input id="claudeLimitDay" inputmode="decimal" placeholder="0"></div>
+      <div style="flex:1;min-width:0"><label class="f" style="margin-top:10px">Giới hạn mỗi tháng ($)</label><input id="claudeLimitMonth" inputmode="decimal" placeholder="0"></div></div>
+    <small class="mute" style="display:block;margin-top:6px">0 là không giới hạn. Chạm mức thì loa báo và thôi hỏi Claude; nhạc, báo thức, đèn vẫn dùng bình thường.</small>
+    <details style="margin-top:10px"><summary class="mute small" style="cursor:pointer">Lời dặn trợ lý (nâng cao)</summary>
       <label class="f">Để trống để dùng mặc định</label><textarea id="systemPrompt"></textarea></details>
   </div>
   </div></details>
@@ -951,7 +957,7 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain','ledBright','alarmSound'];
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth'];
 var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
@@ -964,7 +970,7 @@ function api(n,b,get){
     .then(function(r){return r.json()})
     .then(function(j){if(j.ok===false&&j.error)toast(j.error,true);return j})
     .catch(function(){toast('Không kết nối được với loa',true);return{ok:false}})}
-function go(t,anchor){tab=t;if(t==='set'){api('update',{},true).then(drawOta);eqLoad()}
+function go(t,anchor){tab=t;if(t==='set'){api('update',{},true).then(drawOta);eqLoad();clUse()}
   ['home','music','set','log'].forEach(function(k){$('tab-'+k).classList.toggle('on',k===t)});
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
   if(t==='log'){log();errs()}
@@ -1374,19 +1380,37 @@ function buildLed(){$('ledRows').innerHTML=LEDROWS.map(function(r){return'<label
 buildLed();
 function fill(j){CFG=j;F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
+  if(k==='claudeModel'){clFill(j[k]);return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
   $('nightVolMaxV').textContent=$('nightVolMax').value+'%';$('eqBassV').textContent=Math.round($('eqBass').value/10)+'%';
   accApply(j.uiAccent||'violet');glassApply(j.uiGlass);$('ledBrightV').textContent=($('ledBright').value||100)+'%';thmApply();bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
   $('alarmVolV').textContent=+$('alarmVol').value?$('alarmVol').value+'%':'theo âm lượng hiện tại';
-  drawModes();drawConf();drawLed();setDirty(false)}
+  drawModes();drawConf();drawLed();setDirty(false);clUse()}
 function collect(){var o={};F.forEach(function(k){
   if(k==='mode'){var r=document.querySelector('input[name=mode]:checked');if(r)o.mode=r.value;return}
   var e=$(k);if(!e)return;o[k]=BOOL[k]?(e.checked?'true':'false'):e.value.trim()});return o}
 function drawModes(){var m=(document.querySelector('input[name=mode]:checked')||{}).value;
   document.querySelectorAll('.mode').forEach(function(l){l.classList.toggle('sel',l.querySelector('input').checked)});
   document.querySelectorAll('[data-mode]').forEach(function(c){c.classList.toggle('hidden',c.dataset.mode.split(' ').indexOf(m)<0)});
-  $('wsHint').textContent=m==='claude'?'Hỏi tin mới, giá cả… Claude tự tìm trên mạng (tính thêm phí theo lượt tìm)':'Hỏi tin mới, giá cả, kết quả bóng đá… trợ lý tự tìm trên mạng (DuckDuckGo, miễn phí). Cần model biết gọi công cụ, ví dụ gpt-oss, llama 3.3'}
+  $('wsHint').textContent=m==='claude'?'Hỏi tin mới, giá cả, kết quả bóng đá… Claude tự tìm trên mạng rồi trả lời':'Hỏi tin mới, giá cả, kết quả bóng đá… trợ lý tự tìm trên mạng (DuckDuckGo, miễn phí). Cần model biết gọi công cụ, ví dụ gpt-oss, llama 3.3'}
 function setDirty(d){dirty=d}
+
+/* ---------- Claude: chọn model, tiền đã dùng ---------- */
+var CLM=[{id:'claude-haiku-5-5',name:'Haiku 5.5 · rẻ nhất',in:.1,out:.5},{id:'claude-sonnet-5-6',name:'Sonnet 5.6',in:2,out:10},{id:'claude-opus-5-5',name:'Opus 5.5',in:4,out:20},
+  {id:'claude-opus-5-6',name:'Opus 5.6',in:4,out:20},{id:'claude-fable-5-2',name:'Fable 5.2 · đắt nhất',in:8,out:40}];
+function vnNum(x,d){return Number(x||0).toFixed(d).replace('.',',')}
+function clFill(cur){var e=$('claudeModel'),known=CLM.some(function(m){return m.id===cur});
+  e.innerHTML=CLM.map(function(m){return'<option value="'+m.id+'">'+esc(m.name)+' · '+String(m.in).replace('.',',')+' / '+String(m.out).replace('.',',')+' $</option>'}).join('')+
+    (cur&&!known?'<option value="'+esc(cur)+'">'+esc(cur)+'</option>':'')+'<option value="?">Model khác (tự gõ)…</option>';e.value=cur||'claude-opus-5-5'}
+function clModel(e){if(e.value!=='?')return;var m=(prompt('Tên model, ví dụ claude-haiku-5-5')||'').trim();clFill(m||CFG.claudeModel)}
+function usd(x){x=+x||0;return x===0?'0 $':x<.01?'dưới 0,01 $':vnNum(x,2)+' $'}
+function clBar(t,o,lim){var u=+o.usd||0,p=lim>0?Math.min(100,u/lim*100):0;
+  return'<div style="margin:0 0 10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+t+'</b><span><b>'+usd(u)+'</b>'+(lim>0?' <span class="mute">/ '+vnNum(lim,2)+' $</span>':'')+'</span></div>'+
+    (lim>0?'<div class="pbar" style="margin:6px 0"><i style="width:'+p+'%'+(p>=100?';background:var(--bad)':p>=80?';background:var(--warn)':'')+'"></i></div>':'')+
+    '<small class="mute">'+(o.asks||0)+' câu hỏi · '+Number((o.in||0)+(o.out||0)).toLocaleString('vi-VN')+' token'+(o.searches?' · '+o.searches+' lượt tìm trả phí':'')+'</small></div>'}
+function clUse(){if(!CFG||CFG.mode!=='claude')return;api('claudeusage',{},true).then(function(j){if(!j||!j.day)return;
+  $('clUse').innerHTML=clBar('Hôm nay',j.day,j.limitDay)+clBar('Tháng này',j.month,j.limitMonth)+'<small class="mute" style="display:block">Loa tự ước tính theo giá niêm yết, tính từ bản 2.9. Số chính xác xem ở platform.claude.com.</small>'})}
+setInterval(function(){if($('tab-set').classList.contains('on')&&!document.hidden)clUse()},15000);
 /* Tự lưu: chỉ gửi các cài đặt vừa đổi (đèn, chế độ phát... áp dụng ngay, không nối lại Xiaozhi) */
 var saveT=null;
 function saveSoon(ms){clearTimeout(saveT);saveT=setTimeout(autosave,ms)}
@@ -1394,7 +1418,7 @@ function autosave(){var o=collect(),d={},n=0;for(var k in o){if(String(o[k])!==S
   if(!n)return;$('dirty').textContent='Đang lưu…';
   api('config',d).then(function(j){if(j.ok===false){$('dirty').textContent='Chưa lưu được — '+(j.error||'thử lại');return}
     for(var k in j)CFG[k]=j[k];for(var k2 in d){var e=$(k2);if(e&&/Key$/.test(k2)&&document.activeElement!==e)e.value=j[k2]}
-    var t=new Date();$('dirty').textContent='Đã lưu lúc '+t.toTimeString().slice(0,5)+' ✓';drawModes();st()})}
+    var t=new Date();$('dirty').textContent='Đã lưu lúc '+t.toTimeString().slice(0,5)+' ✓';drawModes();st();clUse()})}
 function drawOta(j){if(!j||j.ok===false)return;$('otaCur').textContent=j.current||'?';
   $('otaNew').textContent=j.latest?j.latest+(j.newer?' (mới hơn)':''):'chưa kiểm tra';
   $('otaSt').textContent=(j.status||'')+(j.notes&&j.newer?' — '+j.notes:'');$('otaBtn').disabled=!j.newer||j.working;

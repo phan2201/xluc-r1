@@ -26,6 +26,9 @@ public final class Cfg {
         {"claudeModel", "claude-opus-5-5"},
         {"effort", "low"},
         {"webSearch", "true"},
+        {"claudeSearch", "free"},       // Claude tìm web: free = DuckDuckGo trên loa | anthropic = của Anthropic (0,01 $ / lượt)
+        {"claudeLimitDay", "0"},        // giới hạn tiền Claude mỗi ngày / tháng ($), 0 = không giới hạn
+        {"claudeLimitMonth", "0"},
         {"systemPrompt", DEFAULT_SYSTEM},
         {"sttUrl", "https://api.groq.com/openai/v1/audio/transcriptions"},
         {"sttKey", ""},
