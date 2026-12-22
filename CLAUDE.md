@@ -91,7 +91,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   (trap ở shell NGOÀI, trước `&`), rồi đọc log tới khi có `Success`/`Failure`. Không coi hết giờ/rỗng là thành công (lỗi ≤ 2.0).
 - `am force-stop` làm app KHÔNG tự chạy lại, kể cả sau khi bật lại loa: tắt app từ ngoài thì phải `am start` lại trong mọi trường hợp (file .bat đầu tiên của 2.13 thiếu bước này).
   `tools/windows/cap-nhat-xluc.bat` tự nói giao thức ADB bằng PowerShell; thử trên Linux bằng `pwsh` với biến `XLUC_IP/WEB/ADBPORT/JSON`.
-- **adbd của Android 5.1 chỉ nhận MỘT kết nối**: giữ ADB lâu là hỏng tự cập nhật, Root.run và adb từ máy tính (lỗi 2.11–2.12). Dùng xong đóng ngay. Thử: chạy `adbd` lấy từ ramdisk ảnh
+- **adbd của Android 5.1 chỉ nhận MỘT kết nối**: giữ ADB lâu là hỏng tự cập nhật, Root.run và adb từ máy tính (lỗi 2.11–2.12). Dùng xong đóng ngay. Mỗi kết nối bị từ chối còn làm adbd rò 1 fd vĩnh viễn: thử nối dồn dập vài trăm lần là ADB kẹt (nối được nhưng từ chối `shell:`), phải rút điện. Thử: chạy `adbd` lấy từ ramdisk ảnh
   `x86-22` (vá chuỗi `ro.kernel.qemu` để nó mở TCP 5555) ngay trong máy ảo; máy ảo đặt `dalvik.vm.dex2oat-filter=interpret-only` cho cài nhanh.
 - `build.sh` thiếu `keystore.jks` thì TỰ TẠO khóa mới (sai khóa): build thử xong phải xóa, đừng phát hành bằng nó.
 - Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate, weatherCity, timeZone, night*, dlna*, bt*, ha*, mqtt*, resumeOnBoot, newsRss, watchdog, eq*, endSound, updateChannel, alarmVol, bg*) không được nối lại Xiaozhi (`WebServer.quickOnly`).

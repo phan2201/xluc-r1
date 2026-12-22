@@ -9,6 +9,7 @@ exit /b
 # Cai ban XLUC R1 moi nhat len loa tu may tinh Windows, giu nguyen cai dat tren loa. Khong can adb, khong can rut dien.
 # Ban 2.11 va 2.12 giu ket noi ADB (Android 5.1 chi nhan MOT ket noi) nen loa khong tu cap nhat duoc.
 # Cach lam: neu app dang giu ADB thi lam trang dieu khien ban ron ~2 phut -> tinh nang "tu phuc hoi" mo lai app sau 3 giay -> noi vao luc do.
+# KHONG thu noi don dap: moi lan bi tu choi, adbd cua Android 5.1 ro mot tai nguyen, vai tram lan la ADB cua loa ket toi khi rut dien.
 # Noi duoc roi thi lam het (dung app, chep file, cai, mo lai app) trong DUNG MOT ket noi; hong o dau cung mo lai app.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -122,6 +123,29 @@ function KeepBusy($ip) {
     try { $g = [Text.Encoding]::ASCII.GetBytes("GET / HTTP/1.1`r`n"); $c.GetStream().Write($g, 0, $g.Length); [void]$Busy.Add($c) } catch { $c.Close(); break }
   }
 }
+# App tren loa vua tat? (loa dong cung luc nhieu ket noi dang giu)
+function AppDied {
+  $dead = 0
+  foreach ($c in $Busy) { try { if ($c.Client.Poll(0, [Net.Sockets.SelectMode]::SelectRead) -and $c.Client.Available -eq 0) { $dead++ } } catch { $dead++ } }
+  return $dead -ge 6
+}
+function FindWeb($ip) {
+  foreach ($p in @($WebPort, 8081, 8088, 8090)) {
+    try { $q = Invoke-RestMethod -Uri "http://${ip}:$p/api/update" -Method Post -Body '{}' -ContentType 'application/json' -TimeoutSec 6; if ($q.current) { $script:WebPort = $p; return $q } } catch { }
+  }
+  return $null
+}
+function Alive($ip) { try { return (New-Object Net.NetworkInformation.Ping).Send($ip, 1000).Status -eq 'Success' } catch { return $false } }
+# ADB cua loa bi ket: chi co rut dien moi sach. Cho rut roi cam lai.
+function WaitPower($ip) {
+  Drop
+  Say ''
+  Say 'ADB cua loa dang bi ket. HAY RUT DIEN LOA, DOI 5 GIAY ROI CAM LAI. Cu de cua so nay mo.' 'Yellow'
+  $t0 = Get-Date; $miss = 0
+  while ($miss -lt 3) { if (Alive $ip) { $miss = 0 } else { $miss++ }; Write-Host -NoNewline ("`rDang cho rut dien... {0} giay   " -f [int]((Get-Date) - $t0).TotalSeconds); Start-Sleep -Seconds 1 }
+  Write-Host ''; Say 'Da thay loa tat. Cam dien lai di, may dang cho loa len...' 'Cyan'
+  while (-not (Alive $ip)) { Start-Sleep -Seconds 1 }
+}
 function FreeBusy { foreach ($c in @($Busy)) { $c.Close() }; $Busy.Clear() }
 function Api($ip, $name, $body) {
   return Invoke-RestMethod -Uri "http://${ip}:$WebPort/api/$name" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 8
@@ -140,6 +164,8 @@ function Scan {
 }
 
 function Install($ip, $apk) {
+  $t0 = Get-Date                                             # loa vua bat: doi Android len han
+  while ((Sh 'getprop sys.boot_completed') -ne '1') { Write-Host -NoNewline "`rDoi loa khoi dong xong...   "; Start-Sleep -Seconds 2; if (((Get-Date) - $t0).TotalMinutes -gt 5) { break } }
   if (-not (Sh "pm path $Pkg").Contains('package:')) { throw "Thiet bi $ip khong co app XLUC R1. Kiem tra lai dia chi IP." }
   $res = ''
   try {
@@ -190,26 +216,33 @@ function Main {
       $why = Connect $ip
     } else { Say 'Khong tim thay. Kiem tra: loa da cam dien chua, may tinh va loa co cung WiFi khong. May van tiep tuc thu.' 'Yellow' }
   }
-  if ($why) {
-    try {
-      $u = Api $ip 'update' '{}'
-      Say ('Loa dang chay ban ' + $u.current)
-      if ([int]$u.currentCode -ge [int]$j.versionCode) { Say 'Loa da o ban moi nhat, khong can lam gi.' 'Green'; return }
-      [void](Api $ip 'config' '{"watchdog":"true"}')
-    } catch { }
-    Say ''
-    Say 'KHONG CAN RUT DIEN. App tren loa se tu mo lai, thuong mat 2-4 phut. Cu de cua so nay mo.' 'Cyan'
-    $t0 = Get-Date; $next = $t0; $said = $false
-    while ($why) {
-      $now = Get-Date
-      if ($now -ge $next) { KeepBusy $ip; $next = $now.AddSeconds(4) }
-      $why = Connect $ip
-      $sec = [int]((Get-Date) - $t0).TotalSeconds
-      Write-Host -NoNewline ("`rDang cho loa... {0} giay ({1})          " -f $sec, $why)
-      if ($sec -gt 360 -and -not $said) { $said = $true; Write-Host ''; Say 'Hoi lau. Hay rut dien loa, doi 5 giay roi cam lai, CU DE CUA SO NAY MO.' 'Yellow' }
-      if ($sec -gt 1200) { throw "Qua 20 phut chua noi duoc loa: $why" }
-      if ($why) { Start-Sleep -Milliseconds 120 }
+  $t0 = Get-Date; $told = $false
+  while ($true) {
+    if (-not $why) {
+      try { if ((Sh 'echo XLUC_OK').Contains('XLUC_OK')) { break } } catch { }
+      WaitPower $ip; $why = Connect $ip; continue
     }
+    if (((Get-Date) - $t0).TotalMinutes -gt 25) { throw "Lau qua chua noi duoc loa: $why" }
+    if ($why -notmatch 'giu ket noi') {
+      Write-Host -NoNewline ("`rDang cho loa... {0} giay ({1})          " -f [int]((Get-Date) - $t0).TotalSeconds, $why)
+      Start-Sleep -Seconds 1; $why = Connect $ip; continue
+    }
+    # App dang giu ADB: lam trang dieu khien ban ron, doi app tu mo lai roi moi noi
+    $u = FindWeb $ip
+    if ($u) {
+      if ([int]$u.currentCode -ge [int]$j.versionCode) { Say 'Loa da o ban moi nhat, khong can lam gi.' 'Green'; return }
+      if (-not $told) { $told = $true; Say ('Loa dang chay ban ' + $u.current); Say 'KHONG CAN RUT DIEN. App tren loa se tu mo lai, thuong mat 2-4 phut. Cu de cua so nay mo.' 'Cyan' }
+      try { [void](Api $ip 'config' '{"watchdog":"true"}') } catch { }
+      $t1 = Get-Date; $next = $t1
+      while (((Get-Date) - $t1).TotalMinutes -lt 6) {
+        if ($Busy.Count -and (AppDied)) { break }
+        if ((Get-Date) -ge $next) { KeepBusy $ip; $next = (Get-Date).AddSeconds(4) }
+        Write-Host -NoNewline ("`rDang cho app tren loa mo lai... {0} giay   " -f [int]((Get-Date) - $t0).TotalSeconds)
+        Start-Sleep -Milliseconds 100
+      }
+      FreeBusy
+      for ($k = 0; $k -lt 12; $k++) { $why = Connect $ip; if (-not $why) { break }; Start-Sleep -Milliseconds 250 }
+    } else { Start-Sleep -Seconds 10; $why = Connect $ip }
     Write-Host ''
   }
   Say 'Da noi duoc loa.' 'Cyan'
