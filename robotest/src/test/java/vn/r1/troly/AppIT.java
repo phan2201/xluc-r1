@@ -498,7 +498,7 @@ public class AppIT {
         assertTrue(log, log.contains("Trợ lý: Bây giờ là 3 giờ chiều."));
         assertTrue(log, log.contains("âm thanh trả về 24000 Hz"));
         assertFalse(log, log.contains("Giải mã Opus"));
-        assertEquals("Bây giờ là 3 giờ chiều.", get("/api/status").getString("lastA"));
+        waitFor("chữ hiện khi loa phát tới", () -> "Bây giờ là 3 giờ chiều.".equals(get("/api/status").getString("lastA")), 3000);
 
         JSONObject hello = xz.texts.get(0);
         assertEquals("hello", hello.getString("type"));
@@ -525,6 +525,7 @@ public class AppIT {
         assertEquals(helloBefore + 1, xz.count("hello", null));
         assertFalse(L.dump().contains("Không nhận được hello"));
         waitFor("phiên 2 xong", () -> !svc.xiaozhi.isActive(), 20000);
+        assertEquals("không nối thêm câu trả lời của lượt trước", "Bây giờ là 3 giờ chiều.", get("/api/chat").getString("lastA"));
 
         // --- Bấm nút dừng giữa phiên: kết thúc ngay, báo máy chủ thôi nói
         ShadowAudioRecord.setSource(tone(30000, 9000));                      // người dùng nói mãi
@@ -542,6 +543,7 @@ public class AppIT {
         assertTrue(MainActivity.visible);
         act.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, 275));
         waitFor("nút: bắt đầu nghe", () -> svc.xiaozhi.isActive(), 10000);
+        Thread.sleep(700);                                                   // nhấn cách nhau dưới 0,6 giây là nhấn đúp (bật / tắt từ đánh thức)
         act.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, 275));
         waitFor("nút: dừng", () -> !svc.xiaozhi.isActive(), 5000);
         assertTrue(L.dump().contains("Nút trên loa: nghe"));
@@ -678,6 +680,25 @@ public class AppIT {
         assertEquals("chỉ một lần", 2, L.dump().split("Nút trên loa: ", -1).length);
         for (int i = 0; i < 3; i++) { svc.buttonDown("nhân"); svc.buttonDown("trợ năng"); Thread.sleep(120); }
         waitFor("nhấn 3 lần: Bluetooth", () -> svc.cfg.b("btOn"), 5000);
+        assertFalse("nhấn 3 lần không đụng từ đánh thức", svc.cfg.b("wakeMode"));
+        // nhấn 2 lần: bật / tắt từ đánh thức
+        svc.stopAll();
+        Thread.sleep(900);
+        for (int i = 0; i < 2; i++) { svc.buttonDown("nhân"); svc.buttonDown("trợ năng"); Thread.sleep(120); }
+        waitFor("nhấn 2 lần: bật từ đánh thức", () -> svc.cfg.b("wakeMode"), 5000);
+        Thread.sleep(900);
+        for (int i = 0; i < 2; i++) { svc.buttonDown("nhân"); Thread.sleep(120); }
+        waitFor("nhấn 2 lần nữa: tắt", () -> !svc.cfg.b("wakeMode"), 5000);
+        // tình trạng loa
+        JSONObject dv = get("/api/device");
+        assertTrue(dv.toString(), dv.getBoolean("ok") && dv.getLong("ramTotal") > dv.getLong("ramFree") && dv.getLong("diskTotal") > 0 && dv.getInt("cpu") >= 0);
+        // khung chat: câu hỏi mới có số thứ tự mới, chữ trả lời đủ
+        int t0 = get("/api/chat").getInt("turn");
+        JSONObject an = post("/api/ask", "{\"text\":\"mấy giờ rồi\"}");
+        JSONObject ch = get("/api/chat");
+        assertEquals(t0 + 1, ch.getInt("turn"));
+        assertEquals(an.getInt("turn"), ch.getInt("turn"));
+        assertEquals(an.getString("answer"), ch.getString("lastA"));
     }
 
     @Test public void xiaozhiTypedQuestionExplainsWhenTtsUnavailable() throws Exception {

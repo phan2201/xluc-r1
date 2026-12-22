@@ -38,7 +38,9 @@ final class Root {
             return a.shell(c, timeoutMs);
         } catch (IOException e) { adbErr = e; }
         if (!hasSu()) throw new Exception("không có quyền root (" + adbErr.getMessage() + ")");
-        final Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
+        final Process p;
+        try { p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd}); }
+        catch (IOException e) { throw new Exception("không có quyền root (" + adbErr.getMessage() + ")"); }   // có su nhưng app không được chạy
         final StringBuilder out = new StringBuilder();
         Thread t = new Thread(new Runnable() { @Override public void run() {
             try { InputStream in = p.getInputStream(); byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0) out.append(new String(b, 0, n, "UTF-8")); }

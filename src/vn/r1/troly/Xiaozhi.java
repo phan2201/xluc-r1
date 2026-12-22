@@ -71,7 +71,7 @@ public final class Xiaozhi {
     private volatile int passiveResult;           // người dùng bấm dừng: chỉ xóa khi bắt đầu phiên mới
     private volatile String sessionId = "";
     private volatile long lastActivity;
-    private AudioTrack track;
+    private volatile AudioTrack track;
     private OpusDecoder decoder;
     private final StringBuffer answer = new StringBuffer();   // ghi từ luồng WebSocket
     private volatile boolean preparing;
@@ -278,6 +278,8 @@ public final class Xiaozhi {
         finish = false;
         boolean talked = false;
         answer.setLength(0);
+        typed = text != null;
+        captionReset();
         AudioRecord ar = null;
         short[] spoken = null;
         try {
@@ -358,7 +360,8 @@ public final class Xiaozhi {
             if (text == null) svc.sayAsync("Có lỗi khi kết nối trợ lý Xiaozhi. Hãy xem nhật ký trên trang web.");
         } finally {
             if (ar != null) { try { ar.stop(); } catch (Exception ignored) { } ar.release(); }
-            drain();                                             // câu cuối ("tạm biệt…") nói hết rồi mới đóng, không cụt đuôi
+            drain();
+            reveal(true);                                        // câu cuối ("tạm biệt…") nói hết rồi mới đóng, không cụt đuôi
             close();
             active = false;
             svc.player.duck(false);
@@ -459,9 +462,39 @@ public final class Xiaozhi {
 
     /** Lúc phần âm thanh còn trong bộ đệm phát xong (tính khi máy chủ báo nói xong). */
     private volatile long drainUntil = 0;
+    private volatile long stopAt = 0, stopHead = 0;
+
+    // ---- chữ hiện cùng lúc với tiếng: máy chủ gửi chữ TRƯỚC âm thanh của câu, giữ lại tới khi loa phát tới đúng chỗ đó
+    private final java.util.ArrayDeque<Object[]> caps = new java.util.ArrayDeque<>();   // {chữ, vị trí mẫu âm thanh}
+    private final StringBuilder shown = new StringBuilder();
+    private int capTurn;
+    private volatile boolean typed;                             // câu hỏi gõ trên trang: giữ nguyên chữ người dùng gõ
+
+    private void captionReset() { synchronized (caps) { caps.clear(); shown.setLength(0); capTurn = svc.turn; } }
+
+    /** Hiện các câu loa đã phát tới. all = hiện hết (nói xong, bị ngắt lời). */
+    private void reveal(boolean all) {
+        synchronized (caps) {
+            while (!caps.isEmpty()) {
+                if (!all && !due((Long) caps.peek()[1])) return;
+                if (shown.length() > 0) shown.append(' ');
+                shown.append(caps.poll()[0]);
+                svc.showAnswer(capTurn, shown.toString());
+            }
+        }
+    }
+
+    private boolean due(long mark) {
+        AudioTrack t = track;                                   // không giữ audioLock: playOpus giữ khóa đó trong lúc ghi
+        try {
+            if (!speaking) return System.currentTimeMillis() >= Math.min(drainUntil, stopAt + Math.max(0, mark - stopHead) * 1000 / downRate);
+            return t != null && written > mark && t.getPlaybackHeadPosition() >= mark;
+        } catch (RuntimeException e) { return false; }           // vừa đóng xong
+    }
 
     private void drain() {
         while (!userStop && System.currentTimeMillis() < drainUntil) {
+            reveal(false);
             try { Thread.sleep(20); } catch (InterruptedException e) { return; }
         }
     }
@@ -471,6 +504,7 @@ public final class Xiaozhi {
         long start = System.currentTimeMillis();
         boolean heard = false;
         while (!closed && !userStop && System.currentTimeMillis() - start < maxMs) {
+            reveal(false);
             if (speaking) heard = true;
             if (heard && !speaking && System.currentTimeMillis() - lastActivity > 1500) break;
             Thread.sleep(100);
@@ -490,6 +524,8 @@ public final class Xiaozhi {
             passiveResult = 0;
             passiveRest = "";
             answer.setLength(0);
+            typed = false;
+            captionReset();
             try {
                 if (!isReady()) return 0;
                 active = true;
@@ -507,6 +543,8 @@ public final class Xiaozhi {
                 return 0;
             } finally {
                 passive = false;
+                drain();
+                reveal(true);
                 close();
                 active = false;
                 if (isReady()) status = "sẵn sàng";
@@ -598,8 +636,10 @@ public final class Xiaozhi {
                     got += n;
                 }
                 long now = System.currentTimeMillis();
+                reveal(false);
                 if (bargeIn) {
                     bargeIn = false;
+                    reveal(true);
                     svc.speakingEnded();
                     if (speaking || awaitingReply) {
                         send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "wake_word_detected"));
@@ -680,7 +720,7 @@ public final class Xiaozhi {
      */
     private volatile int bufMs = 240;
     static final int BUF_MAX = 800;
-    private long written = 0;
+    private volatile long written = 0;
 
     private final short[] pcmOut = new short[5760];
     private volatile int downRate = 24000;
@@ -797,8 +837,8 @@ public final class Xiaozhi {
                     break;
                 }
                 if (Commands.isGoodbye(t)) bye = true;
-                svc.lastQ = t;
-                svc.lastA = "";
+                if (!typed) svc.newQuestion(t);
+                captionReset();                           // câu trả lời mới (trước đây nối thêm vào câu trả lời của lượt trước)
                 awaitingReply = true;
                 lastActivity = System.currentTimeMillis();
                 String home = svc.tryHome(t);             // "bật đèn phòng khách": Home Assistant làm, loa tự trả lời
@@ -806,9 +846,8 @@ public final class Xiaozhi {
                     try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "home")); }
                     catch (Exception ignored) { }
                     closed = true;
-                    svc.lastA = home;
                     localReplied = true;
-                    svc.sayAsync(home);
+                    svc.sayAnswer(home);
                     break;
                 }
                 Commands.Cmd cmd = Commands.parse(t);
@@ -828,7 +867,7 @@ public final class Xiaozhi {
                 }
                 String local = svc.localCommand(t, true); // âm lượng / dừng / nhạc / hẹn giờ / thời tiết xử lý ngay trên loa
                 if (local != null && !local.isEmpty()) L.i("Loa trả lời: " + local);
-                if (local != null && !local.isEmpty() && selfReply) { svc.lastA = local; svc.sayAsync(local); }   // máy chủ đã thôi trả lời: loa tự xác nhận
+                if (local != null && !local.isEmpty() && selfReply) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
                 // Trả lời xong vẫn nghe tiếp (bản 2.5.3 tự trả lời xong là kết thúc phiên, trông như loa tắt luôn);
                 // lệnh mở nhạc thì thôi, để nhạc phát.
                 if (local != null && selfReply && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
@@ -841,6 +880,7 @@ public final class Xiaozhi {
                 String st = o.optString("state");
                 lastActivity = lastTurn = System.currentTimeMillis();
                 if ("start".equals(st)) {
+                    reveal(true);
                     speaking = true;
                     awaitingReply = false;
                     listening = false;
@@ -849,17 +889,19 @@ public final class Xiaozhi {
                 } else if ("sentence_start".equals(st)) {
                     String t = o.optString("text", "");
                     answer.append(t).append(' ');
-                    svc.lastA = answer.toString().trim();
+                    synchronized (caps) { caps.add(new Object[]{t, written}); }
                     L.i("Trợ lý: " + t);
                     if (Commands.assistantGoodbye(t)) bye = true;
                 } else if ("stop".equals(st)) {
                     synchronized (audioLock) {
                         if (track != null) {
                             long left = 0;
-                            try { left = Math.max(0, written - track.getPlaybackHeadPosition()) * 1000 / track.getSampleRate(); track.stop(); } catch (Exception ignored) { }
+                            stopHead = written;
+                            try { stopHead = track.getPlaybackHeadPosition(); left = Math.max(0, written - stopHead) * 1000 / track.getSampleRate(); track.stop(); } catch (Exception ignored) { }
                             drainUntil = System.currentTimeMillis() + Math.min(3000, left) + 120;      // phát nốt phần còn trong bộ đệm
                         }
                     }
+                    stopAt = System.currentTimeMillis();
                     speaking = false;
                     replied = true;
                     status = "chờ";

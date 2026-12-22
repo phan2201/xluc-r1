@@ -405,6 +405,8 @@ html[data-glass=liquid] .mic{background:radial-gradient(ellipse 62% 34% at 50% 1
 html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at 50% 13%,rgba(255,255,255,.62),transparent 72%),radial-gradient(circle at 50% 96%,rgba(255,255,255,.3),transparent 42%),radial-gradient(circle at 35% 30%,#34d399,#059669)}
 @media (prefers-reduced-motion:reduce){html[data-glass=liquid] .drop,html[data-glass=liquid] .drop i{transition:none;animation:none!important}}
 }
+.dv{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:14px}.dv>span{width:58px;flex:none}.dv>i{flex:1;height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.dv b{display:block;height:100%;width:0;border-radius:8px;background:var(--acc);transition:width .5s}.dv b.hot{background:#e5484d}.dv small{width:132px;flex:none;text-align:right;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -875,7 +877,8 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
 
   <div class="card" id="grp-cast">
     <h3>Phát từ điện thoại</h3>
-    <div class="sw"><span>Nhận nhạc qua DLNA<small id="dlnaSt">Trong app nhạc có nút truyền (BubbleUPnP, VLC, Windows “Cast to device”…) chọn tên loa</small></span><label class="toggle"><input type="checkbox" id="dlnaOn"><i></i></label></div>
+    <div class="sw"><span>Nhận nhạc qua DLNA<small id="dlnaSt"></small></span><label class="toggle"><input type="checkbox" id="dlnaOn"><i></i></label></div>
+    <small class="mute" style="display:block;margin-top:4px">Điện thoại cùng WiFi, dùng app có DLNA: BubbleUPnP, Hi-Fi Cast (Android), hoặc “Truyền đến thiết bị” của Windows, rồi chọn tên loa. YouTube, Spotify dùng Chromecast nên không thấy loa: nghe qua Bluetooth hoặc mục Nhạc ở đây.</small>
     <label class="f">Tên loa hiện trên điện thoại</label><input id="dlnaName" autocomplete="off">
     <div class="sw" style="margin-top:12px"><span>Loa Bluetooth<small id="btSt">Điện thoại kết nối Bluetooth để phát nhạc. Nói “bật bluetooth” / “tắt bluetooth”</small></span><label class="toggle"><input type="checkbox" id="btOn"><i></i></label></div>
     <label class="f">Tên Bluetooth</label><input id="btName" autocomplete="off">
@@ -938,7 +941,15 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     <input id="bgDim" type="range" min="0" max="85" step="5" style="width:100%" oninput="$('bgDimV').textContent=this.value+'%';bgApply()">
   </div>
   </div></details>
-  <details class="grp" id="g-sys"><summary><span><b>Hệ thống &amp; cập nhật</b><small>Cập nhật, kênh thử nghiệm, tự phục hồi</small></span></summary><div class="grpb">
+  <details class="grp" id="g-sys"><summary><span><b>Hệ thống &amp; cập nhật</b><small>RAM, CPU, khởi động lại, cập nhật, khóa trợ lý gốc</small></span></summary><div class="grpb">
+  <div class="card" id="grp-dev">
+    <h3>Tình trạng loa</h3>
+    <div class="dv"><span>CPU</span><i><b id="dvCpu"></b></i><small id="dvCpuT">…</small></div>
+    <div class="dv"><span>RAM</span><i><b id="dvRam"></b></i><small id="dvRamT">…</small></div>
+    <div class="dv"><span>Bộ nhớ</span><i><b id="dvDisk"></b></i><small id="dvDiskT">…</small></div>
+    <small class="mute" id="dvMore" style="display:block;margin-top:8px"></small>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" id="dvBoot" onclick="devReboot()">Khởi động lại loa</button></div>
+  </div>
   <div class="card" id="grp-ota">
     <h3>Cập nhật phần mềm</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
@@ -956,9 +967,10 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
       <small class="mute" id="otaMethod">Loa cần cầu shell cổng 8080, ADB qua mạng (cổng 5555) hoặc đã root.</small></details>
   </div>
   <div class="card" id="grp-stock">
-    <h3>App khác trên loa</h3>
-    <small class="mute">App khác (ví dụ AI BOX) có thể tranh mic, đèn và tự phát nhạc cũ. Tắt ở đây được, bật lại lúc nào cũng được, không mất gì.</small>
-    <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="stockList()">Xem app cài trên loa</button></div>
+    <h3>Khóa trợ lý gốc &amp; app khác</h3>
+    <div class="sw" style="border-top:0;padding-top:0"><span>Trợ lý gốc của Phicomm<small id="stockSt">Tự chạy khi bật loa, có thể tranh mic với XLUC R1</small></span><button class="btn sm" id="stockBtn" style="flex:none" onclick="stockLock()" disabled>Khóa</button></div>
+    <small class="mute" style="display:block;margin-top:4px">Khóa rồi thì không cài WiFi bằng cách nhấn giữ nút trên loa được. Đổi WiFi thì cài mạng mới ở mục Kết nối trước. Lỡ mất mạng hơn 10 phút, loa tự tạm mở khóa: rút điện cắm lại rồi nhấn giữ nút để cài WiFi như cũ.</small>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="stockList()">Xem app khác cài trên loa</button></div>
     <div class="list" id="stockBox"></div>
   </div>
   <div class="card" id="grp-wd">
@@ -1068,19 +1080,32 @@ function listen(){
 function ask(){var t=v('q');if(!t){$('q').focus();return}
   chat.push({q:t,a:null,local:true});drawChat();$('q').value='';
   api('ask',{text:t}).then(function(j){var last=chat[chat.length-1];
-    if(last&&last.local){last.a=j.answer||(j.ok===false?'(Lỗi: '+(j.error||'không rõ')+')':'(Không có câu trả lời)');last.local=false;drawChat()}})}
+    if(last&&last.local){last.a=j.answer||(j.ok===false?'(Lỗi: '+(j.error||'không rõ')+')':'(Không có câu trả lời)');last.n=null;last.local=false;last.q=t;last.turn=j.turn;S.lastQ=t;S.turn=j.turn;S.lastA=last.a;drawChat()}})}
 function say(){var t=v('say');if(!t){$('say').focus();return}api('say',{text:t}).then(function(j){if(j.ok){toast('Loa đang đọc');$('say').value=''}})}
 function setVol(p){api('volume',{percent:p})}
 function drawChat(){var c=$('chat');
   if(!chat.length){c.innerHTML='<div class="empty">Câu hỏi và câu trả lời sẽ hiện ở đây</div>';return}
   c.innerHTML=chat.slice(-20).map(function(x){return'<div class="b q">'+esc(x.q)+'</div>'+
-    (x.a==null?'<div class="b a wait">Đang trả lời…</div>':(x.a?'<div class="b a">'+esc(x.a)+'</div>':''))}).join('');
+    (x.a==null?'<div class="b a wait">Đang trả lời…</div>':(x.a?'<div class="b a">'+esc(x.n==null?x.a:x.a.slice(0,x.n))+'</div>':''))}).join('');
   c.scrollTop=c.scrollHeight}
-function syncChat(){ // câu hỏi bằng giọng nói: lấy từ trạng thái loa
+/* chữ chạy theo tốc độ loa đọc (~14 chữ cái/giây): loa báo từng câu khi bắt đầu đọc câu đó */
+function answer(x,a){var o=x.a||'';if(a===x.a)return;x.a=a||null;
+  if(a&&S.busy&&a.indexOf(o)===0){x.n0=o.length;x.t0=Date.now();x.n=nextWord(a,x.n0+1);if(!answer.tm)answer.tm=setInterval(typing,90)}else x.n=null;
+  drawChat()}
+function nextWord(a,n){var i=a.indexOf(' ',n);return i<0?a.length:i}
+function typing(){var x=chat[chat.length-1];
+  if(!x||x.n==null||!x.a){clearInterval(answer.tm);answer.tm=0;return}
+  var n=S.busy?nextWord(x.a,x.n0+Math.floor((Date.now()-x.t0)*.014)):x.a.length;
+  if(n>=x.a.length)x.n=null;else if(n===x.n)return;else x.n=n;
+  var b=$('chat').lastElementChild;if(b&&b.classList.contains('a')&&!b.classList.contains('wait')){b.textContent=x.n==null?x.a:x.a.slice(0,x.n);$('chat').scrollTop=$('chat').scrollHeight}else drawChat()}
+function syncChat(){ // lấy câu hỏi / câu trả lời từ trạng thái loa
   if(!S.lastQ)return;var last=chat[chat.length-1];
-  if(last&&last.local)return;
-  if(!last||last.q!==S.lastQ){chat.push({q:S.lastQ,a:S.lastA||null});drawChat()}
-  else if(S.lastA&&last.a!==S.lastA){last.a=S.lastA;drawChat()}}
+  if(last&&last.local){if(!last.on&&S.lastA)return;last.on=true;answer(last,S.lastA);return}
+  if(!last||last.q!==S.lastQ||last.turn!==S.turn){last={q:S.lastQ,a:null,turn:S.turn};chat.push(last);if(S.lastA)answer(last,S.lastA);else drawChat()}
+  else if(S.lastA)answer(last,S.lastA)}
+/* đang trò chuyện: hỏi loa dày hơn để chữ khớp tiếng */
+setInterval(function(){if(!S.busy||tab!=='home'||document.hidden||syncChat.wait)return;syncChat.wait=1;
+  fetch('/api/chat').then(function(r){return r.json()}).then(function(j){syncChat.wait=0;if(!j.ok)return;['turn','lastQ','lastA','state','busy','xzStatus'].forEach(function(k){S[k]=j[k]});drawState();syncChat()}).catch(function(){syncChat.wait=0})},350);
 function drawState(){
   var cls=micClass(S.state);$('mic').className='mic '+cls+(S.busy?' busy':'');
   var st=S.state||'sẵn sàng';$('stateText').textContent=st.charAt(0).toUpperCase()+st.slice(1);
@@ -1253,7 +1278,7 @@ function introDraw(){var b='',m=CFG.mode||'xiaozhi';
     '<p>Mở trang này lần sau bằng:<br><b>http://'+esc(S.host||'xluc-r1.local')+':'+(S.port||8080)+'</b><br><span class="mute">hoặc</span> <b>http://'+esc(S.ip||'')+':'+(S.port||8080)+'</b></p>'+
     '<p class="small mute">Lưu trang vào màn hình chính của điện thoại để mở nhanh. Đổi WiFi cho loa ở Cài đặt → Kết nối → WiFi.</p>';
   else b='<h3>4. Xong rồi! Vài mẹo nhỏ</h3><div class="list">'+
-    [['🔘','Nút trên đầu loa','Bấm để nói · đang nói thì bấm để ngắt lời · bấm 3 lần bật / tắt Bluetooth'],
+    [['🔘','Nút trên đầu loa','Bấm để nói · đang nói thì bấm để ngắt lời · nhấn nhanh 2 lần bật / tắt từ đánh thức · 3 lần bật / tắt Bluetooth'],
      ['🎵','Nghe nhạc','“mở bài Lạc trôi”, “mở đài VOV giao thông”, “thích bài này”'],
      ['⏰','Hẹn giờ, báo thức','“báo thức 6 giờ sáng”, “tắt nhạc sau 30 phút”'],
      ['⛅','Hỏi nhanh','“thời tiết hôm nay”, “giá vàng hôm nay”, “còn bao nhiêu ngày nữa là Tết”']]
@@ -1344,6 +1369,25 @@ setInterval(ledPreview,150);
 
 function btnLearn(){$('btnSt').textContent='Đang chờ… hãy nhấn nút trên đầu loa (15 giây)';
   api('btnlearn').then(function(j){$('btnSt').textContent=j.ok?'Đã nhớ nút (mã '+j.code+'). Nhấn thử nút trên loa: loa phải bíp và nghe.':(j.error||'Không nhận được nút');if(j.ok)toast('Đã nhớ nút trên loa')})}
+/* ---------- tình trạng loa ---------- */
+function gb(b){return b>=1073741824?(b/1073741824).toFixed(1).replace('.',',')+' GB':Math.round(b/1048576)+' MB'}
+function dvBar(id,p,t){$(id).style.width=Math.max(0,p)+'%';$(id).className=p>=90?'hot':'';$(id+'T').textContent=t}
+function devDraw(j){if(!j.ok||!j.ramTotal)return;var u=j.ramTotal-j.ramFree,d=j.diskTotal-j.diskFree,h=Math.floor(j.uptime/3600);
+  dvBar('dvCpu',j.cpu,j.cpu<0?'không đọc được':j.cpu+'% · '+j.cores+' nhân');
+  dvBar('dvRam',100*u/j.ramTotal,gb(u)+' / '+gb(j.ramTotal));
+  dvBar('dvDisk',j.diskTotal?100*d/j.diskTotal:0,'còn trống '+gb(j.diskFree)+' / '+gb(j.diskTotal));
+  $('dvMore').textContent=j.rebootError||'Đã bật '+(h>=24?Math.floor(h/24)+' ngày '+h%24+' giờ':h+' giờ '+Math.floor(j.uptime%3600/60)+' phút')+(j.temp>0?' · '+j.temp+' °C':'')+(j.ramApp?' · XLUC R1 dùng '+gb(j.ramApp)+' RAM':'')}
+function devLoad(){if(devLoad.wait||!$('g-sys').open||tab!=='set'||document.hidden)return;devLoad.wait=1;
+  fetch('/api/device').then(function(r){return r.json()}).then(function(j){devLoad.wait=0;if(devLoad.boot){if(j.rebootError||j.uptime<devLoad.up){devLoad.boot=0;$('dvBoot').disabled=false;if(!j.rebootError)toast('Loa đã khởi động lại xong')}else return}devLoad.up=j.uptime;devDraw(j)}).catch(function(){devLoad.wait=0})}
+function devReboot(){if(!confirm('Khởi động lại loa? Nhạc sẽ dừng, khoảng 1 phút sau loa dùng lại được. Cài đặt giữ nguyên.'))return;
+  api('device',{action:'reboot'}).then(function(j){if(j.ok===false)return;devLoad.boot=1;$('dvBoot').disabled=true;$('dvMore').textContent='Đang khởi động lại, chờ khoảng 1 phút…'})}
+setInterval(devLoad,3000);document.getElementById('g-sys').addEventListener('toggle',devLoad);
+function stockState(j){var k=j.stock||{};stockState.locked=!!k.locked;$('stockBtn').disabled=!k.present;$('stockBtn').textContent=k.locked?'Mở khóa':'Khóa';$('stockBtn').classList.toggle('ghost',!!k.locked);
+  $('stockSt').textContent=!k.present?'Loa này không có trợ lý gốc':k.locked?'Đang khóa — chỉ XLUC R1 dùng mic':'Đang bật — tự chạy khi bật loa, có thể tranh mic'}
+function stockLoad(){$('stockSt').textContent='Đang xem…';api('otherapps',{},false).then(function(j){if(j.ok===false){$('stockSt').textContent=j.error||'Chưa xem được';$('stockBtn').disabled=true;return}stockState(j)})}
+function stockLock(){var lock=!stockState.locked;if(lock&&!confirm('Khóa trợ lý gốc của Phicomm? Khóa rồi thì không cài WiFi bằng cách nhấn giữ nút được, mở khóa lại lúc nào cũng được ở đây.'))return;
+  $('stockBtn').disabled=true;$('stockSt').textContent=lock?'Đang khóa…':'Đang mở khóa…';api('otherapps',{action:'stock',off:lock}).then(function(j){if(j.ok===false){stockLoad();return}stockState(j);toast(lock?'Đã khóa trợ lý gốc':'Đã mở khóa: rút điện loa cắm lại để nó chạy')})}
+document.getElementById('g-sys').addEventListener('toggle',function(){if(this.open&&!stockLoad.done){stockLoad.done=true;stockLoad()}});
 function stockDraw(j){if(!j.ok)return;var o=j.others||[];
   $('stockBox').innerHTML=o.length?o.map(function(a){return'<div class="it"><div class="m"><b>'+esc(a.pkg)+'</b><small>'+(a.off?'Đang tắt':'Đang bật')+'</small></div><button class="btn sm ghost" data-p="'+esc(a.pkg)+'" data-o="'+(a.off?0:1)+'" onclick="stockSet(this)">'+(a.off?'Bật lại':'Tắt')+'</button></div>'}).join(''):'<div class="empty">Không có app nào khác cài thêm</div>'}
 function stockList(){$('stockBox').innerHTML='<div class="empty">Đang xem…</div>';api('otherapps').then(function(j){if(j.ok===false){$('stockBox').innerHTML='';return}stockDraw(j)})}
@@ -1578,7 +1622,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('scanBtn').textContent=j.ledScan?'Dừng dò':'Bắt đầu dò';$('scanNow').textContent=j.ledScan?'Đang hiện mã: '+j.ledScan:'';
   $('latSt').textContent=j.latency?'Lần trả lời gần nhất: '+j.latency+'.':'';
   $('frontSt').textContent=j.btnRaw?'Nút đọc thẳng từ phần cứng — luôn chạy, kể cả khi app khác che':j.keySvc?'Nút bấm nhận qua dịch vụ trợ năng — chạy cả khi app khác che':j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
-  if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('dlnaSt').textContent=j.dlna?'Đang bật — trong app nhạc có nút truyền, chọn tên loa':'Đang tắt';
+  if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
   drawState();syncChat();drawMusic();drawTimers();drawMini();introAuto()})

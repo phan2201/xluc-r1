@@ -11,9 +11,11 @@ import org.json.JSONObject;
 /**
  * Xem và tắt / bật app cài thêm trên loa (ví dụ AI BOX) có thể tranh mic, đèn, loa phát với XLUC R1. Chỉ chạy khi người dùng bấm.
  * Dùng "pm hide" qua ADB nội bộ: giữ nguyên sau khi khởi động lại, mở lại được bằng "pm unhide", không xóa gì.
- * Trợ lý gốc của Phicomm là app hệ thống, không đụng tới ở đây: tắt bằng tools/windows/tat-tro-ly-goc.bat (bản 2.12–2.13 tự tắt, đã bỏ ở 2.14).
+ * Trợ lý gốc của Phicomm: khóa / mở khóa bằng nút trên trang điều khiển (2.16) hoặc tools/windows/tat-tro-ly-goc.bat. Chỉ ba gói trợ lý,
+ * KHÔNG đụng com.phicomm.speaker.launcher và netctl. Tên gói theo github.com/sagan/r1-helper.
  */
 final class OtherApps {
+    static final java.util.List<String> STOCK = Arrays.asList("com.phicomm.speaker.player", "com.phicomm.speaker.device", "com.phicomm.speaker.airskill");
     private static final String SELF = "vn.r1.troly";
 
     /** Chạy một lệnh shell trên loa (thay được khi kiểm thử). */
@@ -61,6 +63,42 @@ final class OtherApps {
             for (String p : new TreeSet<>(bad)) if (off.contains(p)) bad.remove(p);
         }
         return bad;
+    }
+
+    /** Trợ lý gốc: {present: loa có không, locked: đã khóa hết chưa}. */
+    JSONObject stock() throws Exception {
+        Set<String> all = parse(sh.run("pm list packages -u", 20000)), now = visible(""), off = visible(" -d");
+        int has = 0, on = 0;
+        for (String p : STOCK) {
+            if (!all.contains(p) && !now.contains(p)) continue;
+            has++;
+            if (now.contains(p) && !off.contains(p)) on++;
+        }
+        return new JSONObject().put("present", has > 0).put("locked", has > 0 && on == 0);
+    }
+
+    /** Khóa / mở khóa trợ lý gốc. Khóa dở dang thì mở lại hết để loa không ở trạng thái nửa vời. */
+    synchronized void lockStock(boolean lock) throws Exception {
+        Set<String> all = parse(sh.run("pm list packages -u", 20000)), have = new TreeSet<>();
+        all.addAll(visible(""));
+        for (String p : STOCK) if (all.contains(p)) have.add(p);
+        if (have.isEmpty()) throw new Exception("Loa này không có trợ lý gốc của Phicomm");
+        Set<String> bad = apply(have, lock);
+        if (bad.isEmpty()) { L.i(lock ? "Đã khóa trợ lý gốc của loa" : "Đã mở khóa trợ lý gốc của loa (chạy sau khi rút điện cắm lại)"); return; }
+        if (lock) apply(have, false);
+        throw new Exception("Loa không cho " + (lock ? "khóa" : "mở khóa") + " trợ lý gốc (" + bad + ")");
+    }
+
+    static final long RELEASE_MS = 10 * 60000L;
+
+    /**
+     * Đang khóa mà loa mất mạng lâu: tạm mở để còn cài WiFi bằng cách nhấn giữ nút; có mạng lại thì khóa tiếp.
+     * @return TRUE = khóa lại, FALSE = tạm mở, null = không làm gì
+     */
+    static Boolean safety(boolean userLocked, boolean released, boolean online, long offlineMs) {
+        if (!userLocked) return null;
+        if (online) return released ? Boolean.TRUE : null;
+        return !released && offlineMs > RELEASE_MS ? Boolean.FALSE : null;
     }
 
     /** App cài thêm (không phải hệ thống): [{pkg, off}]. */

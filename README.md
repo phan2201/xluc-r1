@@ -1,9 +1,18 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.15.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.16 (kênh thử nghiệm; kênh ổn định: 2.15).
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.16 — khóa trợ lý gốc, tình trạng loa, sửa DLNA
+
+- **Tình trạng loa** (Cài đặt → Hệ thống & cập nhật): CPU, RAM, bộ nhớ trong, nhiệt độ, thời gian đã bật, và nút **Khởi động lại loa** (không xóa gì).
+- **Nhấn nhanh 2 lần nút trên đầu loa: bật / tắt từ đánh thức.** Nhấn 1 lần vẫn là nói chuyện, 3 lần vẫn là Bluetooth. Nhấn khi đang phát nhạc: nhạc im ngay, nhấn đúp thì nhạc phát tiếp.
+- **Chữ trong khung chat hiện cùng lúc với tiếng**: hiện từng câu khi loa đọc tới, không nhảy ra trước. Câu trả lời cũng không còn bị nối thêm vào câu của lượt trước.
+- **Sửa DLNA**: tìm loa trên đúng card WiFi và đăng ký lại mỗi 2 phút / khi đổi mạng; hiểu lệnh gửi theo khúc; không còn khai định dạng loa không phát được (L16, WMA); danh sách phát từ điện thoại tự chuyển bài. Mục Kết nối → DLNA cho biết máy nào vừa tìm thấy loa. YouTube và Spotify dùng Chromecast, không phải DLNA.
+- **Khóa / Mở khóa trợ lý gốc của Phicomm** ngay trên trang điều khiển: Cài đặt → Hệ thống & cập nhật → “Khóa trợ lý gốc & app khác”. Chỉ chạy khi bấm, giữ nguyên sau khi rút điện, không xóa gì.
+- Đang khóa mà loa mất mạng hơn 10 phút thì tạm mở để cài WiFi bằng cách nhấn giữ nút được; có mạng lại tự khóa tiếp.
 
 ### Bản 2.15 — phản hồi nhanh
 
@@ -41,7 +50,7 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 
 - **Giao diện trên máy tính**: hết lỗi thẻ ở đầu cột bên phải bị nhòe, không đọc được.
 - **Nút trên đầu loa**: loa đọc nút thẳng từ phần cứng (qua ADB nội bộ), không phụ thuộc app khác che hay màn hình ngủ; dịch vụ trợ năng tự bật lại
-  sau khi cập nhật; nhấn là làm ngay (trước chờ 0,65 giây). Vẫn không ăn thì Cài đặt → Nghe & nút bấm → **Dạy loa nhận nút**. Nhấn nhanh 3 lần vẫn là Bluetooth.
+  sau khi cập nhật; nhấn là làm ngay (trước chờ 0,65 giây). Vẫn không ăn thì Cài đặt → Nghe & nút bấm → **Dạy loa nhận nút**. Nhấn nhanh 3 lần vẫn là Bluetooth (từ 2.16: 2 lần bật / tắt từ đánh thức).
 - **Âm lượng bằng giọng nói**: hiểu số đọc bằng chữ (“âm lượng năm mươi”), “mức 5” (= 50 %), “to nhất”, “nhỏ quá”, “tăng thêm 20”, “tắt tiếng”, “âm lượng bao nhiêu”…;
   loa nói lại mức mới rồi nghe tiếp (trước đây im lặng và kết thúc trò chuyện).
 - **Gọi “loa ơi” khi đang trò chuyện**: loa bíp và nghe câu mới, không dừng nữa. Trợ lý đang nói cũng ngắt lời được (cần bật từ đánh thức “ngay trên loa”); loa đang kêu to thì có khi phải gọi 2 lần.

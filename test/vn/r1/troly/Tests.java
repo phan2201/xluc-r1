@@ -143,6 +143,7 @@ public class Tests {
             eq("ADB: nhả ra thì chạy", "được", r[0]);
             Thread.sleep(200);
             busy.set(1);                                                          // máy tính đang giữ
+            refused.set(0);                                                       // t2 có thể bị từ chối một lần khi máy chủ giả chưa dọn xong a1
             String msg = "";
             try (AdbLocal a3 = AdbLocal.connect("127.0.0.1", port, 1000)) { } catch (Exception e) { msg = String.valueOf(e.getMessage()); }
             eq("ADB: bị giữ thì báo rõ", true, msg.contains("adb disconnect"));
@@ -403,6 +404,26 @@ public class Tests {
             st.set("com.r1box", false);
             eq("bật lại gói đã tắt", 0, dis.size());
             canHide[0] = true;
+            eq("trợ lý gốc: ban đầu đang bật", "true/false", st.stock().getBoolean("present") + "/" + st.stock().getBoolean("locked"));
+            st.lockStock(true);
+            eq("trợ lý gốc: khóa đúng gói, không đụng launcher / netctl", "[com.phicomm.speaker.device, com.phicomm.speaker.player]", hid.toString());
+            eq("trợ lý gốc: báo đã khóa", true, st.stock().getBoolean("locked"));
+            st.lockStock(true);
+            st.lockStock(false);
+            eq("trợ lý gốc: mở khóa", "0/false", hid.size() + "/" + st.stock().getBoolean("locked"));
+            canHide[0] = false;
+            st.lockStock(true);
+            eq("trợ lý gốc: không ẩn được thì tắt gói", "true/2", st.stock().getBoolean("locked") + "/" + dis.size());
+            st.lockStock(false);
+            eq("trợ lý gốc: mở lại gói đã tắt", 0, dis.size());
+            canHide[0] = true;
+            long mi = 60000;
+            eq("an toàn: chưa khóa thì không làm gì", null, OtherApps.safety(false, false, false, 99 * mi));
+            eq("an toàn: mất mạng 5 phút: chờ", null, OtherApps.safety(true, false, false, 5 * mi));
+            eq("an toàn: mất mạng 11 phút: tạm mở", false, OtherApps.safety(true, false, false, 11 * mi));
+            eq("an toàn: đã tạm mở thì thôi", null, OtherApps.safety(true, true, false, 99 * mi));
+            eq("an toàn: có mạng lại: khóa tiếp", true, OtherApps.safety(true, true, true, 0));
+            eq("an toàn: bình thường không làm gì", null, OtherApps.safety(true, false, true, 0));
             eq("app cài thêm", "[com.r1box=false]", "[" + st.list().getJSONObject(0).getString("pkg") + "=" + st.list().getJSONObject(0).getBoolean("off") + "]");
             st.set("com.r1box", true);
             eq("tắt app cài thêm", true, st.list().getJSONObject(0).getBoolean("off"));
@@ -825,6 +846,11 @@ public class Tests {
             eq("phát tiếp: quá 12 tiếng thì thôi", false, Resume.shouldResume(st, NOW + 13 * 3600000L));
             eq("phát tiếp: đã dừng thì thôi", false, Resume.shouldResume(Resume.parse(Resume.json(q, 0, 0, 40, false, NOW).toString()), NOW + 1000));
         } catch (Exception e) { eq("phát tiếp", "ok", String.valueOf(e)); }
+        // ---- tình trạng loa
+        eq("CPU: phần trăm", 25, Device.percent(Device.cpuTimes("cpu  100 0 100 800 0 0 0 0 0 0"), Device.cpuTimes("cpu  110 0 115 870 5 0 0 0 0 0")));
+        eq("CPU: dòng lạ", null, Device.cpuTimes("intr 1 2"));
+        eq("RAM: nhân cũ không có MemAvailable", "1000/600", Device.mem("MemTotal:  1000 kB\nMemFree:  100 kB\nBuffers: 50 kB\nCached:  450 kB\nSwapCached: 9 kB\n")[0] + "/" + Device.mem("MemTotal:  1000 kB\nMemFree:  100 kB\nBuffers: 50 kB\nCached:  450 kB\nSwapCached: 9 kB\n")[1]);
+        eq("nhiệt độ", "47/47/-1", Device.celsius("47000\n") + "/" + Device.celsius("47") + "/" + Device.celsius(""));
         // ---- DLNA
         {
             final String[] played = {""};
@@ -874,6 +900,21 @@ public class Tests {
             sub.put("callback", "<http://127.0.0.1:1/cb>");
             Dlna.Resp sr = d.handle("SUBSCRIBE", "/dlna/AVTransport/event", sub, "");
             eq("DLNA: đăng ký sự kiện", true, sr.code == 200 && sr.headers[0].startsWith("SID: uuid:"));
+            h.put("soapaction", "urn:schemas-upnp-org:service:AVTransport:1#SetNextAVTransportURI");
+            eq("DLNA: bài kế báo không hỗ trợ (điện thoại tự gửi)", true, d.handle("POST", "/dlna/AVTransport/control", h, "").body.contains("<errorCode>602<") && !Dlna.scpd(Dlna.AVT_ACTIONS, Dlna.AVT_VARS).contains("SetNextAV"));
+            eq("DLNA: không khai định dạng loa không phát được", false, Dlna.SINK.contains("L16") || Dlna.SINK.contains("audio/*"));
+            h.put("soapaction", "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI");
+            d.handle("POST", "/dlna/AVTransport/control", h, "<CurrentURI>http://192.168.1.5/a?x=1&#38;y=2</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>");
+            eq("DLNA: ký tự mã hóa số trong link", "http://192.168.1.5/a?x=1&y=2|Phát từ điện thoại|", played[0]);
+            d.handle("POST", "/dlna/AVTransport/control", h, "<CurrentURI><![CDATA[http://192.168.1.5/b?x=1&y=2]]></CurrentURI>");
+            eq("DLNA: link trong CDATA", "http://192.168.1.5/b?x=1&y=2|Phát từ điện thoại|", played[0]);
+            eq("DLNA: sự kiện ConnectionManager", true, d.lastChange("ConnectionManager").contains("<SinkProtocolInfo>http-get"));
+            java.util.Map<String, String> rq = new java.util.HashMap<>();
+            rq.put("remote-addr", "192.168.1.9");
+            d.handle("GET", "/dlna/desc.xml", rq, "");
+            try {
+                eq("HTTP: nội dung theo khúc", "<a>xin chào</a>", new String(WebServer.readChunked(new java.io.ByteArrayInputStream("5;x=1\r\n<a>xi\r\n0B\r\nn chào</a>\r\n0\r\n\r\n".getBytes("UTF-8"))), "UTF-8"));
+            } catch (Exception e) { eq("HTTP: nội dung theo khúc", "ok", String.valueOf(e)); }
             eq("DLNA: sự kiện có trạng thái", true, d.lastChange("AVTransport").contains("TransportState val=&quot;PLAYING&quot;"));
         }
         // ---- MQTT + Home Assistant

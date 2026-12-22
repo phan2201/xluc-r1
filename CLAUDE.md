@@ -82,6 +82,10 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.15 (tốc độ): `Vad` (ngưỡng thích nghi, `speed` ultra|balanced|careful); `Xiaozhi.preconnect/connectAsync` (mọi lần nối qua luồng `conn`), `drain()` phát nốt bộ đệm, `bufMs` tự dài khi đứt tiếng;
   `WakeVosk.LIKE` + `effective()` (bộ từ nhạy), `wakeLive` (bộ từ chặt) lúc loa đang nói; `ClaudeStream` (SSE) + `Speaker.Talk` đọc theo câu; kho giọng đọc `files/tts`; `svc.latency`. AI kiểu OpenAI chưa đọc theo dòng chảy.
   Đo từ đánh thức: `pip install vosk` + `vosk-model-small-vn-0.4` + Google TTS đổi cao độ bằng ffmpeg.
+- 2.16: `OtherApps.lockStock/stock` (nút khóa trợ lý gốc, `/api/otherapps` action=stock), `stockLock`/`stockReleased` + `stockSafetyLoop` (chỉ khi người dùng đã khóa: mất mạng >10 phút tạm mở, có mạng khóa lại). Không tự khóa nếu người dùng chưa bấm.
+  `buttonDown`: 2 lần = `toggleWake`; đang phát nhạc thì nhấn 1 = tạm dừng rồi 0,6 s sau mới tắt hẳn. `Device` (`/api/device`, action=reboot = `reboot` quyền shell).
+  Chat: `newQuestion` tăng `turn`; chữ trả lời hiện theo tiếng: `Speaker.caption` (từng đoạn đọc), Xiaozhi giữ chữ trong `caps` tới khi loa phát tới vị trí đó (`reveal`); trang hỏi `/api/chat` mỗi 350 ms lúc bận. Đừng gán thẳng `lastA`, dùng `sayAnswer`/`showAnswer`.
+  `Dlna.ssdpRound`: vào nhóm multicast trên `Net.iface()`, mở lại mỗi 2 phút; `Item.cast` = hết bài thì dừng (điện thoại tự gửi bài kế). Thử bằng `async_upnp_client` (PyPI) qua `adb forward`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

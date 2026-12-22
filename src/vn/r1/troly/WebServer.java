@@ -96,6 +96,25 @@ public final class WebServer {
         return sb.toString();
     }
 
+    /** Nội dung gửi theo khúc (Transfer-Encoding: chunked) — vài app truyền nhạc DLNA gửi lệnh kiểu này. */
+    static byte[] readChunked(InputStream in) throws java.io.IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        while (true) {
+            String l = readLine(in).replaceAll(";.*$", "").trim();
+            int n;
+            try { n = Integer.parseInt(l, 16); } catch (NumberFormatException e) { throw new java.io.IOException("chunk hỏng"); }
+            if (n <= 0) break;
+            if (n > (1 << 20) - o.size()) throw new java.io.IOException("nội dung quá lớn");
+            byte[] b = new byte[n];
+            int g = 0;
+            while (g < n) { int k = in.read(b, g, n - g); if (k < 0) throw new java.io.IOException("đứt giữa chừng"); g += k; }
+            o.write(b, 0, n);
+            readLine(in);
+        }
+        while (!readLine(in).isEmpty()) { }
+        return o.toByteArray();
+    }
+
     private void serve(Socket s) {
         try {
             s.setSoTimeout(20000);
@@ -196,8 +215,10 @@ public final class WebServer {
                 s.close();
                 return;
             }
-            byte[] body = new byte[Math.min(len, 1 << 20)];
-            int got = 0;
+            if ("100-continue".equalsIgnoreCase(heads.get("expect"))) { s.getOutputStream().write("HTTP/1.1 100 Continue\r\n\r\n".getBytes("UTF-8")); s.getOutputStream().flush(); }
+            String te = heads.get("transfer-encoding");
+            byte[] body = te != null && te.toLowerCase(java.util.Locale.US).contains("chunked") ? readChunked(in) : new byte[Math.min(len, 1 << 20)];
+            int got = te != null && body.length > 0 && len == 0 ? body.length : 0;
             while (got < body.length) {
                 int n = in.read(body, got, body.length - got);
                 if (n < 0) break;
@@ -220,6 +241,7 @@ public final class WebServer {
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
             } else if (path.startsWith("/dlna/")) {                // điện thoại truyền nhạc tới loa (DLNA / UPnP)
                 Dlna d = svc.dlna;
+                heads.put("remote-addr", s.getInetAddress() == null ? "" : s.getInetAddress().getHostAddress());
                 Dlna.Resp r = d == null ? new Dlna.Resp(404, "text/plain", "DLNA đang tắt") : d.handle(method, path, heads, bodyStr);
                 byte[] b = r.body.getBytes("UTF-8");
                 StringBuilder hd = new StringBuilder("HTTP/1.1 ").append(r.code).append(r.code == 200 ? " OK" : r.code == 500 ? " Internal Server Error" : " Error")
@@ -351,6 +373,10 @@ public final class WebServer {
     private JSONObject api(String name, JSONObject in) throws Exception {
         switch (name) {
             case "status": return svc.status();
+            case "chat": return svc.chat();
+            case "device":
+                if ("reboot".equals(in.optString("action"))) { svc.rebootDevice(); return ok(); }
+                return svc.device.json(svc.getFilesDir()).put("ok", true);
             case "config":
                 if (in.length() > 0) {
                     svc.cfg.update(in);
@@ -380,7 +406,8 @@ public final class WebServer {
             case "ask": {
                 String t = in.optString("text").trim();
                 if (t.isEmpty()) throw new Exception("Hãy nhập câu hỏi");
-                return ok().put("answer", svc.askAndWait(t));
+                String a = svc.askAndWait(t);
+                return ok().put("answer", a).put("turn", svc.turn);
             }
             case "say": {
                 String t = in.optString("text").trim();
@@ -435,7 +462,12 @@ public final class WebServer {
             }
             case "otherapps": {                                     // app cài thêm có thể tranh mic
                 if ("set".equals(in.optString("action"))) svc.others.set(in.optString("pkg"), in.optBoolean("off"));
-                return ok().put("others", svc.others.list());
+                if ("stock".equals(in.optString("action"))) {
+                    svc.others.lockStock(in.optBoolean("off"));
+                    svc.cfg.update(new JSONObject().put("stockLock", String.valueOf(in.optBoolean("off"))).put("stockReleased", "false"));
+                    if (in.optBoolean("off")) svc.mic.abort = true;      // trợ lý gốc vừa nhả mic: mở lại mic
+                }
+                return ok().put("stock", svc.others.stock()).put("others", svc.others.list());
             }
             case "silenceothers": svc.silenceOthers(); return ok().put("still", svc.otherAppPlaying());
             case "musiccheck": {                                  // kiểm tra máy chủ nhạc trên máy tính

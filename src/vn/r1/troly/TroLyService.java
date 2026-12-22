@@ -64,6 +64,40 @@ public class TroLyService extends Service {
     volatile boolean micPaused = false;
     volatile String state = "sẵn sàng";
     volatile String lastQ = "", lastA = "";
+    volatile int turn = 0;                                  // số thứ tự câu hỏi: trang điều khiển biết câu trả lời thuộc câu nào
+
+    /** Có câu hỏi mới. */
+    synchronized void newQuestion(String q) { turn++; lastQ = q; lastA = ""; }
+
+    /** Chữ trả lời hiện trên trang; bỏ qua nếu người dùng đã hỏi câu khác. */
+    synchronized void showAnswer(int t, String a) { if (t == turn) lastA = a; }
+
+    /** Khung chat (trang điều khiển hỏi dày khi loa đang trò chuyện nên phải nhẹ). */
+    JSONObject chat() throws Exception {
+        synchronized (this) {
+            return new JSONObject().put("ok", true).put("turn", turn).put("lastQ", lastQ).put("lastA", lastA)
+                    .put("state", state).put("busy", isBusy()).put("xzStatus", xiaozhi.status);
+        }
+    }
+
+    /** Hiện dần câu trả lời theo từng đoạn loa đọc tới. */
+    private void captionOn(final int t) {
+        speaker.caption = new Speaker.Caption() { @Override public void part(String p) {
+            synchronized (TroLyService.this) { if (t == turn) lastA = lastA.isEmpty() ? p : lastA + " " + p; }
+        } };
+    }
+
+    /** Loa đọc câu trả lời, chữ hiện cùng lúc với tiếng. */
+    void sayAnswer(final String text) {
+        final int t = turn;
+        pendingSay.incrementAndGet();
+        brain.submit(new Callable<String>() {
+            @Override public String call() {
+                try { captionOn(t); return sayNow(text); }
+                finally { speaker.caption = null; showAnswer(t, text); pendingSay.decrementAndGet(); }
+            }
+        });
+    }
     private PowerManager.WakeLock wl;
     private WifiManager.WifiLock wifiLock;
 
@@ -140,6 +174,8 @@ public class TroLyService extends Service {
         new Thread(new Runnable() { @Override public void run() { timerLoop(); } }, "timers").start();
         new Thread(new Runnable() { @Override public void run() { watchdog(); } }, "watchdog").start();
         new Thread(new Runnable() { @Override public void run() { enableKeyService(); } }, "key-service").start();
+        if (!"off".equals(System.getProperty("r1.keysvc")))
+            new Thread(new Runnable() { @Override public void run() { stockSafetyLoop(); } }, "stock-safety").start();
         if (!"off".equals(System.getProperty("r1.keysvc")))
             new Thread(new Runnable() { @Override public void run() { btnReader.loop(); } }, "button-reader").start();
         applyServices();
@@ -227,9 +263,38 @@ public class TroLyService extends Service {
         led.forget();
     }
 
-    final OtherApps others = new OtherApps(new OtherApps.Shell() {
+    final OtherApps.Shell shell = new OtherApps.Shell() {
         @Override public String run(String cmd, int ms) throws Exception { return Root.shell(cmd, ms); }
-    });
+    };
+    final OtherApps others = new OtherApps(shell);
+    final Device device = new Device();
+
+    void rebootDevice() throws Exception {
+        if (updater.working) throw new Exception("Loa đang tải / cài bản mới, đợi xong rồi hãy khởi động lại");
+        saveResume();
+        device.reboot(shell);
+    }
+
+    private void stockSafetyLoop() {
+        long offSince = 0;
+        while (running) {
+            try {
+                Thread.sleep(30000);
+                boolean on = Net.online();
+                long now = System.currentTimeMillis();
+                offSince = on ? 0 : offSince == 0 ? now : offSince;
+                Boolean lock = OtherApps.safety(cfg.b("stockLock"), cfg.b("stockReleased"), on, on ? 0 : now - offSince);
+                if (lock == null) continue;
+                others.lockStock(lock);
+                cfg.update(new JSONObject().put("stockReleased", lock ? "false" : "true"));
+                if (!lock) L.i("Mất mạng hơn 10 phút: tạm mở trợ lý gốc. Rút điện cắm lại rồi nhấn giữ nút trên loa để cài WiFi; có mạng loa tự khóa lại");
+            } catch (InterruptedException e) { return;
+            } catch (Throwable e) {
+                L.i("Khóa trợ lý gốc: " + e.getMessage());
+                try { Thread.sleep(300000); } catch (InterruptedException ie) { return; }
+            }
+        }
+    }
 
     /** Gọi sau khi lưu cài đặt. */
     public void onConfigChanged() {
@@ -269,7 +334,7 @@ public class TroLyService extends Service {
     /**
      * Một lần nhấn nút từ một đường (nhân Linux, trợ năng, màn hình app). Cùng một lần nhấn có thể tới từ nhiều đường:
      * mỗi đường đếm riêng, chỉ xử lý khi có đường đếm được nhiều lần nhấn hơn số đã xử lý.
-     * Lần nhấn đầu làm NGAY (trước đây chờ 0,65 giây nên trông như nút không ăn); nhấn nhanh 3 lần: Bluetooth.
+     * Lần nhấn đầu làm NGAY (trước đây chờ 0,65 giây nên trông như nút không ăn); nhấn nhanh 2 lần: bật / tắt từ đánh thức, 3 lần: Bluetooth.
      */
     void buttonDown(String source) {
         final long now = System.currentTimeMillis();
@@ -287,13 +352,51 @@ public class TroLyService extends Service {
         if (ringing) { L.i("Nút trên loa: tắt chuông"); stopAll(); return; }
         if (count > 3) return;
         new Thread(new Runnable() { @Override public void run() {
-            if (count == 3) { toggleBluetooth(); return; }
+            if (count == 3) { resumeAfterPress(); toggleBluetooth(); return; }
+            if (count == 1 && !isBusy() && player.isPlaying()) {          // đang phát nhạc: im ngay, chờ xem có nhấn tiếp không (nhấn 2-3 lần thì nhạc phát tiếp)
+                pressPaused = true;
+                player.togglePause();
+                if (!lastPress(now)) return;
+                pressPaused = false;
+                L.i("Nút trên loa: tắt nhạc");
+                player.stop();
+                return;
+            }
             if (count == 2) {                                           // chờ xem có phải nhấn 3 lần không
-                try { Thread.sleep(PRESS_GAP); } catch (InterruptedException e) { return; }
-                synchronized (btnLock) { if (lastPress != now) return; }
+                if (!lastPress(now)) return;
+                resumeAfterPress();
+                toggleWake();
+                return;
             }
             buttonAction();
         } }, "button").start();
+    }
+
+    private volatile boolean pressPaused = false;
+
+    /** Chờ hết khoảng nhấn nhanh; true nếu không có lần nhấn nào nữa. */
+    private boolean lastPress(long at) {
+        try { Thread.sleep(PRESS_GAP); } catch (InterruptedException e) { return false; }
+        synchronized (btnLock) { return lastPress == at; }
+    }
+
+    private void resumeAfterPress() {
+        if (!pressPaused) return;
+        pressPaused = false;
+        if (player.isPaused()) player.togglePause();
+    }
+
+    /** Nhấn nút 2 lần: bật / tắt nghe từ đánh thức (lần nhấn đầu vừa mở phiên nghe thì hủy phiên đó). */
+    void toggleWake() {
+        final boolean on = !cfg.b("wakeMode");
+        L.i("Nút trên loa bấm 2 lần: " + (on ? "bật" : "tắt") + " từ đánh thức");
+        if (isBusy()) stopAll();
+        try { cfg.update(new JSONObject().put("wakeMode", on ? "true" : "false")); } catch (Exception e) { L.e("Từ đánh thức", e); return; }
+        if (on && useVosk()) vosk.prepareAsync();
+        mic.abort = true;
+        synchronized (lock) { lock.notifyAll(); }
+        sayAsync(!on ? "Đã tắt từ đánh thức. Muốn nói chuyện thì nhấn nút."
+                : useVosk() && !vosk.ready() ? "Đã bật từ đánh thức, đang chuẩn bị, chờ một chút rồi hãy gọi." : "Đã bật từ đánh thức.");
     }
 
     /** Chế độ Bluetooth mà lâu không có điện thoại nào kết nối thì tự tắt. */
@@ -690,14 +793,15 @@ public class TroLyService extends Service {
     /** Xử lý một câu: lệnh điều khiển cục bộ trước, còn lại hỏi Claude. */
     String handle(String text) {
         cancelReply = false;
-        lastQ = text;
+        newQuestion(text);
+        final int tn = turn;
         String answer = localCommand(text);
         Speaker.Talk talk = null;
         if (answer == null && isXiaozhiMode()) {
             state = "đang hỏi Xiaozhi";
             String a = xiaozhi.runSession(text);      // máy chủ Xiaozhi tự đọc câu trả lời
             state = "sẵn sàng";
-            lastA = a;
+            showAnswer(tn, a);
             return a.isEmpty() ? "(Không nhận được câu trả lời)" : a;
         }
         if (answer == null) {
@@ -712,6 +816,7 @@ public class TroLyService extends Service {
                         latency = String.format(java.util.Locale.US, "%.1f giây từ lúc gửi câu hỏi", (System.currentTimeMillis() - t0) / 1000.0);
                         L.i("Phản hồi: bắt đầu đọc sau " + latency);
                     } });
+                    captionOn(tn);
                     answer = claude.ask(text, talk);
                 }
             } catch (Exception e) {
@@ -719,18 +824,20 @@ public class TroLyService extends Service {
                 answer = "Xin lỗi, mình không kết nối được tới trợ lý. " + shortErr(e);
             }
         }
-        lastA = answer;
         L.i("Trả lời: " + answer);
         if (talk != null && talk.any()) {
             if (cancelReply) speaker.stop();
             if (answer.startsWith("Xin lỗi, mình không")) talk.text("\n" + answer);   // lỗi hoặc bị từ chối giữa chừng
             talk.finish();
+            speaker.caption = null;
             player.duck(false);
             state = "sẵn sàng";
+            showAnswer(tn, answer);
             return answer;
         }
-        if (cancelReply) { L.i("Đã dừng: không đọc câu trả lời"); state = "sẵn sàng"; player.duck(false); return answer; }
-        sayNow(answer);
+        if (cancelReply) { L.i("Đã dừng: không đọc câu trả lời"); state = "sẵn sàng"; player.duck(false); speaker.caption = null; showAnswer(tn, answer); return answer; }
+        captionOn(tn);
+        try { sayNow(answer); } finally { speaker.caption = null; showAnswer(tn, answer); }
         return answer;
     }
 
@@ -870,8 +977,7 @@ public class TroLyService extends Service {
                 if (!async) return searchAnswer(q);
                 new Thread(tracked(new Runnable() { @Override public void run() {
                     String a = searchAnswer(q);
-                    lastA = a;
-                    sayAsync(a);
+                    sayAnswer(a);
                 } }), "search").start();
                 return "";
             }
@@ -881,8 +987,7 @@ public class TroLyService extends Service {
                 new Thread(tracked(new Runnable() { @Override public void run() {
                     if (on) sayAsync("Đang bật Bluetooth.");
                     String m = setBluetooth(on);
-                    lastA = m;
-                    sayAsync(m);
+                    sayAnswer(m);
                 } }), "bt-voice").start();
                 return "";
             }
@@ -897,8 +1002,7 @@ public class TroLyService extends Service {
                         if (!async) return news.answer();
                         new Thread(tracked(new Runnable() { @Override public void run() {
                             String a = news.answer();
-                            lastA = a;
-                            sayAsync(a);
+                            sayAnswer(a);
                         } }), "news").start();
                         return "";
                     }
@@ -914,9 +1018,8 @@ public class TroLyService extends Service {
                 if (!async) return weather.answer(place, day, rain);
                 new Thread(tracked(new Runnable() { @Override public void run() {
                     String a = weather.answer(place, day, rain);
-                    lastA = a;
                     L.i("Thời tiết: " + a);
-                    sayAsync(a);
+                    sayAnswer(a);
                 } }), "weather").start();
                 return "";
             }
@@ -1031,7 +1134,9 @@ public class TroLyService extends Service {
         return new Dlna.Target() {
             @Override public void play(String url, String title, String artist, String thumb) {
                 java.util.List<Music.Item> l = new java.util.ArrayList<>();
-                l.add(new Music.Item(title, url, url).meta(artist, thumb, 0));
+                Music.Item it = new Music.Item(title, url, url).meta(artist, thumb, 0);
+                it.cast = true;
+                l.add(it);
                 player.playList(l, 0);
             }
             @Override public void resume() { if (player.isPaused()) player.togglePause(); }
@@ -1488,7 +1593,7 @@ public class TroLyService extends Service {
                 .put("mqtt", ha.mqttStatus)
                 .put("health", health)
                 .put("lastQ", lastQ)
-                .put("lastA", lastA)
+                .put("lastA", lastA).put("turn", turn).put("dlnaInfo", dlna == null ? "Đang tắt" : dlna.info())
                 .put("tls", Tls.tlsInfo)
                 .put("version", updater.currentName());
     }

@@ -62,6 +62,12 @@ public final class Speaker {
         if (sys != null) sys.stop();
     }
 
+    /** Báo từng đoạn ngay trước lúc loa đọc đoạn đó, để chữ trên trang điều khiển hiện cùng lúc với tiếng. */
+    interface Caption { void part(String text); }
+    volatile Caption caption;
+
+    private void showing(String text) { Caption c = caption; if (c != null) c.part(text); }
+
     /** Đọc và chờ đến khi đọc xong. */
     public void say(String text) {
         text = clean(text);
@@ -94,6 +100,7 @@ public final class Speaker {
             @Override public void onDone(String id) { done.countDown(); }
             @Override public void onError(String id) { done.countDown(); }
         });
+        showing(text);
         sys.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.nanoTime());
         try { done.await(120, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
     }
@@ -109,9 +116,10 @@ public final class Speaker {
                 @Override public File call() throws Exception { return fetch(p, idx); }
             }));
         }
-        for (Future<File> f : files) {
+        for (int i = 0; i < parts.size(); i++) {
             if (stopFlag) break;
-            File file = f.get(45, TimeUnit.SECONDS);
+            File file = files.get(i).get(45, TimeUnit.SECONDS);
+            if (!stopFlag) showing(parts.get(i));
             playFile(file.getAbsolutePath());
             drop(file);
         }
@@ -183,7 +191,7 @@ public final class Speaker {
                         File f = ((Future<File>) a[1]).get(45, TimeUnit.SECONDS);
                         if (first) onStart.run();
                         first = false;
-                        if (!stopFlag) playFile(f.getAbsolutePath());
+                        if (!stopFlag) { showing((String) a[0]); playFile(f.getAbsolutePath()); }
                         drop(f);
                     } catch (Exception e) { L.e("Google TTS lỗi", e); if (sysReady && !stopFlag) saySystem((String) a[0]); }
                 }

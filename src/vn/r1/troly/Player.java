@@ -126,6 +126,7 @@ public final class Player {
 
     /** Chọn bài kế tiếp. auto = hết bài tự chuyển (khi đó lặp một bài thì phát lại bài này). */
     synchronized void advance(boolean auto) {
+        if (auto && idx >= 0 && idx < queue.size() && queue.get(idx).cast) { stop(); return; }
         if (auto && repeat == 2 && idx >= 0 && idx < queue.size()) { jumpTo(idx); return; }
         int n = queue.size();
         int to = nextIndex(idx, n, shuffle, repeat, rnd);

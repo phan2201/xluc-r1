@@ -20,7 +20,15 @@ public final class Net {
      * (ví dụ card WiFi Direct p2p0 192.168.49.1): giờ ưu tiên wlan, rồi eth, bỏ qua card ảo.
      */
     public static String ip() {
-        String best = null;
+        Object[] b = best();
+        return b == null ? NO_IP : (String) b[1];
+    }
+
+    /** Card mạng có địa chỉ ip() (null nếu chưa có mạng): multicast phải đi đúng card WiFi, không phải p2p0. */
+    static NetworkInterface iface() { Object[] b = best(); return b == null ? null : (NetworkInterface) b[0]; }
+
+    private static Object[] best() {
+        Object[] best = null;
         int bestRank = Integer.MAX_VALUE;
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -28,11 +36,11 @@ public final class Net {
                 for (InetAddress a : Collections.list(ni.getInetAddresses())) {
                     if (!(a instanceof Inet4Address) || a.isLoopbackAddress() || a.isLinkLocalAddress()) continue;
                     int r = rank(ni.getName(), a.getHostAddress());
-                    if (r < bestRank) { bestRank = r; best = a.getHostAddress(); }
+                    if (r < bestRank) { bestRank = r; best = new Object[]{ni, a.getHostAddress()}; }
                 }
             }
         } catch (Exception ignored) { }
-        return best == null ? NO_IP : best;
+        return best;
     }
 
     /** Thứ tự ưu tiên card mạng (nhỏ = tốt). */
