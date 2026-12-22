@@ -953,12 +953,10 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
       <small class="mute" id="otaMethod">Loa cần cầu shell cổng 8080, ADB qua mạng (cổng 5555) hoặc đã root.</small></details>
   </div>
   <div class="card" id="grp-stock">
-    <h3>Trợ lý gốc &amp; app khác trên loa</h3>
-    <div class="sw" style="border-top:0;padding-top:0"><span>Tắt trợ lý gốc của Phicomm<small>Nó tự chạy mỗi lần bật loa, tranh mic và nút với XLUC R1 làm loa bị đơ. Gạt tắt mục này là trợ lý gốc trở lại, không mất gì.</small></span><label class="toggle"><input type="checkbox" id="stockOff"><i></i></label></div>
-    <div class="small mute" id="stockSt" style="margin-top:6px"></div>
-    <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="stockList()">Xem app khác cài trên loa</button></div>
+    <h3>App khác trên loa</h3>
+    <small class="mute">App khác (ví dụ AI BOX) có thể tranh mic, đèn và tự phát nhạc cũ. Tắt ở đây được, bật lại lúc nào cũng được, không mất gì.</small>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="stockList()">Xem app cài trên loa</button></div>
     <div class="list" id="stockBox"></div>
-    <small class="mute" style="display:block;margin-top:8px">Đổi nhà mạng / WiFi: cài WiFi mới ở mục Kết nối trước khi đổi. Lỡ mất mạng quá 10 phút thì loa tự mở lại trợ lý gốc: rút điện cắm lại, rồi nhấn giữ nút trên loa để cài WiFi như cũ.</small>
   </div>
   <div class="card" id="grp-wd">
     <h3>Tự phục hồi</h3>
@@ -1026,8 +1024,8 @@ var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','ef
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','rgbMode','rgbColor','rgbSpeed','ledStatus','wakeSound','rgbColor2','rgbFw','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
-'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','stockOff'];
-var BOOL={stockOff:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth'];
+var BOOL={eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói'],['ledIdle','Lúc chờ (chế độ cũ “theo trạng thái”)'],['ledMusic','Phát nhạc (chế độ cũ)']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -1140,7 +1138,7 @@ function drawMusic(){
   $('tPos').textContent=fmt(S.pos);$('tDur').textContent=S.dur?fmt(S.dur):(isR&&on?'Trực tiếp':'0:00');
   $('pBar').style.width=S.dur?Math.min(100,100*S.pos/S.dur)+'%':(isR&&on?'100%':'0');
   $('ppBtn').innerHTML=on?'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-  $('otherCard').classList.toggle('hidden',!S.otherMusic);if(S.stock)$('stockSt').textContent='Trợ lý gốc: '+S.stock;
+  $('otherCard').classList.toggle('hidden',!S.otherMusic);
   $('shufBtn').classList.toggle('on',!!S.shuffle);$('repBtn').classList.toggle('on',S.repeat>0);$('repBtn').classList.toggle('rep-one',S.repeat===2);
   var sp=+(S.speed||1);document.querySelectorAll('#spdRow button').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-s')===sp)});
   $('spdRow').classList.toggle('off',!!S.engine&&S.engine!=='ExoPlayer');
@@ -1343,11 +1341,11 @@ setInterval(ledPreview,150);
 
 function btnLearn(){$('btnSt').textContent='Đang chờ… hãy nhấn nút trên đầu loa (15 giây)';
   api('btnlearn').then(function(j){$('btnSt').textContent=j.ok?'Đã nhớ nút (mã '+j.code+'). Nhấn thử nút trên loa: loa phải bíp và nghe.':(j.error||'Không nhận được nút');if(j.ok)toast('Đã nhớ nút trên loa')})}
-function stockDraw(j){if(!j.ok)return;var o=j.others||[];$('stockSt').textContent='Trợ lý gốc: '+j.status;
+function stockDraw(j){if(!j.ok)return;var o=j.others||[];
   $('stockBox').innerHTML=o.length?o.map(function(a){return'<div class="it"><div class="m"><b>'+esc(a.pkg)+'</b><small>'+(a.off?'Đang tắt':'Đang bật')+'</small></div><button class="btn sm ghost" data-p="'+esc(a.pkg)+'" data-o="'+(a.off?0:1)+'" onclick="stockSet(this)">'+(a.off?'Bật lại':'Tắt')+'</button></div>'}).join(''):'<div class="empty">Không có app nào khác cài thêm</div>'}
-function stockList(){$('stockBox').innerHTML='<div class="empty">Đang xem…</div>';api('stock').then(function(j){if(j.ok===false){$('stockBox').innerHTML='';return}stockDraw(j)})}
+function stockList(){$('stockBox').innerHTML='<div class="empty">Đang xem…</div>';api('otherapps').then(function(j){if(j.ok===false){$('stockBox').innerHTML='';return}stockDraw(j)})}
 function stockSet(b){var off=b.dataset.o==='1';if(off&&!confirm('Tắt app '+b.dataset.p+' trên loa? Bật lại được bất cứ lúc nào ở đây.'))return;b.disabled=true;
-  api('stock',{action:'set',pkg:b.dataset.p,off:off}).then(function(j){b.disabled=false;stockDraw(j);if(j.ok)toast(off?'Đã tắt app':'Đã bật lại app')})}
+  api('otherapps',{action:'set',pkg:b.dataset.p,off:off}).then(function(j){b.disabled=false;stockDraw(j);if(j.ok)toast(off?'Đã tắt app':'Đã bật lại app')})}
 function alarmTest(){var w=v('alarmSound');api('config',{alarmSound:w}).then(function(j){if(j.ok===false)return;CFG.alarmSound=w;
   api('alarmtest').then(function(r){if(r.ok)toast(w==='custom'&&!r.custom?'Chưa có file tải lên: loa phát tiếng mặc định':'Đang phát âm báo thức trên loa')})})}
 function alarmUp(inp){var f=inp.files[0];if(!f)return;if(f.size>15<<20){toast('File quá lớn (tối đa 15 MB)',true);return}$('alarmSndSt').textContent='Đang tải lên '+f.name+'…';

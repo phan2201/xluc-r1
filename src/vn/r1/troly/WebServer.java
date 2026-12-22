@@ -258,7 +258,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("stockOff") || k.startsWith("ui"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.startsWith("ui"))) return false;
         }
         return true;
     }
@@ -433,9 +433,9 @@ public final class WebServer {
                 svc.ledScan(codes, Math.max(1000, Math.min(10000, in.optInt("ms", 3000))));
                 return ok().put("scanning", svc.ledScanning).put("count", codes.size());
             }
-            case "stock": {                                         // trợ lý gốc + app cài thêm có thể tranh mic
-                if ("set".equals(in.optString("action"))) svc.stock.set(in.optString("pkg"), in.optBoolean("off"));
-                return ok().put("status", svc.stock.status).put("others", svc.stock.others());
+            case "otherapps": {                                     // app cài thêm có thể tranh mic
+                if ("set".equals(in.optString("action"))) svc.others.set(in.optString("pkg"), in.optBoolean("off"));
+                return ok().put("others", svc.others.list());
             }
             case "silenceothers": svc.silenceOthers(); return ok().put("still", svc.otherAppPlaying());
             case "musiccheck": {                                  // kiểm tra máy chủ nhạc trên máy tính

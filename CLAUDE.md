@@ -32,7 +32,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - Loa tự cài bằng `pm install -r` qua: cầu shell `ws://127.0.0.1:8080` → ADB nội bộ `127.0.0.1:5555` (`AdbLocal`) → su.
   APK tải về lưu ở bộ nhớ trong nếu thẻ nhớ không ghi được (R1: `/mnt/internal_sd` báo EACCES).
 
-- **22/12/2026: OTA đã trả về 2.10 (versionCode 37) theo yêu cầu người dùng**; `main` vẫn là mã 2.13. Bản sau phải có versionCode ≥ 41, và nên phát kênh beta / thử trên loa thật trước khi phát stable.
+- **22/12/2026: OTA đã trả về 2.10 (versionCode 37) theo yêu cầu người dùng**; 2.14 (41) phát kênh beta trước; người dùng báo chạy ổn trên loa thật mới `tools/promote.sh`.
 
 ## Bản đồ mã (`src/vn/r1/troly`)
 
@@ -76,7 +76,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.11: `ButtonReader` (cách đọc đổi ở 2.13; mã quét từ *.kl hoặc `btnScan`, `/api/btnlearn`); mọi đường nút gọi `buttonDown(nguồn)` — đếm riêng từng nguồn, nhấn 1 làm ngay, nhấn 2 chờ 0,6 s, nhấn 3 = Bluetooth.
   `Commands.volume` (số bằng chữ `digits`, thang 10); `WakeVosk.feedLive` (kết quả tạm) để gọi "loa ơi" ngắt lời lúc Xiaozhi đang nói; `Xiaozhi.finish` = lệnh kết thúc phiên, rớt kết nối thì nối lại ≤ 2 lần.
   Giao diện 2 cột dùng `.cols/.col` (flex); KHÔNG dùng CSS `columns` với thẻ kính (cắt mảnh → trình duyệt vẽ nhòe thẻ đầu cột sau).
-- 2.12: `StockApps` (pm hide/unhide qua `Root.run`, chỉ 3 gói player/device/airskill; KHÔNG tắt launcher, netctl) + `TroLyService.stockLoop`/`stockWant` (`stockOff`; chỉ tắt khi có mạng, mất mạng >10 phút mở lại để cài WiFi), `/api/stock`.
+- 2.12 → 2.14: `OtherApps` (pm hide/unhide app cài thêm khi người dùng bấm, `/api/otherapps`). Tự tắt trợ lý gốc (`stockLoop`) đã BỎ ở 2.14 theo yêu cầu người dùng; làm bằng `tools/windows/tat-tro-ly-goc.bat`.
   Đèn: ghi `/sys/class/leds/multi_leds0/led_color` dạng `7fff rrggbb` (mặt nạ 15 bóng + màu, cần root/selinux) — theo r1-helper, CHƯA dùng; có thể làm dải màu thật và độ sáng.
 - 2.13: `ButtonReader` + `KeyHelper` (app_process quyền shell, chạy tách, đọc /dev/input, báo về cổng nội bộ kèm token) thay cho `AdbLocal.stream`; `AdbLocal.connect` có khóa một-người-dùng + thử lại; `Root.shell` (không cần root) cho pm/settings.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).

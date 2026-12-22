@@ -81,7 +81,6 @@ public final class Cfg {
         {"bgImage", "0"},               // hình nền trang điều khiển: 0 = không có, khác 0 = phiên bản ảnh đã tải lên
         {"bgBlur", "0"},                // độ mờ hình nền (px)
         {"bgDim", "45"},                // độ tối phủ lên hình nền (%) để chữ dễ đọc
-        {"stockOff", "true"},           // tắt trợ lý gốc của Phicomm (tranh mic, nút) khi loa có mạng
         {"resumeOnBoot", "true"},       // mất điện, bật lại thì phát tiếp bài / đài đang nghe
         {"nightVol", "false"},          // ban đêm tự nhỏ tiếng
         {"nightVolFrom", "22"},

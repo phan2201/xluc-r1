@@ -1,7 +1,6 @@
 package vn.r1.troly;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -10,24 +9,19 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Tắt trợ lý gốc của Phicomm (và app khác người dùng chọn) để không tranh mic / nút / loa phát với XLUC R1.
+ * Xem và tắt / bật app cài thêm trên loa (ví dụ AI BOX) có thể tranh mic, đèn, loa phát với XLUC R1. Chỉ chạy khi người dùng bấm.
  * Dùng "pm hide" qua ADB nội bộ: giữ nguyên sau khi khởi động lại, mở lại được bằng "pm unhide", không xóa gì.
- * Chỉ đụng tới các gói trợ lý; KHÔNG tắt com.phicomm.speaker.launcher (màn hình nền) và netctl (mạng).
- * Tên gói tham khảo dự án github.com/sagan/r1-helper.
+ * Trợ lý gốc của Phicomm là app hệ thống, không đụng tới ở đây: tắt bằng tools/windows/tat-tro-ly-goc.bat (bản 2.12–2.13 tự tắt, đã bỏ ở 2.14).
  */
-final class StockApps {
-    /** EchoService (phát / trả lời), Unisound (nghe "Tiểu Tấn"), kỹ năng đi kèm. */
-    static final List<String> STOCK = Arrays.asList("com.phicomm.speaker.player", "com.phicomm.speaker.device", "com.phicomm.speaker.airskill");
+final class OtherApps {
     private static final String SELF = "vn.r1.troly";
 
     /** Chạy một lệnh shell trên loa (thay được khi kiểm thử). */
     interface Shell { String run(String cmd, int timeoutMs) throws Exception; }
 
     private final Shell sh;
-    volatile String status = "chưa kiểm tra";
-    volatile boolean done = false;
 
-    StockApps(Shell sh) { this.sh = sh; }
+    OtherApps(Shell sh) { this.sh = sh; }
 
     static Set<String> parse(String out) {
         Set<String> s = new TreeSet<>();
@@ -69,26 +63,8 @@ final class StockApps {
         return bad;
     }
 
-    /** Đưa trợ lý gốc về đúng trạng thái mong muốn. Trả về true nếu vừa phải đổi gì đó. */
-    synchronized boolean enforce(boolean hide) throws Exception {
-        Set<String> all = parse(sh.run("pm list packages -u", 20000)), now = visible("");
-        Set<String> todo = new TreeSet<>();
-        boolean any = false;
-        Set<String> off = hide ? visible(" -d") : new TreeSet<String>();
-        for (String p : STOCK) {
-            if (all.contains(p) || now.contains(p)) any = true; else continue;
-            if (hide ? now.contains(p) && !off.contains(p) : !now.contains(p)) todo.add(p);
-        }
-        if (!hide) for (String p : visible(" -d")) if (STOCK.contains(p)) todo.add(p);
-        Set<String> bad = apply(todo, hide);
-        done = bad.isEmpty();
-        status = !any ? "loa này không có trợ lý gốc" : !bad.isEmpty() ? "không " + (hide ? "tắt" : "bật") + " được: " + bad
-                : hide ? "đã tắt, chỉ XLUC R1 dùng mic" : "đang bật";
-        return !todo.isEmpty() && todo.size() > bad.size();
-    }
-
     /** App cài thêm (không phải hệ thống): [{pkg, off}]. */
-    JSONArray others() throws Exception {
+    JSONArray list() throws Exception {
         Set<String> all = parse(sh.run("pm list packages -3 -u", 20000)), now = visible(" -3"), off = visible(" -d");
         all.addAll(now);
         JSONArray a = new JSONArray();
@@ -96,10 +72,10 @@ final class StockApps {
         return a;
     }
 
-    /** Tắt / bật một app cài thêm. Chỉ nhận app trong danh sách others(), không đụng app hệ thống. */
+    /** Tắt / bật một app cài thêm. Chỉ nhận app trong list(), không đụng app hệ thống. */
     void set(String pkg, boolean hide) throws Exception {
         boolean ok = false;
-        JSONArray a = others();
+        JSONArray a = list();
         for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getString("pkg").equals(pkg)) ok = true;
         if (!ok) throw new Exception("Không tìm thấy app này trong danh sách app cài thêm");
         Set<String> bad = apply(Arrays.asList(pkg), hide);

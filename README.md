@@ -1,9 +1,15 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.13 (mã nguồn).
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.14 (kênh thử nghiệm).
 
-> **Bản đang phát hành qua OTA: 2.10.** Các bản 2.11–2.13 tạm rút vì có loa ở 2.11/2.12 không cập nhật được. Loa đang ở 2.11 trở lên muốn về 2.10: chạy `tools/windows/ve-ban-2.10.bat`.
+> **Bản ổn định qua OTA: 2.10.** Các bản 2.11–2.13 đã rút vì có loa ở 2.11/2.12 không cập nhật được; loa đang ở các bản đó muốn về 2.10: chạy `tools/windows/ve-ban-2.10.bat`.
+
+### Bản 2.14 — gộp phần sửa của 2.11–2.13
+
+- **Giữ lại:** hết thẻ nhòe trên máy tính; nút trên đầu loa đọc thẳng từ phần cứng và “Dạy loa nhận nút”; âm lượng bằng giọng nói; gọi “loa ơi” giữa cuộc trò chuyện;
+  tự nối lại Xiaozhi; xem và tắt app cài thêm (AI BOX…). Không giữ kết nối ADB nên tự cập nhật được bình thường.
+- **Bỏ:** tự tắt trợ lý gốc của Phicomm. Ai cần thì tắt / bật bằng `tools/windows/tat-tro-ly-goc.bat` (máy tính Windows cùng WiFi với loa).
 
 ### Bản 2.13 — sửa lỗi không tự cập nhật được
 
@@ -313,7 +319,7 @@ adb shell am start -n vn.r1.troly/.MainActivity
 Lệnh cuối bắt buộc chạy 1 lần sau khi cài: Android không cho app tự chạy khi khởi động nếu chưa từng được mở.
 Từ lần bật loa sau, app tự chạy.
 
-Trợ lý gốc của Phicomm được app tự tắt khi loa có mạng (từ bản 2.12).
+Trợ lý gốc của Phicomm có thể tranh mic: tắt bằng `tools/windows/tat-tro-ly-goc.bat` (chạy lại file để bật lại).
 
 ## Kích hoạt chế độ Xiaozhi
 
