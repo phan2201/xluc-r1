@@ -10,6 +10,8 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 - **Tình trạng loa** (Cài đặt → Hệ thống & cập nhật): CPU, RAM, bộ nhớ trong, nhiệt độ, thời gian đã bật, và nút **Khởi động lại loa** (không xóa gì).
 - **Nhấn nhanh 2 lần nút trên đầu loa: bật / tắt từ đánh thức.** Nhấn 1 lần vẫn là nói chuyện, 3 lần vẫn là Bluetooth. Nhấn khi đang phát nhạc: nhạc im ngay, nhấn đúp thì nhạc phát tiếp.
 - **Chữ trong khung chat hiện cùng lúc với tiếng**: hiện từng câu khi loa đọc tới, không nhảy ra trước. Câu trả lời cũng không còn bị nối thêm vào câu của lượt trước.
+- **Hình nền chơi được, 24 mẫu** (Cài đặt → Giao diện → Hình nền): Giáng sinh, Tết, Trung thu, Halloween, làng quê, biển, đại dương, vũ trụ, khủng long, ban nhạc, sân bóng… Chạm vào chuông thì nghe Jingle Bells, chạm tên lửa thì phóng, chạm trâu thì “nghé ọ”. Chọn “Tự đổi mẫu liên tục” và nhập số phút (mặc định 30).
+- **Nhạc nền theo mẫu**: nút nốt nhạc cạnh nút sáng / tối, chọn phát trên máy đang mở trang hoặc **phát ra loa**. Loa nghe / nói thì nhạc tạm im, mở bài hát hoặc nói “tắt nhạc” là dừng. Mọi âm thanh do trang tự tổng hợp.
 - **Sửa DLNA**: tìm loa trên đúng card WiFi và đăng ký lại mỗi 2 phút / khi đổi mạng; hiểu lệnh gửi theo khúc; không còn khai định dạng loa không phát được (L16, WMA); danh sách phát từ điện thoại tự chuyển bài. Mục Kết nối → DLNA cho biết máy nào vừa tìm thấy loa. YouTube và Spotify dùng Chromecast, không phải DLNA.
 - **Khóa / Mở khóa trợ lý gốc của Phicomm** ngay trên trang điều khiển: Cài đặt → Hệ thống & cập nhật → “Khóa trợ lý gốc & app khác”. Chỉ chạy khi bấm, giữ nguyên sau khi rút điện, không xóa gì.
 - Đang khóa mà loa mất mạng hơn 10 phút thì tạm mở để cài WiFi bằng cách nhấn giữ nút được; có mạng lại tự khóa tiếp.

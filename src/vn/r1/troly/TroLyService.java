@@ -132,6 +132,10 @@ public class TroLyService extends Service {
         speaker = new Speaker(this, cfg);
         music = new Music(cfg);
         player = new Player(music);
+        bgm = new Bgm(new java.io.File(getFilesDir(), "bgm"), new Bgm.Env() {
+            @Override public boolean busy() { return isBusy() || ringing; }
+            @Override public boolean musicOn() { return !player.title().isEmpty() && !player.isPaused(); }
+        });
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         player.setAudioManager(am);
         player.initEngine(this);
@@ -240,6 +244,7 @@ public class TroLyService extends Service {
         bt.stop();
         if (mcLock != null && mcLock.isHeld()) mcLock.release();
         player.stop();
+        bgm.stop();
         speaker.stop();
         if (wl.isHeld()) wl.release();
         if (wifiLock.isHeld()) wifiLock.release();
@@ -268,6 +273,7 @@ public class TroLyService extends Service {
     };
     final OtherApps others = new OtherApps(shell);
     final Device device = new Device();
+    Bgm bgm;                                                // nhạc nền trên loa
 
     void rebootDevice() throws Exception {
         if (updater.working) throw new Exception("Loa đang tải / cài bản mới, đợi xong rồi hãy khởi động lại");
@@ -857,7 +863,7 @@ public class TroLyService extends Service {
     /** Có app khác (ví dụ AI BOX) đang phát nhạc trên loa trong khi XLUC R1 không phát gì. */
     boolean otherAppPlaying() {
         try {
-            return am.isMusicActive() && !player.isPlaying() && !player.isPaused() && "sẵn sàng".equals(state)
+            return am.isMusicActive() && bgm.playing().isEmpty() && !player.isPlaying() && !player.isPaused() && "sẵn sàng".equals(state)
                     && !xiaozhi.isActive();
         } catch (Throwable e) { return false; }
     }
@@ -969,7 +975,7 @@ public class TroLyService extends Service {
         switch (c.type) {
             case STOP:
                 if (ringing) { ringing = false; speaker.stop(); return "Đã tắt."; }
-                player.stop(); return "Đã dừng.";
+                player.stop(); bgm.stop(); return "Đã dừng.";
             case TIMER: return timerCommand(text);
             case SEARCH: {
                 if (!isXiaozhiMode()) return null;                 // Claude / AI miễn phí tự tìm trên mạng
@@ -1383,7 +1389,7 @@ public class TroLyService extends Service {
 
     private void fire(final Timers.Entry e) {
         L.i("Tới giờ: " + e.kind + (e.label.isEmpty() ? "" : " — " + e.label));
-        if (Timers.SLEEP.equals(e.kind)) { player.stop(); L.i("Hẹn giờ tắt nhạc: đã tắt"); return; }
+        if (Timers.SLEEP.equals(e.kind)) { player.stop(); bgm.stop(); L.i("Hẹn giờ tắt nhạc: đã tắt"); return; }
         final String msg = Timers.ring(e, System.currentTimeMillis(), tz());
         final boolean music = Timers.ALARM.equals(e.kind) && !e.action.isEmpty();
         final int times = music ? 1 : Timers.ALARM.equals(e.kind) ? 4 : 2;
@@ -1560,6 +1566,7 @@ public class TroLyService extends Service {
                 .put("pos", player.position())
                 .put("dur", player.duration())
                 .put("qIndex", player.index())
+                .put("bgm", bgm.playing())
                 .put("otherMusic", otherAppPlaying())
                 .put("shuffle", player.shuffle)
                 .put("speed", player.speed())

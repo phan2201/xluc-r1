@@ -670,6 +670,10 @@ public class AppIT {
         assertEquals("sẵn sàng", svc.state);
     }
 
+    private JSONObject upBgm(String id, byte[] b) throws Exception {
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/bgmupload?id=" + id)).post(RequestBody.create(MediaType.parse("audio/wav"), b)).build()).execute()) { return new JSONObject(r.body().string()); }
+    }
+
     /** Một lần nhấn nút báo từ nhiều đường chỉ tính một; nhấn đầu làm ngay. */
     @Test public void buttonFromSeveralSourcesCountsOnce() throws Exception {
         start("mode", "claude", "claudeKey", "k");
@@ -692,6 +696,21 @@ public class AppIT {
         // tình trạng loa
         JSONObject dv = get("/api/device");
         assertTrue(dv.toString(), dv.getBoolean("ok") && dv.getLong("ramTotal") > dv.getLong("ramFree") && dv.getLong("diskTotal") > 0 && dv.getInt("cpu") >= 0);
+        // nhạc nền trên loa: chưa có bản nhạc thì báo trang gửi lên; gửi rồi thì phát, "dừng" thì tắt; file lạ thì từ chối
+        assertTrue(post("/api/bgm", "{\"action\":\"play\",\"id\":\"ocean\"}").getBoolean("need"));
+        assertFalse(post("/api/bgm", "{\"action\":\"play\",\"id\":\"../x\"}").getBoolean("ok"));
+        byte[] song = new byte[4000];
+        assertFalse(upBgm("ocean", song).getBoolean("ok"));
+        System.arraycopy("RIFF".getBytes(), 0, song, 0, 4);
+        assertTrue(upBgm("ocean", song).getBoolean("ok"));
+        java.io.File bf = new java.io.File(svc.getFilesDir(), "bgm/ocean.wav");
+        assertEquals(4000, bf.length());
+        JSONObject bp = post("/api/bgm", "{\"action\":\"play\",\"id\":\"ocean\"}");
+        assertEquals(bp.toString(), "ocean", bp.getString("bgm"));
+        assertEquals("ocean", get("/api/status").getString("bgm"));
+        assertFalse("nhạc nền không bị tính là app khác", get("/api/status").getBoolean("otherMusic"));
+        post("/api/ask", "{\"text\":\"tắt nhạc\"}");
+        assertEquals("", get("/api/status").getString("bgm"));
         // khung chat: câu hỏi mới có số thứ tự mới, chữ trả lời đủ
         int t0 = get("/api/chat").getInt("turn");
         JSONObject an = post("/api/ask", "{\"text\":\"mấy giờ rồi\"}");

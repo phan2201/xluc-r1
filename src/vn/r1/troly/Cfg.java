@@ -78,7 +78,8 @@ public final class Cfg {
         {"eqBass", "0"},                // tăng bass 0..1000
         {"uiGlass", "liquid"},          // kính mờ trang điều khiển: off | medium | strong | liquid
         {"uiAccent", "violet"},         // màu chủ đạo trang điều khiển: violet | blue | teal | green | orange | pink
-        {"bgTheme", "auto"},            // trang trí theo mùa: auto | xmas | tet | moon | stars | none
+        {"bgTheme", "auto"},            // trang trí theo mùa: auto | rotate (tự đổi) | tên mẫu trong THM (index.html) | none
+        {"bgEvery", "30"},              // rotate: đổi mẫu mỗi bao nhiêu phút
         {"bgImage", "0"},               // hình nền trang điều khiển: 0 = không có, khác 0 = phiên bản ảnh đã tải lên
         {"bgBlur", "0"},                // độ mờ hình nền (px)
         {"bgDim", "45"},                // độ tối phủ lên hình nền (%) để chữ dễ đọc

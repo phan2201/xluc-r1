@@ -183,6 +183,16 @@ public final class WebServer {
                 s.close();
                 return;
             }
+            if (target.startsWith("/api/bgmupload")) {               // trang gửi bản nhạc nền vừa tổng hợp (?id=chủ đề)
+                OutputStream o = s.getOutputStream();
+                JSONObject r;
+                try { svc.bgm.save(target.replaceAll("^.*[?&]id=([a-z]*).*$", "$1"), in, len); r = ok(); }
+                catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())); }
+                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/api/alarmupload")) {            // file âm báo thức (mp3, m4a, wav…)
                 OutputStream o = s.getOutputStream();
                 JSONObject r;
@@ -421,7 +431,10 @@ public final class WebServer {
                 if (u.isEmpty()) throw new Exception("Hãy nhập tên bài hát hoặc dán link vào ô trước khi bấm Phát");
                 return ok().put("title", svc.player.playInput(u));
             }
-            case "stop": svc.player.stop(); svc.speaker.stop(); return ok();
+            case "bgm":                                            // nhạc nền trên loa
+                if ("stop".equals(in.optString("action"))) { svc.bgm.stop(); return ok().put("bgm", ""); }
+                return ok().put("need", !svc.bgm.play(in.optString("id"))).put("bgm", svc.bgm.playing());
+            case "stop": svc.player.stop(); svc.bgm.stop(); svc.speaker.stop(); return ok();
             case "next": svc.player.next(); return ok();
             case "prev": svc.player.prev(); return ok();
             case "pause": return ok().put("playing", svc.player.togglePause());

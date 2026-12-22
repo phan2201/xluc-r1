@@ -86,6 +86,9 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `buttonDown`: 2 lần = `toggleWake`; đang phát nhạc thì nhấn 1 = tạm dừng rồi 0,6 s sau mới tắt hẳn. `Device` (`/api/device`, action=reboot = `reboot` quyền shell).
   Chat: `newQuestion` tăng `turn`; chữ trả lời hiện theo tiếng: `Speaker.caption` (từng đoạn đọc), Xiaozhi giữ chữ trong `caps` tới khi loa phát tới vị trí đó (`reveal`); trang hỏi `/api/chat` mỗi 350 ms lúc bận. Đừng gán thẳng `lastA`, dùng `sayAnswer`/`showAnswer`.
   `Dlna.ssdpRound`: vào nhóm multicast trên `Net.iface()`, mở lại mỗi 2 phút; `Item.cast` = hết bài thì dừng (điện thoại tự gửi bài kế). Thử bằng `async_upnp_client` (PyPI) qua `adb forward`.
+  Hình nền: `THM` (mẫu), `ACT`/`DEF` (hình → 'cử động|tiếng|mảnh|câu nói'), `SFX`, `TAP` (chạm chỗ trống), `MP`/`mseg` (nhạc nền), `ROT` (thứ tự tự đổi, `bgTheme=rotate` + `bgEvery` phút). Thêm mẫu: THM + ROT + option + DEF cho hình mới.
+  Nhạc nền ra loa: trang tổng hợp WAV (`musWav`, OfflineAudioContext) gửi `/api/bgmupload?id=` một lần, `Bgm` lặp bằng MediaPlayer. Đổi cách soạn nhạc thì phải đổi id hoặc xóa `files/bgm` trên loa. Chỉ dùng giai điệu hết bản quyền hoặc tự soạn.
+  Bẫy: đừng gán `CFG.x` trong `onchange` của ô cài đặt, `autosave` so với CFG nên sẽ không lưu (bgTheme từng lỗi vậy).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
