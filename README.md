@@ -1,9 +1,9 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.14 (kênh thử nghiệm).
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.14.
 
-> **Bản ổn định qua OTA: 2.10.** Các bản 2.11–2.13 đã rút vì có loa ở 2.11/2.12 không cập nhật được; loa đang ở các bản đó muốn về 2.10: chạy `tools/windows/ve-ban-2.10.bat`.
+> Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
 
 ### Bản 2.14 — gộp phần sửa của 2.11–2.13
 
