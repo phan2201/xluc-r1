@@ -1,9 +1,9 @@
 {
- "versionCode": 43,
- "versionName": "2.16",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/e43748ca29cc29d31bf9446157d35bed2cfc938d/XLUC-R1-2.16.apk",
- "sha256": "baac0fe9c39150046fbd04057fbece0893b84124c7c552c15c0e8863fb955a75",
- "size": 9864685,
- "notes": "Nút khóa trợ lý gốc; tình trạng loa và nút khởi động lại; nhấn nhanh 2 lần nút để bật/tắt từ đánh thức; chữ chat hiện cùng lúc với tiếng; sửa DLNA; 24 mẫu hình nền chạm được, tự đổi theo số phút; nhạc nền trên điện thoại hoặc loa",
- "source": "07beee781d2095667a8ea2c80d6408a2c220de0a"
+ "versionCode": 44,
+ "versionName": "2.17",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/894490793c75be86951206a17ea5ac971abf0985/XLUC-R1-2.17.apk",
+ "sha256": "01031a2c14bb208ad858c0b39bd35f7495bc252c0804818bcfaceab0a86ff2c8",
+ "size": 9897453,
+ "notes": "Đèn dải màu thật: điều khiển riêng 15 bóng đế và 24 bóng vành, hơn 50 hiệu ứng, 30 dải màu, đèn theo nhạc và theo giọng nói; nút trên loa tách riêng nhấn 1 lần và nhấn đúp; biểu tượng trợ lý hết nhảy màu, có sóng khi trả lời",
+ "source": "fb1bad7cba854007c185533cdd9b2cb4f01f95b8"
 }
