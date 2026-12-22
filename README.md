@@ -7,7 +7,7 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 
 - **Bản 2.11 và 2.12 không tự cập nhật được** (báo “Loa không cho app tự cài (ADB: null…)”): app giữ kết nối ADB để đọc nút, mà ADB của Android 5.1 chỉ nhận
   một kết nối một lúc. Bản này đọc nút bằng một tiến trình riêng, dùng xong ADB là trả ngay.
-- **Đang ở 2.11 / 2.12:** cài một lần từ máy tính Windows bằng `tools/windows/cap-nhat-xluc.bat` (giữ nguyên cài đặt), từ đó loa tự cập nhật như cũ. Bản 2.10 trở về trước tự cập nhật bình thường.
+- **Đang ở 2.11 / 2.12:** cài một lần từ máy tính Windows bằng `tools/windows/cap-nhat-xluc.bat` (giữ nguyên cài đặt, không cần rút điện, mất khoảng 5 phút), từ đó loa tự cập nhật như cũ. Bản 2.10 trở về trước tự cập nhật bình thường.
 - Tắt trợ lý gốc, bật nhận nút: chạy được cả trên loa không root hoặc có `su` kiểu lạ. Máy tính đang giữ ADB thì loa báo rõ.
 
 ### Bản 2.12 — thay hẳn trợ lý gốc của loa
