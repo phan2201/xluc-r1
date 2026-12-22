@@ -1,9 +1,9 @@
 {
- "versionCode": 37,
- "versionName": "2.10",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/906e85f48c78896893e37359d7815b0c757d7a37/XLUC-R1-2.10.apk",
- "sha256": "6492de3b4b5e7eb762fa2100a5d90301455912073dba158914bf4054494ee901",
- "size": 9795053,
- "notes": "2.10: giao diện kính kiểu Liquid (kính trong, bẻ cong ở mép, giọt kính trượt theo thẻ)",
- "source": "e69fe67559fb08d4cc92b5307312a2ebd14c22ef"
+ "versionCode": 41,
+ "versionName": "2.14",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/b032405f1cda668d9e29641c72fb362264a7c196/XLUC-R1-2.14.apk",
+ "sha256": "0c47ea62b7a5c3ad5022f8c44cb1552abb4f8920951d4648381776f222855b1a",
+ "size": 9807341,
+ "notes": "2.14 (thử nghiệm): hết thẻ nhòe, nút trên đầu loa, âm lượng bằng giọng nói, gọi loa ơi giữa cuộc trò chuyện; bỏ tự tắt trợ lý gốc",
+ "source": "2a5f8df6c58fa2a2291deebcdfbb74ea36161e81"
 }
