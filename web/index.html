@@ -8,7 +8,7 @@
 <title>XLUC R1</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='lgX' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='.55' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='48' height='48' rx='14' fill='url(%23lgX)'/%3E%3Cpath d='M11.5 18.5a10 10 0 0 0 0 11M36.5 18.5a10 10 0 0 1 0 11' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M7 15a15.5 15.5 0 0 0 0 18M41 15a15.5 15.5 0 0 1 0 18' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' opacity='.45'/%3E%3Crect x='17' y='10' width='14' height='28' rx='7' fill='%23fff'/%3E%3Crect x='20' y='14' width='8' height='2.8' rx='1.4' fill='%2322d3ee'/%3E%3Ccircle cx='24' cy='28.5' r='3.6' fill='none' stroke='%236366f1' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='lgX' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='.55' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='48' height='48' rx='14' fill='url(%23lgX)'/%3E%3Cpath d='M11.5 18.5a10 10 0 0 0 0 11M36.5 18.5a10 10 0 0 1 0 11' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M7 15a15.5 15.5 0 0 0 0 18M41 15a15.5 15.5 0 0 1 0 18' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' opacity='.45'/%3E%3Crect x='17' y='10' width='14' height='28' rx='7' fill='%23fff'/%3E%3Crect x='20' y='14' width='8' height='2.8' rx='1.4' fill='%2322d3ee'/%3E%3Ccircle cx='24' cy='28.5' r='3.6' fill='none' stroke='%236366f1' stroke-width='2'/%3E%3C/svg%3E">
-<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'dark');document.documentElement.setAttribute('data-accent',localStorage.getItem('accent')||'violet');var g=localStorage.getItem('glass')||'medium';if(g!=='off')document.documentElement.setAttribute('data-glass',g)}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'dark');document.documentElement.setAttribute('data-accent',localStorage.getItem('accent')||'violet');var g=localStorage.getItem('glass')||'liquid';if(g!=='off')document.documentElement.setAttribute('data-glass',g)}catch(e){}</script>
 <style>
 :root{--bg:#f3f4f8;--card:#fff;--fg:#151826;--mute:#6b7185;--line:#e6e8ef;--acc:#4338ca;--acc2:#6366f1;--accbg:#eef0ff;
 --ok:#16a34a;--warn:#d97706;--bad:#dc2626;--shadow:0 1px 2px rgba(20,24,40,.06),0 4px 16px rgba(20,24,40,.05);--r:18px}
@@ -251,7 +251,7 @@ body.hasmini main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .sfind{position:sticky;top:64px;z-index:4;margin-bottom:12px}
 .sfind input{width:100%;box-sizing:border-box;padding:12px 14px 12px 40px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:15px;
 background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f98b3' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center;background-size:18px}
-.snone{display:none}
+.snone,.drop{display:none}
 /* ---------- hướng dẫn lần đầu ---------- */
 .intro{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:20;background:rgba(5,8,20,.72);display:flex;align-items:center;justify-content:center;padding:16px}
 .intro.hidden{display:none}
@@ -332,6 +332,7 @@ html[data-glass] .warnc{background-color:color-mix(in srgb,#f59e0b 20%,var(--gf)
 html[data-glass] .top{background:color-mix(in srgb,var(--bg) 42%,transparent);-webkit-backdrop-filter:blur(var(--gb)) saturate(1.5);backdrop-filter:blur(var(--gb)) saturate(1.5);border-bottom:1px solid var(--line)}
 html[data-glass]:not([data-theme=dark]).hasbg .top,html[data-glass]:not([data-theme=dark]).hasthm .top{background:color-mix(in srgb,var(--bg) 78%,transparent)}
 .eq{overflow:hidden}
+.ctl .btn.round,.ctl .btn.round.mini,.ctl .btn.round.main{height:auto;aspect-ratio:1}
 /* ô bên trong thẻ */
 html[data-glass] .chip,html[data-glass] .qa button,html[data-glass] .it,html[data-glass] .seg,html[data-glass] .spd button:not(.on),html[data-glass] .opt,html[data-glass] .thm,html[data-glass] pre,
 html[data-glass] .card input:not([type=range]):not([type=checkbox]):not([type=radio]),html[data-glass] .card select,html[data-glass] .card textarea,html[data-glass] .mode{background-color:var(--in)}
@@ -354,6 +355,56 @@ html[data-glass] body.hasmini main{padding-bottom:calc(176px + env(safe-area-ins
 /* chuyển thẻ chỉ trượt: đổi độ trong suốt của khối cha làm lớp mờ nháy */
 html[data-glass] .tab{animation-name:slide}
 @keyframes slide{from{transform:translateY(6px)}to{transform:none}}
+/* ---------- liquid: kính trong, mép bẻ cong ánh sáng, viền sáng hai góc, chuyển động đàn hồi ----------
+   --lens là bộ lọc SVG do lensFit() tạo theo đúng cỡ từng thanh (chỉ Chrome/Edge vẽ được); trình duyệt khác bỏ qua, vẫn mờ nhẹ. */
+html[data-glass=liquid]{--gb:9px;--ga:34%;--orb:.62;--in:rgba(255,255,255,.08);--hi:rgba(255,255,255,.22);--line:rgba(255,255,255,.1);--shadow:0 12px 36px rgba(3,6,20,.34);
+ --rim:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.12) 28%,rgba(255,255,255,.04) 55%,rgba(255,255,255,.16) 76%,rgba(255,255,255,.55))}
+html[data-glass=liquid]:not([data-theme=dark]){--ga:40%;--orb:.44;--in:rgba(255,255,255,.46);--line:rgba(40,48,90,.12);
+ --rim:linear-gradient(135deg,#fff,rgba(255,255,255,.55) 30%,rgba(60,70,120,.14) 55%,rgba(255,255,255,.6) 78%,#fff)}
+html[data-glass=liquid].hasbg,html[data-glass=liquid].hasthm{--ga:44%}
+html[data-glass=liquid]:not([data-theme=dark]).hasbg,html[data-glass=liquid]:not([data-theme=dark]).hasthm{--ga:72%}
+html[data-glass=liquid] .card{position:relative;border-radius:28px}
+html[data-glass=liquid] .grp>summary{position:relative;border-radius:26px}
+html[data-glass=liquid] .card,html[data-glass=liquid] .grp>summary,html[data-glass=liquid] .tabs,html[data-glass=liquid] .npbar{border-color:transparent;
+ box-shadow:inset 0 0 18px color-mix(in srgb,var(--hi) 38%,transparent),var(--shadow)}
+html[data-glass=liquid] .card::after,html[data-glass=liquid] .grp>summary::before,html[data-glass=liquid] .tabs::after,html[data-glass=liquid] .npbar::after{content:"";position:absolute;top:-1px;left:-1px;right:-1px;bottom:-1px;
+ padding:1.4px;border-radius:inherit;background:var(--rim);pointer-events:none;z-index:1;
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+html[data-glass=liquid] .tabs,html[data-glass=liquid] .npbar{--ga:48%;-webkit-backdrop-filter:var(--lens,) blur(5px) saturate(1.7);backdrop-filter:var(--lens,) blur(5px) saturate(1.7)}
+html[data-glass=liquid]:not([data-theme=dark]) .tabs,html[data-glass=liquid]:not([data-theme=dark]) .npbar{--ga:56%}
+html[data-glass=liquid] .tabs{border-radius:34px;padding:6px}
+html[data-glass=liquid] .npbar{border-radius:29px;bottom:calc(86px + env(safe-area-inset-bottom))}
+html[data-glass=liquid] .npbar img,html[data-glass=liquid] .npbar .ph{border-radius:50%}
+html[data-glass=liquid] .top{border-bottom-color:transparent;background:linear-gradient(color-mix(in srgb,var(--bg) 62%,transparent),color-mix(in srgb,var(--bg) 22%,transparent))}
+/* giọt kính trượt dưới thẻ đang chọn */
+html[data-glass=liquid] .tabs>div{position:relative}
+html[data-glass=liquid] .tabs button{z-index:1;transition:color .25s}
+html[data-glass=liquid] .tabs button.on{background:none}
+html[data-glass=liquid] .tabs button:not(.on){color:color-mix(in srgb,var(--fg) 82%,var(--mute))}
+html[data-glass=liquid] .npbar .m small{color:color-mix(in srgb,var(--fg) 70%,var(--mute))}
+/* hai thẻ này cắt phần tràn nên viền sáng nằm lùi vào trong */
+html[data-glass=liquid] .hero::after,html[data-glass=liquid] .player::after{top:0;left:0;right:0;bottom:0}
+html[data-glass=liquid] .drop{display:block;position:absolute;top:0;bottom:0;left:0;width:25%;transform:translateX(calc(var(--i,0)*100%));transition:transform .5s cubic-bezier(.3,1.35,.5,1)}
+html[data-glass=liquid] .drop i{position:absolute;top:0;left:0;right:0;bottom:0;border-radius:28px;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 34%,rgba(255,255,255,.12)),color-mix(in srgb,var(--acc) 16%,transparent));
+ box-shadow:inset 1px 1px 1px rgba(255,255,255,.5),inset -1px -1px 1px rgba(255,255,255,.22),0 4px 14px color-mix(in srgb,var(--acc) 26%,transparent)}
+html[data-glass=liquid] .drop.a i{animation:dropA .5s}html[data-glass=liquid] .drop.b i{animation:dropB .5s}
+@keyframes dropA{40%{transform:scale(1.22,.84)}72%{transform:scale(.95,1.05)}}
+@keyframes dropB{40%{transform:scale(1.22,.84)}72%{transform:scale(.95,1.05)}}
+/* nút: viên kính tròn, bấm thì phồng nhẹ */
+html[data-glass=liquid] .btn:not(.round){border-radius:999px}
+html[data-glass=liquid] .btn,html[data-glass=liquid] .chip,html[data-glass=liquid] .qa button,html[data-glass=liquid] .thm,html[data-glass=liquid] .npbar button{transition:transform .35s cubic-bezier(.3,1.9,.5,1)}
+html[data-glass=liquid] .btn:active,html[data-glass=liquid] .chip:active,html[data-glass=liquid] .qa button:active,html[data-glass=liquid] .thm:active,html[data-glass=liquid] .npbar button:active{transform:scale(1.06)}
+html[data-glass=liquid] .btn.ghost,html[data-glass=liquid] .thm,html[data-glass=liquid] .npbar button,html[data-glass=liquid] .qa button,html[data-glass=liquid] .chip:not(.sel){border-color:transparent;
+ box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 color-mix(in srgb,var(--hi) 50%,transparent),inset 0 0 0 1px var(--line)}
+html[data-glass=liquid] .qa button,html[data-glass=liquid] .chip{border-radius:20px}
+html[data-glass=liquid] .seg{border-radius:999px}html[data-glass=liquid] .seg button{border-radius:999px}
+html[data-glass=liquid] #mSeg{border-radius:24px}
+html[data-glass=liquid] .card input:not([type=range]):not([type=checkbox]):not([type=radio]),html[data-glass=liquid] .card select,html[data-glass=liquid] .sfind input{border-radius:18px}
+html[data-glass=liquid] .btn:not(.ghost){background-image:linear-gradient(rgba(255,255,255,.28),transparent 52%)}
+html[data-glass=liquid] .mic{background:radial-gradient(ellipse 62% 34% at 50% 13%,rgba(255,255,255,.62),transparent 72%),radial-gradient(circle at 50% 96%,rgba(255,255,255,.3),transparent 42%),radial-gradient(circle at 35% 30%,var(--acc2),var(--acc));
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 -8px 20px rgba(0,0,0,.12),0 14px 40px color-mix(in srgb,var(--acc) 42%,transparent)}
+html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at 50% 13%,rgba(255,255,255,.62),transparent 72%),radial-gradient(circle at 50% 96%,rgba(255,255,255,.3),transparent 42%),radial-gradient(circle at 35% 30%,#34d399,#059669)}
+@media (prefers-reduced-motion:reduce){html[data-glass=liquid] .drop,html[data-glass=liquid] .drop i{transition:none;animation:none!important}}
 }
 </style>
 </head>
@@ -365,7 +416,10 @@ html[data-glass] .tab{animation-name:slide}
   <span id="conn" class="dot" title="Kết nối với loa"></span>
 </header>
 
-<div id="orbs" aria-hidden="true"><i></i><i></i><i></i></div><div id="thm" aria-hidden="true"></div><div id="bgl"></div><div id="bgd"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="lens-tabs" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage x="0" y="0" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="96" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="lens-np" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage x="0" y="0" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="96" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg><div id="orbs" aria-hidden="true"><i></i><i></i><i></i></div><div id="thm" aria-hidden="true"></div><div id="bgl"></div><div id="bgd"></div>
 <main>
 <!-- ================= TRỢ LÝ ================= -->
 <section id="tab-home" class="tab on">
@@ -859,8 +913,8 @@ html[data-glass] .tab{animation-name:slide}
 
   <div class="card" id="grp-glass">
     <h3>Hiệu ứng kính mờ</h3>
-    <div class="seg" id="glassSeg" style="margin-bottom:8px"><button data-g="off">Tắt</button><button data-g="medium">Vừa</button><button data-g="strong">Mạnh</button></div>
-    <small class="mute" id="glassSt" style="display:block">Thẻ trong suốt nhìn xuyên xuống nền. Càng mạnh càng trong; đẹp nhất khi có hình nền. Điện thoại cũ cuộn bị giật thì chọn Tắt.</small>
+    <div class="seg" id="glassSeg" style="margin-bottom:8px"><button data-g="off">Tắt</button><button data-g="medium">Vừa</button><button data-g="strong">Mạnh</button><button data-g="liquid">Liquid</button></div>
+    <small class="mute" id="glassSt" style="display:block">Liquid: kính trong như giọt nước, mép thanh dưới bẻ cong hình phía sau (Chrome trên Android và máy tính; iPhone chưa vẽ được phần bẻ cong). Đẹp nhất khi có hình nền. Cuộn bị giật thì chọn Vừa hoặc Tắt.</small>
   </div>
 
   <div class="card" id="grp-bg">
@@ -944,7 +998,7 @@ html[data-glass] .tab{animation-name:slide}
   </div>
 </div></div>
 
-<nav class="tabs"><div>
+<nav class="tabs"><div><span class="drop" aria-hidden="true"><i></i></span>
   <button data-t="home" class="on" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>Trợ lý</button>
   <button data-t="music" onclick="go('music')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Nhạc</button>
   <button data-t="set" onclick="go('set')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Cài đặt</button>
@@ -972,7 +1026,7 @@ function api(n,b,get){
     .catch(function(){toast('Không kết nối được với loa',true);return{ok:false}})}
 function go(t,anchor){tab=t;if(t==='set'){api('update',{},true).then(drawOta);eqLoad();clUse()}
   ['home','music','set','log'].forEach(function(k){$('tab-'+k).classList.toggle('on',k===t)});
-  document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
+  document.querySelectorAll('.tabs button').forEach(function(b,n){b.classList.toggle('on',b.dataset.t===t);if(b.dataset.t===t)dropTo(n)});
   if(t==='log'){log();errs()}
   if(typeof drawMini==='function')drawMini();
   if(anchor){var ae=$(anchor),gd=ae&&ae.closest('details.grp');if(gd)gd.open=true}
@@ -1199,9 +1253,32 @@ function accApply(a){a=a||'violet';document.documentElement.setAttribute('data-a
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#accs button');if(!b)return;var a=b.getAttribute('data-a');
   accApply(a);api('config',{uiAccent:a}).then(function(j){if(j.ok!==false){CFG.uiAccent=a;toast('Đã đổi màu')}})});
 
+/* ---------- liquid: thấu kính cho thanh nổi ----------
+   Bản đồ dịch chuyển vẽ bằng canvas đúng cỡ phần tử: giữa thanh không đổi, sát mép (18 px) kéo hình phía sau vào trong như mặt kính cong. */
+var LENS_OK=/Chrom(e|ium)\//.test(navigator.userAgent)&&!!(window.CSS&&CSS.supports&&CSS.supports('backdrop-filter','url(#a) blur(1px)'));
+function lensFit(e,id){var w=e.offsetWidth,h=e.offsetHeight;if(!w||!h)return;var key=w+'x'+h;if(e._lens===key)return;e._lens=key;
+  var r=Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius)||0,h/2,w/2),B=Math.min(18,h/2),c=document.createElement('canvas');c.width=w;c.height=h;
+  var g=c.getContext('2d'),im=g.createImageData(w,h),d=im.data,x,y,k=0;
+  for(y=0;y<h;y++)for(x=0;x<w;x++,k+=4){
+    var px=x+.5-w/2,py=y+.5-h/2,qx=Math.abs(px)-(w/2-r),qy=Math.abs(py)-(h/2-r),nx,ny,dep;
+    if(qx>0&&qy>0){var l=Math.sqrt(qx*qx+qy*qy);dep=r-l;nx=qx/l;ny=qy/l}else if(qx>qy){dep=r-qx;nx=1;ny=0}else{dep=r-qy;nx=0;ny=1}
+    var t=dep>=B?0:1-Math.max(0,dep)/B,m=1-Math.sqrt(1-t*t);
+    d[k]=Math.round(128-(px<0?-1:1)*nx*m*127);d[k+1]=Math.round(128-(py<0?-1:1)*ny*m*127);d[k+2]=128;d[k+3]=255}
+  g.putImageData(im,0,0);
+  var f=$('lens-'+id);f.setAttribute('width',w);f.setAttribute('height',h);
+  var i=f.querySelector('feImage');i.setAttribute('width',w);i.setAttribute('height',h);i.setAttribute('href',c.toDataURL());
+  e.style.setProperty('--lens','url(#lens-'+id+')')}
+function lensAll(){if(!LENS_OK||document.documentElement.getAttribute('data-glass')!=='liquid')return;
+  [['.tabs','tabs'],['.npbar','np']].forEach(function(a){var e=document.querySelector(a[0]);if(e)lensFit(e,a[1])})}
+window.addEventListener('resize',lensAll);
+if(LENS_OK&&window.ResizeObserver)[].forEach.call(document.querySelectorAll('.tabs,.npbar'),function(e){new ResizeObserver(lensAll).observe(e)});
+/* giọt kính chạy theo thẻ đang mở */
+function dropTo(n){var d=document.querySelector('.drop');if(!d||d._i===n)return;d._i=n;d.style.setProperty('--i',n);d._k=!d._k;d.className='drop '+(d._k?'a':'b')}
+
 /* ---------- kính mờ ---------- */
-function glassApply(g){if(g!=='off'&&g!=='strong')g='medium';var h=document.documentElement;if(g==='off')h.removeAttribute('data-glass');else h.setAttribute('data-glass',g);
+function glassApply(g){if(g!=='off'&&g!=='strong'&&g!=='medium')g='liquid';var h=document.documentElement;if(g==='off')h.removeAttribute('data-glass');else h.setAttribute('data-glass',g);
   try{localStorage.setItem('glass',g)}catch(e){}
+  lensAll();
   document.querySelectorAll('#glassSeg button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-g')===g)})}
 if(!(window.CSS&&CSS.supports&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))))
   $('glassSt').textContent='Trình duyệt này không làm mờ nền được nên vẫn dùng giao diện thường. Hãy cập nhật Chrome hoặc Safari.';

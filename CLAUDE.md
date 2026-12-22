@@ -70,6 +70,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `Claude`: phần đầu (`buildHead`: system, tools, model) đóng băng tới khi đổi cài đặt / cuộc mới, chỉ NỐI THÊM `history` (khối thinking bị ràng buộc với phần đứng trước);
   giờ nằm trong câu hỏi, không cho vào system. `claudeSearch` free = công cụ `web_search` tự chạy bằng `WebSearch` | anthropic. `ClaudeUsage` (`claude-usage.json`, bảng giá `MODELS`
   — sửa giá thì sửa cả `CLM` trong index.html), giới hạn `claudeLimitDay/Month`, `/api/claudeusage`.
+- 2.10: `uiGlass=liquid` (mặc định): `lensFit()` vẽ bản đồ dịch chuyển cho bộ lọc SVG `#lens-tabs`/`#lens-np` dùng trong `backdrop-filter` (chỉ Chromium, qua `--lens`), giọt `.drop`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
