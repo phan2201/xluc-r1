@@ -32,6 +32,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - Loa tự cài bằng `pm install -r` qua: cầu shell `ws://127.0.0.1:8080` → ADB nội bộ `127.0.0.1:5555` (`AdbLocal`) → su.
   APK tải về lưu ở bộ nhớ trong nếu thẻ nhớ không ghi được (R1: `/mnt/internal_sd` báo EACCES).
 
+- **22/12/2026: OTA đã trả về 2.10 (versionCode 37) theo yêu cầu người dùng**; `main` vẫn là mã 2.13. Bản sau phải có versionCode ≥ 41, và nên phát kênh beta / thử trên loa thật trước khi phát stable.
+
 ## Bản đồ mã (`src/vn/r1/troly`)
 
 - `TroLyService` dịch vụ chính: vòng nghe mic / từ đánh thức, vòng đèn LED, OTA, `localCommand` (lệnh trên loa), `status()`.
