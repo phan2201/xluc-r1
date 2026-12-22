@@ -278,6 +278,67 @@ public class Tests {
             eq("giới hạn chữ lạ", 0.0, ClaudeUsage.limit("abc"));
             f.delete();
         } catch (Exception e) { eq("tiền Claude", null, e); }
+        try { // trợ lý gốc: ẩn / hiện, không đụng launcher, chỉ nhận app cài thêm
+            final java.util.Set<String> hid = new java.util.TreeSet<>(), dis = new java.util.TreeSet<>();
+            final java.util.List<String> log = new java.util.ArrayList<>();
+            final boolean[] canHide = {true}, up = {false};
+            StockApps.Shell sh = new StockApps.Shell() { @Override public String run(String c, int ms) {
+                log.add(c);
+                if (!up[0]) return "Error: Could not access the Package Manager.  Is the system running?";
+                java.util.List<String> sys = java.util.Arrays.asList("android", "com.phicomm.speaker.player", "com.phicomm.speaker.device", "com.phicomm.speaker.launcher", "com.phicomm.speaker.netctl");
+                java.util.List<String> third = java.util.Arrays.asList("vn.r1.troly", "com.r1box");
+                if (c.startsWith("pm list")) {
+                    java.util.List<String> all = new java.util.ArrayList<>(third);
+                    if (!c.contains("-3")) all.addAll(sys);
+                    StringBuilder b = new StringBuilder();
+                    for (String p : all) if ((c.contains("-u") || !hid.contains(p)) && (!c.contains("-d") || dis.contains(p))) b.append("package:").append(p).append("\r\n");
+                    return b.toString();
+                }
+                for (String x : c.split(";")) {
+                    String[] w = x.trim().split(" ");
+                    String p = w[w.length - 1];
+                    if (x.trim().startsWith("pm hide") && canHide[0]) hid.add(p);
+                    if (x.trim().startsWith("pm unhide")) hid.remove(p);
+                    if (x.trim().startsWith("pm disable-user")) dis.add(p);
+                    if (x.trim().startsWith("pm enable")) dis.remove(p);
+                }
+                return "";
+            } };
+            StockApps st = new StockApps(sh);
+            boolean threw = false;
+            try { st.enforce(true); } catch (Exception e) { threw = true; }
+            eq("trợ lý gốc: pm chưa sẵn sàng thì báo để thử lại", true, threw);
+            up[0] = true;
+            eq("trợ lý gốc: tắt", true, st.enforce(true));
+            eq("trợ lý gốc: chỉ ẩn đúng gói", "[com.phicomm.speaker.device, com.phicomm.speaker.player]", hid.toString());
+            int n0 = log.size();
+            eq("trợ lý gốc: lần sau không làm lại", false, st.enforce(true));
+            eq("trợ lý gốc: lần sau không gọi pm hide", false, log.subList(n0, log.size()).toString().contains("pm hide"));
+            eq("trợ lý gốc: bật lại", true, st.enforce(false));
+            eq("trợ lý gốc: hiện đủ", 0, hid.size());
+            canHide[0] = false;
+            st.enforce(true);
+            eq("không ẩn được thì tắt gói", "[com.phicomm.speaker.device, com.phicomm.speaker.player]", dis.toString());
+            eq("tắt gói rồi thì thôi", false, st.enforce(true));
+            st.enforce(false);
+            eq("bật lại gói đã tắt", 0, dis.size());
+            canHide[0] = true;
+            eq("app cài thêm", "[com.r1box=false]", "[" + st.others().getJSONObject(0).getString("pkg") + "=" + st.others().getJSONObject(0).getBoolean("off") + "]");
+            st.set("com.r1box", true);
+            eq("tắt app cài thêm", true, st.others().getJSONObject(0).getBoolean("off"));
+            for (String bad : new String[]{"com.phicomm.speaker.launcher", "vn.r1.troly", "x; reboot"}) {
+                boolean t = false;
+                try { st.set(bad, true); } catch (Exception e) { t = true; }
+                eq("không cho tắt " + bad, true, t);
+            }
+            long m = 60000;
+            eq("có mạng: tắt", true, TroLyService.stockWant(true, true, 0, null));
+            eq("đã tắt rồi: thôi", null, TroLyService.stockWant(true, true, 0, true));
+            eq("vừa bật loa, chưa có mạng: chờ", null, TroLyService.stockWant(true, false, m, null));
+            eq("mất mạng 11 phút: mở lại", false, TroLyService.stockWant(true, false, 11 * m, true));
+            eq("có mạng lại: tắt tiếp", true, TroLyService.stockWant(true, true, 0, false));
+            eq("người dùng gạt tắt mục này: mở lại", false, TroLyService.stockWant(false, true, 0, true));
+        } catch (Exception e) { eq("trợ lý gốc", null, e); }
         { // âm báo thức tự tạo: đủ dài, không câm
             for (short[] p : new short[][]{Speaker.digitalPcm(22050), Speaker.bellPcm(22050), Speaker.softPcm(22050)}) {
                 int mx = 0; for (short v : p) mx = Math.max(mx, Math.abs(v));

@@ -74,6 +74,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.11: `ButtonReader` (getevent qua `AdbLocal.stream`, mã quét từ *.kl hoặc `btnScan`, `/api/btnlearn`); mọi đường nút gọi `buttonDown(nguồn)` — đếm riêng từng nguồn, nhấn 1 làm ngay, nhấn 2 chờ 0,6 s, nhấn 3 = Bluetooth.
   `Commands.volume` (số bằng chữ `digits`, thang 10); `WakeVosk.feedLive` (kết quả tạm) để gọi "loa ơi" ngắt lời lúc Xiaozhi đang nói; `Xiaozhi.finish` = lệnh kết thúc phiên, rớt kết nối thì nối lại ≤ 2 lần.
   Giao diện 2 cột dùng `.cols/.col` (flex); KHÔNG dùng CSS `columns` với thẻ kính (cắt mảnh → trình duyệt vẽ nhòe thẻ đầu cột sau).
+- 2.12: `StockApps` (pm hide/unhide qua `Root.run`, chỉ 3 gói player/device/airskill; KHÔNG tắt launcher, netctl) + `TroLyService.stockLoop`/`stockWant` (`stockOff`; chỉ tắt khi có mạng, mất mạng >10 phút mở lại để cài WiFi), `/api/stock`.
+  Đèn: ghi `/sys/class/leds/multi_leds0/led_color` dạng `7fff rrggbb` (mặt nạ 15 bóng + màu, cần root/selinux) — theo r1-helper, CHƯA dùng; có thể làm dải màu thật và độ sáng.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

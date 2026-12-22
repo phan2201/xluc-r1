@@ -1,7 +1,16 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.11.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.12.
+
+### Bản 2.12 — thay hẳn trợ lý gốc của loa
+
+- **Tự tắt trợ lý gốc của Phicomm** (`com.phicomm.speaker.player`, `.device`, `.airskill`): nó tự chạy mỗi lần bật loa, tranh mic và nút làm loa bị đơ.
+  Tắt một lần là giữ luôn sau khi khởi động lại; không xóa gì, bật lại ở Cài đặt → Hệ thống → “Trợ lý gốc & app khác trên loa”.
+- Trợ lý gốc bị tắt thì cũng không cài WiFi bằng cách nhấn giữ nút được: đổi WiFi thì cài mạng mới ở Cài đặt → Kết nối trước. Loa mất mạng quá 10 phút
+  sẽ tự mở lại trợ lý gốc; rút điện cắm lại rồi nhấn giữ nút để cài WiFi, có mạng xong XLUC R1 lại tắt nó.
+- Xem và tắt / bật **app khác cài trên loa** (ví dụ AI BOX) ngay trên trang điều khiển.
+- Trước khi gỡ XLUC R1: gạt tắt mục “Tắt trợ lý gốc”, hoặc chạy `adb shell pm unhide <tên gói>`.
 
 ### Bản 2.11 — sửa lỗi
 
@@ -295,12 +304,7 @@ adb shell am start -n vn.r1.troly/.MainActivity
 Lệnh cuối bắt buộc chạy 1 lần sau khi cài: Android không cho app tự chạy khi khởi động nếu chưa từng được mở.
 Từ lần bật loa sau, app tự chạy.
 
-Nên tắt trợ lý gốc của Phicomm để nó không chiếm mic:
-
-```bash
-adb shell pm list packages | grep -i phicomm
-adb shell pm disable <tên-gói>     # hoặc: pm hide <tên-gói>
-```
+Trợ lý gốc của Phicomm được app tự tắt khi loa có mạng (từ bản 2.12).
 
 ## Kích hoạt chế độ Xiaozhi
 

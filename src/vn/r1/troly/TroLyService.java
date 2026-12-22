@@ -141,6 +141,8 @@ public class TroLyService extends Service {
         new Thread(new Runnable() { @Override public void run() { watchdog(); } }, "watchdog").start();
         new Thread(new Runnable() { @Override public void run() { enableKeyService(); } }, "key-service").start();
         if (!"off".equals(System.getProperty("r1.keysvc")))
+            new Thread(new Runnable() { @Override public void run() { stockLoop(); } }, "stock-apps").start();
+        if (!"off".equals(System.getProperty("r1.keysvc")))
             new Thread(new Runnable() { @Override public void run() { btnReader.loop(); } }, "button-reader").start();
         applyServices();
         if (cfg.b("resumeOnBoot") && Resume.shouldResume(resumeState, System.currentTimeMillis())) {
@@ -225,6 +227,51 @@ public class TroLyService extends Service {
         applyServices();
         applyPlayMode();
         led.forget();
+        synchronized (stock) { stock.notifyAll(); }
+    }
+
+    final StockApps stock = new StockApps(new StockApps.Shell() {
+        @Override public String run(String cmd, int ms) throws Exception { return Root.run(cmd, ms); }
+    });
+
+    /** Loa mất mạng quá lâu: mở lại trợ lý gốc để còn cài WiFi được bằng cách nhấn giữ nút trên loa. */
+    static final long STOCK_RELEASE_MS = 10 * 60000L;
+
+    /** null = chưa cần đổi gì; true = nên tắt trợ lý gốc; false = nên bật lại. applied = lần áp dụng gần nhất. */
+    static Boolean stockWant(boolean cfgOff, boolean online, long offlineMs, Boolean applied) {
+        Boolean w = !cfgOff ? Boolean.FALSE : online ? Boolean.TRUE : offlineMs > STOCK_RELEASE_MS ? Boolean.FALSE : null;
+        return w == null || w.equals(applied) ? null : w;
+    }
+
+    /** Khởi động là tắt trợ lý gốc của Phicomm (nó tự chạy cùng loa, tranh mic làm cả hai bị đơ). */
+    private void stockLoop() {
+        Boolean applied = null;
+        long offSince = 0;
+        int fails = 0;
+        while (running) {
+            long wait = 20000;
+            try {
+                boolean on = Net.online();
+                long now = System.currentTimeMillis();
+                offSince = on ? 0 : offSince == 0 ? now : offSince;
+                boolean cfgOff = cfg.b("stockOff");
+                Boolean w = stockWant(cfgOff, on, on ? 0 : now - offSince, applied);
+                if (w != null) {
+                    boolean changed = stock.enforce(w);
+                    applied = w;
+                    fails = 0;
+                    if (changed) {
+                        L.i("Trợ lý gốc của loa: " + stock.status + (!w && cfgOff ? " (mất mạng lâu: rút điện cắm lại rồi nhấn giữ nút để cài WiFi)" : ""));
+                        if (w) mic.abort = true;                       // mic vừa được nhả: mở lại
+                    }
+                }
+            } catch (Throwable e) {
+                if (fails++ == 0) L.i("Chưa chỉnh được trợ lý gốc: " + e.getMessage());
+                stock.status = "chưa chỉnh được: " + e.getMessage();
+                wait = fails < 10 ? 15000 : 300000;
+            }
+            synchronized (stock) { try { stock.wait(wait); } catch (InterruptedException e) { return; } }
+        }
     }
 
     /** Gọi sau khi lưu cài đặt. */
@@ -1433,7 +1480,7 @@ public class TroLyService extends Service {
                 .put("wakeStatus", wakeStatusText())
                 .put("led", led.available)
                 .put("front", MainActivity.visible)
-                .put("keySvc", KeyService.running).put("btnRaw", btnReader.running)
+                .put("stock", stock.status).put("keySvc", KeyService.running).put("btnRaw", btnReader.running)
                 .put("host", mdns != null ? mdns.host() : "")
                 .put("micRate", mic.lastRate)
                 .put("micLevel", mic.lastLevel)
