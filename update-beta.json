@@ -1,9 +1,9 @@
 {
- "versionCode": 35,
- "versionName": "2.8",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f57d26fbd7f3d0cee75ecb3e02d213a0aaeaa84b/XLUC-R1-2.8.apk",
- "sha256": "53ac17033478a2602d4cb6e9c7aa56c6e29f8cf6b38735faec8731c1fb3c3186",
- "size": 9778669,
- "notes": "2.8: 17 hiệu ứng đèn dải màu, chỉnh độ sáng đèn, âm thanh báo thức (kiểu có sẵn + tải file), màu chủ đạo, xem trước đèn",
- "source": "041116f5190d735a0f428aa83c8e5d11b86816be"
+ "versionCode": 36,
+ "versionName": "2.9",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/6ae9088d73e27272a5ab30af14f6bc136bedb318/XLUC-R1-2.9.apk",
+ "sha256": "b904c700bc463df1f2755c87b80815007bde6184dca46dd3025f3c03cc4edd53",
+ "size": 9790957,
+ "notes": "2.9: giao diện kính mờ, Claude nhớ câu trước tốt hơn, tìm web miễn phí, xem tiền đã dùng và đặt giới hạn, chọn model kèm giá",
+ "source": "c83a40ca045f468fc9d17c285988fa9c8d8e70d4"
 }
