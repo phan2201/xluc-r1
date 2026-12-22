@@ -71,11 +71,12 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   giờ nằm trong câu hỏi, không cho vào system. `claudeSearch` free = công cụ `web_search` tự chạy bằng `WebSearch` | anthropic. `ClaudeUsage` (`claude-usage.json`, bảng giá `MODELS`
   — sửa giá thì sửa cả `CLM` trong index.html), giới hạn `claudeLimitDay/Month`, `/api/claudeusage`.
 - 2.10: `uiGlass=liquid` (mặc định): `lensFit()` vẽ bản đồ dịch chuyển cho bộ lọc SVG `#lens-tabs`/`#lens-np` dùng trong `backdrop-filter` (chỉ Chromium, qua `--lens`), giọt `.drop`.
-- 2.11: `ButtonReader` (getevent qua `AdbLocal.stream`, mã quét từ *.kl hoặc `btnScan`, `/api/btnlearn`); mọi đường nút gọi `buttonDown(nguồn)` — đếm riêng từng nguồn, nhấn 1 làm ngay, nhấn 2 chờ 0,6 s, nhấn 3 = Bluetooth.
+- 2.11: `ButtonReader` (cách đọc đổi ở 2.13; mã quét từ *.kl hoặc `btnScan`, `/api/btnlearn`); mọi đường nút gọi `buttonDown(nguồn)` — đếm riêng từng nguồn, nhấn 1 làm ngay, nhấn 2 chờ 0,6 s, nhấn 3 = Bluetooth.
   `Commands.volume` (số bằng chữ `digits`, thang 10); `WakeVosk.feedLive` (kết quả tạm) để gọi "loa ơi" ngắt lời lúc Xiaozhi đang nói; `Xiaozhi.finish` = lệnh kết thúc phiên, rớt kết nối thì nối lại ≤ 2 lần.
   Giao diện 2 cột dùng `.cols/.col` (flex); KHÔNG dùng CSS `columns` với thẻ kính (cắt mảnh → trình duyệt vẽ nhòe thẻ đầu cột sau).
 - 2.12: `StockApps` (pm hide/unhide qua `Root.run`, chỉ 3 gói player/device/airskill; KHÔNG tắt launcher, netctl) + `TroLyService.stockLoop`/`stockWant` (`stockOff`; chỉ tắt khi có mạng, mất mạng >10 phút mở lại để cài WiFi), `/api/stock`.
   Đèn: ghi `/sys/class/leds/multi_leds0/led_color` dạng `7fff rrggbb` (mặt nạ 15 bóng + màu, cần root/selinux) — theo r1-helper, CHƯA dùng; có thể làm dải màu thật và độ sáng.
+- 2.13: `ButtonReader` + `KeyHelper` (app_process quyền shell, chạy tách, đọc /dev/input, báo về cổng nội bộ kèm token) thay cho `AdbLocal.stream`; `AdbLocal.connect` có khóa một-người-dùng + thử lại; `Root.shell` (không cần root) cho pm/settings.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
@@ -88,6 +89,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - Media3 ≥ 1.9 đòi Android 6: giữ 1.8.x.
 - OTA qua `AdbLocal`: đóng kết nối ADB là adbd gửi HUP giết `pm`. Lệnh cài phải là `trap '' HUP; … pm install -r … > log &`
   (trap ở shell NGOÀI, trước `&`), rồi đọc log tới khi có `Success`/`Failure`. Không coi hết giờ/rỗng là thành công (lỗi ≤ 2.0).
+- **adbd của Android 5.1 chỉ nhận MỘT kết nối**: giữ ADB lâu là hỏng tự cập nhật, Root.run và adb từ máy tính (lỗi 2.11–2.12). Dùng xong đóng ngay. Thử: chạy `adbd` lấy từ ramdisk ảnh
+  `x86-22` (vá chuỗi `ro.kernel.qemu` để nó mở TCP 5555) ngay trong máy ảo; máy ảo đặt `dalvik.vm.dex2oat-filter=interpret-only` cho cài nhanh.
 - `build.sh` thiếu `keystore.jks` thì TỰ TẠO khóa mới (sai khóa): build thử xong phải xóa, đừng phát hành bằng nó.
 - Đổi cài đặt "nhanh" (led*, rgb*, rim*, play*, wakeSound, autoUpdate, weatherCity, timeZone, night*, dlna*, bt*, ha*, mqtt*, resumeOnBoot, newsRss, watchdog, eq*, endSound, updateChannel, alarmVol, bg*) không được nối lại Xiaozhi (`WebServer.quickOnly`).
 - Trên loa người dùng còn app **AI BOX / R1BOX** (cổng 8081): tự phát lại nhạc cũ, tranh mic/đèn. Khuyên tắt bằng

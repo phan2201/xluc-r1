@@ -231,7 +231,7 @@ public class TroLyService extends Service {
     }
 
     final StockApps stock = new StockApps(new StockApps.Shell() {
-        @Override public String run(String cmd, int ms) throws Exception { return Root.run(cmd, ms); }
+        @Override public String run(String cmd, int ms) throws Exception { return Root.shell(cmd, ms); }
     });
 
     /** Loa mất mạng quá lâu: mở lại trợ lý gốc để còn cài WiFi được bằng cách nhấn giữ nút trên loa. */
@@ -1160,8 +1160,8 @@ public class TroLyService extends Service {
                 try {
                     String cur = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
                     String[] cmd = keyServiceCmds(cur);
-                    String out = Root.run(cmd[0], 15000);
-                    if (cmd[1] != null) { Thread.sleep(1500); out += Root.run(cmd[1], 15000); }
+                    String out = Root.shell(cmd[0], 15000);
+                    if (cmd[1] != null) { Thread.sleep(1500); out += Root.shell(cmd[1], 15000); }
                     if (k == 0) L.i("Bật nhận nút bấm qua trợ năng" + (out.trim().isEmpty() ? "" : ": " + out.trim()));
                 } catch (InterruptedException e) { return;
                 } catch (Throwable e) { if (k == 0) L.i("Chưa bật được nhận nút qua trợ năng (" + e.getMessage() + ")"); }

@@ -1,7 +1,14 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.12.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.13.
+
+### Bản 2.13 — sửa lỗi không tự cập nhật được
+
+- **Bản 2.11 và 2.12 không tự cập nhật được** (báo “Loa không cho app tự cài (ADB: null…)”): app giữ kết nối ADB để đọc nút, mà ADB của Android 5.1 chỉ nhận
+  một kết nối một lúc. Bản này đọc nút bằng một tiến trình riêng, dùng xong ADB là trả ngay.
+- **Đang ở 2.11 / 2.12:** cài một lần từ máy tính Windows bằng `tools/windows/cap-nhat-xluc.bat` (giữ nguyên cài đặt), từ đó loa tự cập nhật như cũ. Bản 2.10 trở về trước tự cập nhật bình thường.
+- Tắt trợ lý gốc, bật nhận nút: chạy được cả trên loa không root hoặc có `su` kiểu lạ. Máy tính đang giữ ADB thì loa báo rõ.
 
 ### Bản 2.12 — thay hẳn trợ lý gốc của loa
 

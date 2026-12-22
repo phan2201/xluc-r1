@@ -8,8 +8,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Đọc nút trên đầu loa thẳng từ nhân Linux (lệnh getevent qua ADB nội bộ): không phụ thuộc app nào đang ở trên cùng,
- * màn hình có "ngủ" hay dịch vụ trợ năng có bị tắt. Mã quét của nút lấy từ bảng phím của loa (*.kl) hoặc do người dùng dạy (btnScan).
+ * Đọc nút trên đầu loa thẳng từ nhân Linux: không phụ thuộc app nào đang ở trên cùng, màn hình có "ngủ" hay dịch vụ trợ năng có bị tắt.
+ * Việc đọc do KeyHelper làm (tiến trình quyền shell, bật qua ADB rồi trả ADB ngay), báo về app qua cổng nội bộ kèm mã bí mật.
+ * Mã quét của nút lấy từ bảng phím của loa (*.kl) hoặc do người dùng dạy (btnScan).
  */
 final class ButtonReader {
     private final TroLyService svc;
@@ -19,13 +20,6 @@ final class ButtonReader {
     volatile boolean running = false;
 
     ButtonReader(TroLyService svc) { this.svc = svc; }
-
-    /** "/dev/input/event1: 0001 0161 00000001" -> 0x161 khi là sự kiện NHẤN phím; -1 nếu không phải. */
-    private static final Pattern EV = Pattern.compile("(?:/dev/input/event\\d+:\\s*)?0001\\s+([0-9a-fA-F]{4})\\s+00000001\\s*");
-    static int keyDown(String line) {
-        Matcher m = EV.matcher(line.trim());
-        return m.matches() ? Integer.parseInt(m.group(1), 16) : -1;
-    }
 
     /** Mã quét của nút chính trong bảng phím Android: "key 353   PHICOMM_OK". */
     static Set<Integer> fromKeyLayout(String kl) {
@@ -40,37 +34,60 @@ final class ButtonReader {
         return c.isEmpty() ? known.contains(code) : c.equals(String.valueOf(code));
     }
 
-    private void onLine(String line) {
-        int code = keyDown(line);
-        if (code < 0) return;
+    void onKey(int code) {
         CountDownLatch l = learning;
         if (l != null) { learned = code; learning = null; l.countDown(); return; }
         if (isButton(code)) svc.buttonDown("nhân");
         else if (strange.size() < 12 && strange.add(code)) L.i("Phím khác trên loa: mã quét " + code + " (nếu đây là nút trên đầu loa: Cài đặt → Nghe & nút bấm → Dạy loa nhận nút)");
     }
 
-    /** Vòng đọc: mất kết nối thì nối lại. */
+    /** Lệnh bật KeyHelper tách khỏi phiên ADB (bỏ qua HUP như lúc cài bản mới). */
+    static String helperCmd(String apk, int port, String token) {
+        return "trap '' HUP; " + Root.javaCmd(apk, KeyHelper.class.getName(), String.valueOf(port), token) + " > /dev/null 2>&1 < /dev/null &";
+    }
+
+    /** Vòng đọc: bật tiến trình đọc phím, nghe tới khi nó mất thì bật lại (thưa dần nếu không được). */
     void loop() {
-        boolean said = false;
+        int fails = 0;
         while (svc.isRunning()) {
-            try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {
-                known.addAll(fromKeyLayout(a.shell("cat /system/usr/keylayout/*.kl", 8000)));
-                running = true;
-                if (!said) L.i("Nút trên loa: đọc thẳng từ phần cứng (mã quét " + known + ")");
-                said = true;
-                a.stream("getevent", new AdbLocal.Lines() { @Override public void line(String s) { onLine(s); } });
+            long t0 = System.currentTimeMillis();
+            try (java.net.ServerSocket ss = new java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1"))) {
+                String token = Long.toHexString(new java.security.SecureRandom().nextLong());
+                try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {
+                    if (known.isEmpty()) known.addAll(fromKeyLayout(a.shell("cat /system/usr/keylayout/*.kl", 8000)));
+                    a.shell(helperCmd(svc.getApplicationInfo().sourceDir, ss.getLocalPort(), token), 5000);
+                }                                                       // ADB trả lại ngay tại đây
+                ss.setSoTimeout(40000);
+                read(ss.accept(), token, fails == 0);
+                fails = System.currentTimeMillis() - t0 > 60000 ? 0 : fails + 1;
             } catch (Throwable e) {
-                if (!said) L.i("Chưa đọc được nút thẳng từ phần cứng: " + e.getMessage());
-                said = true;
+                if (fails++ == 0) L.i("Chưa đọc được nút thẳng từ phần cứng: " + (e instanceof java.net.SocketTimeoutException ? "tiến trình đọc phím không chạy" : e.getMessage()));
             }
             running = false;
-            try { Thread.sleep(20000); } catch (InterruptedException e) { return; }
+            try { Thread.sleep(fails < 3 ? 20000 : 900000); } catch (InterruptedException e) { return; }
         }
+    }
+
+    /** Đọc các dòng KeyHelper gửi về: mã bí mật, "opened N", "key MÃ". */
+    void read(java.net.Socket s, String token, boolean say) throws Exception {
+        try {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "UTF-8"));
+            s.setSoTimeout(5000);
+            if (!token.equals(in.readLine())) throw new Exception("kết nối lạ");
+            s.setSoTimeout(0);
+            String l;
+            while ((l = in.readLine()) != null) {
+                if (l.startsWith("opened ")) {
+                    running = !l.equals("opened 0");
+                    if (say) L.i(running ? "Nút trên loa: đọc thẳng từ phần cứng (mã quét " + known + ")" : "Loa không cho đọc nút từ phần cứng");
+                } else if (l.startsWith("key ")) onKey(Integer.parseInt(l.substring(4)));
+            }
+        } finally { s.close(); }
     }
 
     /** Chờ người dùng bấm nút trên loa để ghi nhớ mã; -1 nếu hết giờ. */
     synchronized int learn(int ms) throws Exception {
-        if (!running) throw new Exception("Loa chưa mở ADB nội bộ nên không đọc được nút từ phần cứng");
+        if (!running) throw new Exception("Loa chưa đọc được nút từ phần cứng, đợi 1 phút rồi thử lại");
         learned = -1;
         CountDownLatch l = new CountDownLatch(1);
         learning = l;

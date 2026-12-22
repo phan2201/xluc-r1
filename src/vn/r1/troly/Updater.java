@@ -382,7 +382,7 @@ final class Updater {
     /** Cách cài đang dùng được trên loa này (để hiện trên trang điều khiển). */
     String method() {
         if (WebServer.port != 8080 && bridgeOpen()) return "cầu shell 8080";
-        try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 2000)) { return "ADB qua mạng của loa"; }
+        try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 2000, 4000)) { return "ADB qua mạng của loa"; }
         catch (Exception e) { /* thử tiếp */ }
         if (new File("/system/xbin/su").exists() || new File("/system/bin/su").exists()) return "su (loa đã root)";
         return "không có — phải cài bằng máy tính (adb install -r)";

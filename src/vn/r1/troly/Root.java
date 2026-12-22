@@ -22,6 +22,14 @@ final class Root {
         return b.toString();
     }
 
+    /** Lệnh mà quyền "shell" của ADB làm được (pm, settings): chạy thẳng, bị từ chối quyền mới thử root. */
+    static String shell(String cmd, int timeoutMs) throws Exception {
+        String out;
+        try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) { out = a.shell(cmd, timeoutMs); }
+        catch (IOException e) { if (!hasSu()) throw e; return run(cmd, timeoutMs); }
+        return hasSu() && out.matches("(?s).*(?:SecurityException|Permission (?:denied|Denial)).*") ? run(cmd, timeoutMs) : out;
+    }
+
     static String run(String cmd, int timeoutMs) throws Exception {
         IOException adbErr;
         try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {

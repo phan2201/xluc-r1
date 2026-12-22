@@ -35,8 +35,34 @@ final class AdbLocal implements AutoCloseable {
         out = s.getOutputStream();
     }
 
-    /** Nối và bắt tay; ném IOException kèm lý do dễ hiểu nếu không được. */
-    static AdbLocal connect(String host, int port, int timeoutMs) throws IOException {
+    /**
+     * ADB của Android 5.1 chỉ nhận MỘT kết nối một lúc (đã thử với adbd thật): kết nối thứ hai bị ngắt hoặc treo.
+     * Vì vậy trong app mỗi lúc chỉ một nơi dùng, dùng xong phải đóng ngay — giữ lâu là tự cập nhật và adb từ máy tính đều hỏng.
+     */
+    private static final java.util.concurrent.Semaphore SLOT = new java.util.concurrent.Semaphore(1, true);
+    private final java.util.concurrent.atomic.AtomicBoolean open = new java.util.concurrent.atomic.AtomicBoolean(true);
+    static final int TRIES = 4;
+
+    static AdbLocal connect(String host, int port, int timeoutMs) throws IOException { return connect(host, port, timeoutMs, 90000); }
+
+    /** Nối và bắt tay; ném IOException kèm lý do dễ hiểu nếu không được. waitMs = chờ việc khác trong app dùng xong ADB. */
+    static AdbLocal connect(String host, int port, int timeoutMs, long waitMs) throws IOException {
+        try {
+            if (!SLOT.tryAcquire(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS)) throw new IOException("app đang dùng ADB cho việc khác, thử lại sau ít phút");
+        } catch (InterruptedException e) { throw new IOException("bị ngắt khi chờ ADB"); }
+        AdbLocal a = null;
+        try {
+            for (int k = 1; ; k++) {
+                try { a = handshake(host, port, timeoutMs); return a; }
+                catch (java.io.EOFException | SocketTimeoutException e) {          // đang có kết nối khác giữ chỗ (hoặc vừa đóng, adbd chưa dọn xong)
+                    if (k >= TRIES) throw new IOException("ADB của loa đang bị kết nối khác giữ (máy tính đang nối adb thì gõ: adb disconnect)");
+                    try { Thread.sleep(1500); } catch (InterruptedException ie) { throw new IOException("bị ngắt khi chờ ADB"); }
+                }
+            }
+        } finally { if (a == null) SLOT.release(); }
+    }
+
+    private static AdbLocal handshake(String host, int port, int timeoutMs) throws IOException {
         Socket s = new Socket();
         try {
             s.connect(new InetSocketAddress(host, port), timeoutMs);
@@ -44,16 +70,19 @@ final class AdbLocal implements AutoCloseable {
             try { s.close(); } catch (Exception ignored) { }
             throw new IOException("loa không mở ADB qua mạng ở cổng " + port);
         }
-        s.setSoTimeout(timeoutMs);
-        AdbLocal a = new AdbLocal(s);
         try {
+            s.setSoTimeout(timeoutMs);
+            AdbLocal a = new AdbLocal(s);
             a.send(CNXN, VERSION, MAXDATA, "host::\0".getBytes("UTF-8"));
             Msg m = a.read();
             if (m.cmd == AUTH) throw new IOException("ADB của loa đòi xác thực (loa không có màn hình để bấm cho phép)");
             if (m.cmd != CNXN) throw new IOException("ADB trả lời lạ: " + Integer.toHexString(m.cmd));
             return a;
+        } catch (java.net.SocketException e) {                                   // "Connection reset": cũng là bị kết nối khác giữ chỗ
+            try { s.close(); } catch (Exception ignored) { }
+            throw new java.io.EOFException(String.valueOf(e.getMessage()));
         } catch (IOException e) {
-            a.close();
+            try { s.close(); } catch (Exception ignored) { }
             throw e;
         }
     }
@@ -85,27 +114,6 @@ final class AdbLocal implements AutoCloseable {
             // trả về phần đã nhận
         }
         return new String(text.toByteArray(), "UTF-8");
-    }
-
-    interface Lines { void line(String s); }
-
-    /** Chạy lệnh không tự kết thúc (getevent…), gọi lại từng dòng in ra; chặn tới khi lệnh dừng hoặc mất kết nối. */
-    void stream(String cmd, Lines sink) throws IOException {
-        int me = localId++;
-        send(OPEN, me, 0, ("shell:" + cmd + "\0").getBytes("UTF-8"));
-        sock.setSoTimeout(0);
-        StringBuilder b = new StringBuilder();
-        while (true) {
-            Msg m = read();
-            if (m.arg1 != me) continue;
-            if (m.cmd == CLSE) return;
-            if (m.cmd != WRTE) continue;
-            send(OKAY, me, m.arg0, new byte[0]);
-            b.append(new String(m.data, "UTF-8"));
-            int i;
-            while ((i = b.indexOf("\n")) >= 0) { String s = b.substring(0, i); b.delete(0, i + 1); sink.line(s); }
-            if (b.length() > 65536) b.setLength(0);
-        }
     }
 
     void send(int cmd, int arg0, int arg1, byte[] data) throws IOException {
@@ -142,6 +150,8 @@ final class AdbLocal implements AutoCloseable {
     }
 
     @Override public void close() {
+        if (!open.compareAndSet(true, false)) return;
         try { sock.close(); } catch (Exception ignored) { }
+        SLOT.release();
     }
 }

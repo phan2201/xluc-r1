@@ -100,9 +100,57 @@ public class Tests {
         for (String t : new String[]{"số nào lớn hơn 5 hay 7", "mở bài em bé nhỏ xinh", "giá vàng tăng lên bao nhiêu", "nhiệt độ hôm nay tăng lên", "âm lượng là gì",
                 "kể chuyện con thỏ nhỏ bé", "Hà Nội có to hơn Sài Gòn không", "mấy tuổi thì cao nhất", "tăng cân như thế nào", "loa", "nhỏ"})
             eq("không phải âm lượng: " + t, false, cmd(t) != null && cmd(t).startsWith("VOLUME"));
-        eq("getevent: nhấn", 0x161, ButtonReader.keyDown("/dev/input/event1: 0001 0161 00000001\r"));
-        eq("getevent: nhả", -1, ButtonReader.keyDown("/dev/input/event1: 0001 0161 00000000"));
-        eq("getevent: đồng bộ", -1, ButtonReader.keyDown("/dev/input/event1: 0000 0000 00000000"));
+        { // KeyHelper: sự kiện phím 16 byte của nhân 32-bit
+            byte[] ev = new byte[48];
+            ev[8] = 1; ev[10] = 0x61; ev[11] = 1; ev[12] = 1;                 // nhấn 0x161
+            ev[24] = 1; ev[26] = 0x61; ev[27] = 1;                            // nhả
+            ev[40] = 3; ev[42] = 0x35; ev[44] = 1;                            // cảm ứng
+            eq("phím: nhấn", 0x161, KeyHelper.keyDown(ev, 0));
+            eq("phím: nhả", -1, KeyHelper.keyDown(ev, 16));
+            eq("phím: cảm ứng không tính", -1, KeyHelper.keyDown(ev, 32));
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            KeyHelper.pump(new java.io.ByteArrayInputStream(ev), o);
+            eq("phím: gửi về app", "key 353\n", o.toString());
+            String hc = ButtonReader.helperCmd("/data/app/x/base.apk", 4567, "ab");
+            eq("lệnh đọc phím: chạy tách", true, hc.startsWith("trap '' HUP; CLASSPATH=/data/app/x/base.apk app_process /system/bin vn.r1.troly.KeyHelper '4567' 'ab'") && hc.endsWith("&"));
+        }
+        try { // adbd 5.1 chỉ nhận một kết nối: hai việc trong app phải xếp hàng, máy tính giữ chỗ thì báo rõ
+            final java.net.ServerSocket srv = new java.net.ServerSocket(0);
+            final java.util.concurrent.atomic.AtomicInteger busy = new java.util.concurrent.atomic.AtomicInteger(), refused = new java.util.concurrent.atomic.AtomicInteger();
+            Thread sv = new Thread(new Runnable() { @Override public void run() {
+                try { while (true) {
+                    final java.net.Socket c = srv.accept();
+                    if (busy.get() > 0) { refused.incrementAndGet(); c.close(); continue; }
+                    busy.incrementAndGet();
+                    new Thread(new Runnable() { @Override public void run() {
+                        try { c.getInputStream().read(new byte[64]); c.getOutputStream().write(AdbLocal.encode(AdbLocal.CNXN, 0x01000000, 4096, "device::".getBytes()));
+                            while (c.getInputStream().read() >= 0) { } } catch (Exception ignored) { }
+                        busy.decrementAndGet();
+                    } }).start();
+                } } catch (Exception ignored) { }
+            } });
+            sv.setDaemon(true); sv.start();
+            final int port = srv.getLocalPort();
+            final AdbLocal a1 = AdbLocal.connect("127.0.0.1", port, 2000);
+            final String[] r = {null};
+            Thread t2 = new Thread(new Runnable() { @Override public void run() {
+                try (AdbLocal a2 = AdbLocal.connect("127.0.0.1", port, 2000)) { r[0] = "được"; } catch (Exception e) { r[0] = e.getMessage(); }
+            } });
+            t2.start(); Thread.sleep(300);
+            eq("ADB: việc thứ hai phải chờ", null, r[0]);
+            eq("ADB: không mở kết nối thứ hai", 0, refused.get());
+            a1.close(); a1.close(); t2.join(5000);
+            eq("ADB: nhả ra thì chạy", "được", r[0]);
+            Thread.sleep(200);
+            busy.set(1);                                                          // máy tính đang giữ
+            String msg = "";
+            try (AdbLocal a3 = AdbLocal.connect("127.0.0.1", port, 1000)) { } catch (Exception e) { msg = String.valueOf(e.getMessage()); }
+            eq("ADB: bị giữ thì báo rõ", true, msg.contains("adb disconnect"));
+            eq("ADB: có thử lại", AdbLocal.TRIES, refused.get());
+            busy.set(0);
+            try (AdbLocal a4 = AdbLocal.connect("127.0.0.1", port, 1000)) { eq("ADB: sau lỗi vẫn dùng được", true, a4 != null); }
+            srv.close();
+        } catch (Exception e) { eq("ADB một kết nối", null, e); }
         eq("bảng phím", "[164, 353]", ButtonReader.fromKeyLayout("key 353   PHICOMM_OK\nkey 28    ENTER\nkey 164 MEDIA_PLAY_PAUSE\n# key 9 HEADSETHOOK\n").toString());
         String ks = TroLyService.KEY_SERVICE;
         eq("bật trợ năng: chưa có", null, TroLyService.keyServiceCmds(null)[1]);
