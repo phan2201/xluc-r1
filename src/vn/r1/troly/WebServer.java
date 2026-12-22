@@ -258,7 +258,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.equals("uiAccent"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("ui"))) return false;
         }
         return true;
     }

@@ -1,7 +1,14 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.8.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.9.
+
+### Bản 2.9 — giao diện kính mờ
+
+- **Hiệu ứng kính mờ** cho toàn bộ trang điều khiển: thẻ, thanh đầu trang, thanh “đang phát” trong suốt và làm mờ nền phía sau;
+  thanh thẻ dưới cùng nổi, bo tròn; nền có các mảng màu chuyển động chậm theo màu chủ đạo.
+- Chọn **Tắt / Vừa / Mạnh** ở Cài đặt → Giao diện → Hiệu ứng kính mờ (lưu trên loa). Dùng được cùng hình nền và trang trí theo mùa,
+  cả nền sáng và tối. Trình duyệt cũ không làm mờ được thì tự dùng giao diện thường.
 
 ### Bản 2.8 — đèn và báo thức
 

@@ -66,6 +66,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.7–2.8: màu chủ đạo `uiAccent`, xem trước LED (SVG `.ledpv`, JS `ledCode` phải khớp `LedFx`); `LedFx` thêm hiệu ứng dải màu
   (`seq`, `rim()` viền chớp theo hiệu ứng); `ledBright` (thử nghiệm: chỉnh /sys/class/leds/* bằng root, `/api/ledbright?action=probe`);
   âm báo thức `alarmSound` (chime|bell|digital|soft|custom; `Speaker.alarmSound`, file `alarm-custom` qua `/api/alarmupload`, `/api/alarmtest`).
+- 2.9: kính mờ `uiGlass` (off|medium|strong → `html[data-glass]`, khối CSS cuối `<style>` trong `@supports`, nền màu `#orbs`); ô con trong thẻ chỉ tô `--in`, đừng thêm `backdrop-filter` lồng nhau.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

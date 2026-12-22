@@ -72,6 +72,7 @@ public final class Cfg {
         {"eqPreset", "flat"},
         {"eqBands", ""},                // mức từng dải (millibel), cách nhau dấu phẩy — khi eqPreset = custom
         {"eqBass", "0"},                // tăng bass 0..1000
+        {"uiGlass", "medium"},          // kính mờ trang điều khiển: off | medium | strong
         {"uiAccent", "violet"},         // màu chủ đạo trang điều khiển: violet | blue | teal | green | orange | pink
         {"bgTheme", "auto"},            // trang trí theo mùa: auto | xmas | tet | moon | stars | none
         {"bgImage", "0"},               // hình nền trang điều khiển: 0 = không có, khác 0 = phiên bản ảnh đã tải lên
