@@ -65,8 +65,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   AppIT tắt bằng `-Dr1.keysvc=off`); `Root` (ADB nội bộ / su) + `BtHelper` (chạy bằng `app_process` quyền root: cho tìm thấy, đồng ý ghép đôi);
   `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth; đang trò chuyện thì bấm = tạm dừng; đổi ở 2.11); `Agc` khuếch đại mic trước Vosk (`wakeGain`); hình nền `/api/bgupload` + `/bg` (`background.img`).
 - 2.6: `Wifi` (quét / kết nối / quên, 40 giây không vào được thì quay lại mạng cũ; `/api/wifi`).
-- 2.7–2.8: màu chủ đạo `uiAccent`, xem trước LED (SVG `.ledpv`, JS `ledCode` phải khớp `LedFx`); `LedFx` thêm hiệu ứng dải màu
-  (`seq`, `rim()` viền chớp theo hiệu ứng); `ledBright` (thử nghiệm: chỉnh /sys/class/leds/* bằng root, `/api/ledbright?action=probe`);
+- 2.7–2.8: màu chủ đạo `uiAccent`, đèn LED làm lại hoàn toàn ở 2.17;
   âm báo thức `alarmSound` (chime|bell|digital|soft|custom; `Speaker.alarmSound`, file `alarm-custom` qua `/api/alarmupload`, `/api/alarmtest`).
 - 2.9: kính mờ `uiGlass` (off|medium|strong → `html[data-glass]`, khối CSS cuối `<style>` trong `@supports`, nền màu `#orbs`); ô con trong thẻ chỉ tô `--in`, đừng thêm `backdrop-filter` lồng nhau.
   `Claude`: phần đầu (`buildHead`: system, tools, model) đóng băng tới khi đổi cài đặt / cuộc mới, chỉ NỐI THÊM `history` (khối thinking bị ràng buộc với phần đứng trước);
@@ -77,18 +76,22 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `Commands.volume` (số bằng chữ `digits`, thang 10); `WakeVosk.feedLive` (kết quả tạm) để gọi "loa ơi" ngắt lời lúc Xiaozhi đang nói; `Xiaozhi.finish` = lệnh kết thúc phiên, rớt kết nối thì nối lại ≤ 2 lần.
   Giao diện 2 cột dùng `.cols/.col` (flex); KHÔNG dùng CSS `columns` với thẻ kính (cắt mảnh → trình duyệt vẽ nhòe thẻ đầu cột sau).
 - 2.12 → 2.14: `OtherApps` (pm hide/unhide app cài thêm khi người dùng bấm, `/api/otherapps`). Tự tắt trợ lý gốc (`stockLoop`) đã BỎ ở 2.14 theo yêu cầu người dùng; làm bằng `tools/windows/tat-tro-ly-goc.bat`.
-  Đèn: ghi `/sys/class/leds/multi_leds0/led_color` dạng `7fff rrggbb` (mặt nạ 15 bóng + màu, cần root/selinux) — theo r1-helper, CHƯA dùng; có thể làm dải màu thật và độ sáng.
 - 2.13: `ButtonReader` + `KeyHelper` (app_process quyền shell, chạy tách, đọc /dev/input, báo về cổng nội bộ kèm token) thay cho `AdbLocal.stream`; `AdbLocal.connect` có khóa một-người-dùng + thử lại; `Root.shell` (không cần root) cho pm/settings.
 - 2.15 (tốc độ): `Vad` (ngưỡng thích nghi, `speed` ultra|balanced|careful); `Xiaozhi.preconnect/connectAsync` (mọi lần nối qua luồng `conn`), `drain()` phát nốt bộ đệm, `bufMs` tự dài khi đứt tiếng;
   `WakeVosk.LIKE` + `effective()` (bộ từ nhạy), `wakeLive` (bộ từ chặt) lúc loa đang nói; `ClaudeStream` (SSE) + `Speaker.Talk` đọc theo câu; kho giọng đọc `files/tts`; `svc.latency`. AI kiểu OpenAI chưa đọc theo dòng chảy.
   Đo từ đánh thức: `pip install vosk` + `vosk-model-small-vn-0.4` + Google TTS đổi cao độ bằng ffmpeg.
 - 2.16: `OtherApps.lockStock/stock` (nút khóa trợ lý gốc, `/api/otherapps` action=stock), `stockLock`/`stockReleased` + `stockSafetyLoop` (chỉ khi người dùng đã khóa: mất mạng >10 phút tạm mở, có mạng khóa lại). Không tự khóa nếu người dùng chưa bấm.
-  `buttonDown`: 2 lần = `toggleWake`; đang phát nhạc thì nhấn 1 = tạm dừng rồi 0,6 s sau mới tắt hẳn. `Device` (`/api/device`, action=reboot = `reboot` quyền shell).
+  `buttonDown`: 2 lần = `toggleWake` (cách xử lý đổi ở 2.17). `Device` (`/api/device`, action=reboot = `reboot` quyền shell).
   Chat: `newQuestion` tăng `turn`; chữ trả lời hiện theo tiếng: `Speaker.caption` (từng đoạn đọc), Xiaozhi giữ chữ trong `caps` tới khi loa phát tới vị trí đó (`reveal`); trang hỏi `/api/chat` mỗi 350 ms lúc bận. Đừng gán thẳng `lastA`, dùng `sayAnswer`/`showAnswer`.
   `Dlna.ssdpRound`: vào nhóm multicast trên `Net.iface()`, mở lại mỗi 2 phút; `Item.cast` = hết bài thì dừng (điện thoại tự gửi bài kế). Thử bằng `async_upnp_client` (PyPI) qua `adb forward`.
   Hình nền: `THM` (mẫu), `ACT`/`DEF` (hình → 'cử động|tiếng|mảnh|câu nói'), `SFX`, `TAP` (chạm chỗ trống), `MP`/`mseg` (nhạc nền), `ROT` (thứ tự tự đổi, `bgTheme=rotate` + `bgEvery` phút). Thêm mẫu: THM + ROT + option + DEF cho hình mới.
   Nhạc nền ra loa: trang tổng hợp WAV (`musWav`, OfflineAudioContext) gửi `/api/bgmupload?id=` một lần, `Bgm` lặp bằng MediaPlayer. Đổi cách soạn nhạc thì phải đổi id hoặc xóa `files/bgm` trên loa. Chỉ dùng giai điệu hết bản quyền hoặc tự soạn.
   Bẫy: đừng gán `CFG.x` trong `onchange` của ô cài đặt, `autosave` so với CFG nên sẽ không lưu (bgTheme từng lỗi vậy).
+- 2.17 (đèn): `/sys/class/leds/multi_leds0/led_color` nhận `<mặt nạ hex> <rrggbb>`: bit 0–14 = 15 bóng RGB ở đế, bit 15–38 = 24 bóng vành (chỉ trắng). Shell ghi được, app bị SELinux chặn (theo TriTue2011/assist-phicom-R1, đo trên loa thật).
+  `Lights` (chọn cảnh, vòng vẽ, chuyển mờ) → `LedArt` (toán hiệu ứng, bảng `EFFECTS`/`PALETTES`/`RIMS`) → `LedPort` (ghi phần đổi) chạy ngay trong app nếu ghi được, không thì trong `KeyHelper` (cùng tiến trình đọc nút, lệnh 1/2/3) → lùi về `LedFx.nearest` + msgcenter 7 màu.
+  `LedArt` có bản JS giữa `/*LED-ART-BEGIN*/…END` trong index.html để xem trước: sửa cả hai rồi chạy `node tools/led_golden.js`, Tests so khớp. `LedEar` = Visualizer phiên 0. Chốt an toàn: loa khởi động lại trong 2 phút sau lần mở đầu tiên → `ledPix=off`.
+  Cài đặt cũ `rgbMode` chuyển sang `ledFx` trong `Cfg.migrate`. Nút: chờ hết nhịp 0,45 s rồi làm đúng một việc. Trạng thái gửi cho trang phải qua `stateNow()`.
+  Thử trên máy ảo: `mount -t tmpfs tmpfs /sys/class/leds`, tạo file `multi_leds0/led_color` chủ `shell` quyền 660.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

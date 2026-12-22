@@ -674,11 +674,11 @@ public class AppIT {
         try (Response r = http.newCall(new Request.Builder().url(url("/api/bgmupload?id=" + id)).post(RequestBody.create(MediaType.parse("audio/wav"), b)).build()).execute()) { return new JSONObject(r.body().string()); }
     }
 
-    /** Một lần nhấn nút báo từ nhiều đường chỉ tính một; nhấn đầu làm ngay. */
+    /** Một lần nhấn nút báo từ nhiều đường chỉ tính một; nhấn 1, 2, 3 lần là ba việc riêng, không dính nhau. */
     @Test public void buttonFromSeveralSourcesCountsOnce() throws Exception {
         start("mode", "claude", "claudeKey", "k");
         svc.buttonDown("nhân"); svc.buttonDown("trợ năng"); svc.buttonDown("màn hình");
-        waitFor("nghe ngay", () -> L.dump().contains("Nút trên loa: nghe"), 400);
+        waitFor("nhấn 1 lần: nghe sau khi hết nhịp nhấn", () -> L.dump().contains("Nút trên loa: nghe"), 900);
         Thread.sleep(900);
         assertFalse(svc.cfg.b("btOn"));
         assertEquals("chỉ một lần", 2, L.dump().split("Nút trên loa: ", -1).length);
@@ -688,8 +688,10 @@ public class AppIT {
         // nhấn 2 lần: bật / tắt từ đánh thức
         svc.stopAll();
         Thread.sleep(900);
+        int listens = L.dump().split("Nút trên loa: nghe", -1).length;
         for (int i = 0; i < 2; i++) { svc.buttonDown("nhân"); svc.buttonDown("trợ năng"); Thread.sleep(120); }
         waitFor("nhấn 2 lần: bật từ đánh thức", () -> svc.cfg.b("wakeMode"), 5000);
+        assertEquals("nhấn đúp không mở trò chuyện", listens, L.dump().split("Nút trên loa: nghe", -1).length);
         Thread.sleep(900);
         for (int i = 0; i < 2; i++) { svc.buttonDown("nhân"); Thread.sleep(120); }
         waitFor("nhấn 2 lần nữa: tắt", () -> !svc.cfg.b("wakeMode"), 5000);
@@ -1243,13 +1245,16 @@ public class AppIT {
         start("mode", "claude", "musicPiped", "true", "rgbMode", "rainbow");
         JSONObject r = post("/api/ask", "{\"text\":\"Đổi đèn sang màu đỏ\"}");
         assertEquals("Đã đổi đèn sang màu đỏ.", r.getString("answer"));
-        assertEquals("solid", svc.cfg.s("rgbMode"));
-        assertEquals("500", svc.cfg.s("rgbColor"));
-        assertEquals("Đèn cầu vồng đây.", post("/api/ask", "{\"text\":\"bật đèn cầu vồng\"}").getString("answer"));
-        assertEquals("rainbow", svc.cfg.s("rgbMode"));
+        assertEquals("solid", svc.cfg.s("ledFx"));
+        assertEquals("ff0000", svc.cfg.s("ledColors"));
+        assertEquals("Đèn cầu vồng xoay đây.", post("/api/ask", "{\"text\":\"bật đèn cầu vồng\"}").getString("answer"));
+        assertEquals("rainbow", svc.cfg.s("ledFx"));
+        assertEquals("Độ sáng đèn 40 phần trăm.", post("/api/ask", "{\"text\":\"độ sáng đèn 40\"}").getString("answer"));
+        assertTrue(get("/api/ledfx").getJSONArray("fx").length() > 45);
+        assertTrue(get("/api/status").getString("ledInfo").contains("7 màu"));
         assertEquals("Đã tắt đèn.", post("/api/ask", "{\"text\":\"Tắt đèn\"}").getString("answer"));
-        assertEquals("off", svc.cfg.s("rgbMode"));
-        assertEquals("false", svc.cfg.s("rimOn"));
+        assertEquals("false", svc.cfg.s("ledAmb"));
+        assertEquals("tắt đèn không làm mất cài đặt vành", "true", svc.cfg.s("rimOn"));
         assertEquals("Đang mở nhạc.", post("/api/ask", "{\"text\":\"Bật nhạc\"}").getString("answer"));
         waitFor("tìm nhạc mặc định", () -> !seenPath("/piped/search").isEmpty(), 8000);
         String q = java.net.URLDecoder.decode(seenPath("/piped/search").get(0).getPath(), "UTF-8");

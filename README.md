@@ -1,9 +1,20 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.16 (kênh thử nghiệm; kênh ổn định: 2.15).
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.17 (kênh thử nghiệm; kênh ổn định: 2.15).
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.17 — đèn dải màu thật, từng bóng một
+
+- **Điều khiển riêng từng bóng**: 15 bóng màu ở đế và 24 bóng trắng ở vành, khoảng 30 hình mỗi giây, không cần root. Trước đây cả đế chỉ đổi được 7 màu có sẵn.
+- **Hơn 50 hiệu ứng** (cực quang, sóng biển, ngọn lửa, sao chổi, xoắn kép, pháo hoa…), **30 dải màu** ghép với mọi hiệu ứng và dải màu tự pha tới 8 màu. Chỉnh được tốc độ, độ sáng, chiều chạy, độ dày dải; vành có 16 kiểu riêng, có cả đồng hồ kim.
+- **Theo nhạc thật**: đèn phân tích âm thanh loa đang phát (phổ âm, nhịp trống, trầm / giữa / cao). **Lúc trò chuyện** đèn có hiệu ứng riêng khi nghe, nghĩ, nói. Đổi âm lượng thì vành sáng tới mức đó.
+- Tự đổi hiệu ứng theo phút, hiệu ứng riêng khi phát nhạc, ban đêm tắt hoặc giảm sáng. Nói: “đèn cực quang”, “đổi hiệu ứng đèn”, “đèn sáng hơn”.
+- Loa không cho điều khiển từng bóng thì tự dùng kiểu cũ 7 màu. Kiểm tra ở Cài đặt → Đèn LED → Nâng cao → **Thử dải màu trên loa**.
+- **Nút trên loa tách riêng**: nhấn 1 lần chỉ gọi trợ lý, nhấn đúp chỉ bật / tắt từ đánh thức (loa chờ 0,45 giây để phân biệt).
+- Biểu tượng mic trên trang: hết nhảy màu khi trợ lý nói, có sóng màu nhún theo giọng loa.
+- Tài liệu phần cứng đèn: [TriTue2011/assist-phicom-R1](https://github.com/TriTue2011/assist-phicom-R1) (MIT, đo trên loa thật) và [sagan/r1-helper](https://github.com/sagan/r1-helper). Mã trong app tự viết.
 
 ### Bản 2.16 — khóa trợ lý gốc, tình trạng loa, sửa DLNA
 

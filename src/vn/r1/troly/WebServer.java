@@ -557,10 +557,12 @@ public final class WebServer {
                 new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(); } }, "alarm-test").start();
                 return ok().put("custom", svc.speaker.alarmFile().exists());
             }
-            case "ledbright": {                                    // độ sáng đèn (thử nghiệm)
-                if ("probe".equals(in.optString("action"))) return ok().put("info", svc.probeBright());
-                return ok().put("info", svc.brightInfo);
-            }
+            case "ledfx": return Lights.catalog();                  // danh sách hiệu ứng, dải màu, kiểu vành
+            case "ledtest":
+                if ("retry".equals(in.optString("action"))) { svc.cfg.update(new JSONObject().put("ledPix", "auto")); svc.lights.retry(); }
+                else if ("next".equals(in.optString("action"))) svc.lights.next();
+                else svc.lights.test();
+                return ok().put("info", svc.lights.info());
             case "wifi": {                                         // tìm và kết nối WiFi
                 String act = in.optString("action");
                 JSONObject r = ok();

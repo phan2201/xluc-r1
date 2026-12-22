@@ -72,11 +72,15 @@ public class TroLyService extends Service {
     /** Chữ trả lời hiện trên trang; bỏ qua nếu người dùng đã hỏi câu khác. */
     synchronized void showAnswer(int t, String a) { if (t == turn) lastA = a; }
 
+    /** Trạng thái hiện trên trang: MỌI đường trả trạng thái phải dùng hàm này (2.16 để hai đường khác nhau làm biểu tượng nhảy màu). */
+    private String stateNow() { return xiaozhi.isActive() ? xiaozhi.status : state; }
+
     /** Khung chat (trang điều khiển hỏi dày khi loa đang trò chuyện nên phải nhẹ). */
     JSONObject chat() throws Exception {
         synchronized (this) {
             return new JSONObject().put("ok", true).put("turn", turn).put("lastQ", lastQ).put("lastA", lastA)
-                    .put("state", state).put("busy", isBusy()).put("xzStatus", xiaozhi.status);
+                    .put("state", stateNow()).put("busy", isBusy()).put("xzStatus", xiaozhi.status)
+                    .put("lv", lights == null ? 0 : lights.level());
         }
     }
 
@@ -173,7 +177,9 @@ public class TroLyService extends Service {
         web.start();
         Thread t = new Thread(new Runnable() { @Override public void run() { micLoop(); } }, "mic-loop");
         t.start();
-        new Thread(new Runnable() { @Override public void run() { ledLoop(); } }, "led-loop").start();
+        new Thread(new Runnable() { @Override public void run() { frontLoop(); } }, "front").start();
+        lights = new Lights(this);
+        new Thread(new Runnable() { @Override public void run() { lights.loop(); } }, "lights").start();
         new Thread(new Runnable() { @Override public void run() { otaLoop(); } }, "ota").start();
         new Thread(new Runnable() { @Override public void run() { timerLoop(); } }, "timers").start();
         new Thread(new Runnable() { @Override public void run() { watchdog(); } }, "watchdog").start();
@@ -265,6 +271,7 @@ public class TroLyService extends Service {
     public void onQuickChange() {
         applyServices();
         applyPlayMode();
+        lights.applyMode();
         led.forget();
     }
 
@@ -329,8 +336,9 @@ public class TroLyService extends Service {
     private int presses = 0;
     private long lastPress = 0;
     final ButtonReader btnReader = new ButtonReader(this);
+    Lights lights;
     private final java.util.Map<String, Integer> bySource = new java.util.HashMap<>();
-    private static final long PRESS_GAP = 600;       // bấm cách nhau dưới 0,6 giây: tính là một chuỗi bấm nhanh
+    private static final long PRESS_GAP = 450;       // bấm cách nhau dưới 0,45 giây: tính là một chuỗi bấm nhanh
 
     boolean isRunning() { return running; }
 
@@ -340,7 +348,8 @@ public class TroLyService extends Service {
     /**
      * Một lần nhấn nút từ một đường (nhân Linux, trợ năng, màn hình app). Cùng một lần nhấn có thể tới từ nhiều đường:
      * mỗi đường đếm riêng, chỉ xử lý khi có đường đếm được nhiều lần nhấn hơn số đã xử lý.
-     * Lần nhấn đầu làm NGAY (trước đây chờ 0,65 giây nên trông như nút không ăn); nhấn nhanh 2 lần: bật / tắt từ đánh thức, 3 lần: Bluetooth.
+     * Nhấn 1 lần: nói chuyện / dừng · 2 lần: bật tắt từ đánh thức · 3 lần: Bluetooth. Chờ hết nhịp nhấn (0,45 giây) rồi mới làm đúng MỘT việc:
+     * bản 2.16 làm việc của lần nhấn đầu ngay nên nhấn đúp vừa mở trò chuyện vừa đổi từ đánh thức. Vành đèn chớp ngay để biết nút đã ăn.
      */
     void buttonDown(String source) {
         final long now = System.currentTimeMillis();
@@ -355,30 +364,15 @@ public class TroLyService extends Service {
             lastPress = now;
             count = presses;
         }
+        if (lights != null) lights.press();
         if (ringing) { L.i("Nút trên loa: tắt chuông"); stopAll(); return; }
         if (count > 3) return;
         new Thread(new Runnable() { @Override public void run() {
-            if (count == 3) { resumeAfterPress(); toggleBluetooth(); return; }
-            if (count == 1 && !isBusy() && player.isPlaying()) {          // đang phát nhạc: im ngay, chờ xem có nhấn tiếp không (nhấn 2-3 lần thì nhạc phát tiếp)
-                pressPaused = true;
-                player.togglePause();
-                if (!lastPress(now)) return;
-                pressPaused = false;
-                L.i("Nút trên loa: tắt nhạc");
-                player.stop();
-                return;
-            }
-            if (count == 2) {                                           // chờ xem có phải nhấn 3 lần không
-                if (!lastPress(now)) return;
-                resumeAfterPress();
-                toggleWake();
-                return;
-            }
-            buttonAction();
+            if (count == 3) { toggleBluetooth(); return; }
+            if (!lastPress(now)) return;                                // còn nhấn tiếp: lần nhấn sau lo
+            if (count == 2) toggleWake(); else buttonAction();
         } }, "button").start();
     }
-
-    private volatile boolean pressPaused = false;
 
     /** Chờ hết khoảng nhấn nhanh; true nếu không có lần nhấn nào nữa. */
     private boolean lastPress(long at) {
@@ -386,13 +380,7 @@ public class TroLyService extends Service {
         synchronized (btnLock) { return lastPress == at; }
     }
 
-    private void resumeAfterPress() {
-        if (!pressPaused) return;
-        pressPaused = false;
-        if (player.isPaused()) player.togglePause();
-    }
-
-    /** Nhấn nút 2 lần: bật / tắt nghe từ đánh thức (lần nhấn đầu vừa mở phiên nghe thì hủy phiên đó). */
+    /** Nhấn nút 2 lần: bật / tắt nghe từ đánh thức. Đang trò chuyện thì dừng trước rồi mới báo. */
     void toggleWake() {
         final boolean on = !cfg.b("wakeMode");
         L.i("Nút trên loa bấm 2 lần: " + (on ? "bật" : "tắt") + " từ đánh thức");
@@ -669,38 +657,11 @@ public class TroLyService extends Service {
         catch (Exception e) { return 0.45f; }
     }
 
-    /** Đèn LED theo trạng thái loa; giữ màn hình app ở trên cùng để nhận nút bấm trên đầu loa. */
-    private void ledLoop() {
+    /** Giữ màn hình app ở trên cùng để nhận nút bấm trên đầu loa. */
+    private void frontLoop() {
         long lastFront = 0;
-        boolean wasOn = cfg.b("ledOn");
-        String lastRim = null, lastRgb = null;
         while (running) {
             try {
-                boolean on = cfg.b("ledOn");
-                String st = ledState();
-                if (ledScanning) {
-                    lastRim = lastRgb = null;                 // đang dò mã đèn: không ghi đè
-                } else if (!on) {
-                    if (wasOn) led.show("505,504", true);   // vừa tắt tính năng đèn: tắt viền và đèn đế
-                    lastRim = lastRgb = null;
-                } else if (cfg.b("ledStatus") && !st.equals("Idle") && !st.equals("Music")) {
-                    led.show(cfg.s("led" + st), false);      // đang nghe / nghĩ / nói
-                    lastRim = lastRgb = null;
-                } else {
-                    boolean night = cfg.b("rgbNight") && LedFx.night(java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY),
-                            (int) parseD(cfg.s("rgbNightFrom"), 22), (int) parseD(cfg.s("rgbNightTo"), 6));
-                    long nowMs = System.currentTimeMillis(), stepMs = (long) (Math.max(0.3, parseD(cfg.s("rgbSpeed"), 3)) * 1000);
-                    String rgb = night ? LedFx.RGB_OFF : LedFx.code(cfg.s("rgbMode"), cfg.s("rgbColor"), cfg.s("rgbColor2"), player.isPlaying(),
-                            nowMs, stepMs, cfg.s("ledIdle"), cfg.s("ledMusic"), cfg.s("rgbFw"));
-                    String rim = LedFx.rim(cfg.s("rgbMode"), cfg.b("rimOn") && !night, rgb, player.isPlaying(), nowMs, stepMs);
-                    boolean changed = !rim.equals(lastRim) || !rgb.equals(lastRgb);
-                    if (!rim.equals(lastRim)) led.show(rim + "," + rgb, true);     // mã viền có thể làm tắt đèn đế: gửi viền trước
-                    else if (!rgb.equals(lastRgb)) led.show(rgb, true);
-                    if (changed) brightLater();
-                    lastRim = rim;
-                    lastRgb = rgb;
-                }
-                wasOn = on;
                 long now = System.currentTimeMillis();
                 if (cfg.b("keepFront") && !MainActivity.visible && now - lastFront > 30000) {
                     lastFront = now;
@@ -709,11 +670,11 @@ public class TroLyService extends Service {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
                     } catch (Exception e) { L.i("Không mở được màn hình app: " + e.getMessage()); }
                 }
-                Thread.sleep(250);
+                Thread.sleep(1000);
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable e) {
-                L.e("Đèn LED", e);
+                L.e("Giữ màn hình", e);
                 try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
             }
         }
@@ -901,58 +862,31 @@ public class TroLyService extends Service {
         } }, "led-scan").start();
     }
 
-    // ------------------------------------------------------------------ độ sáng đèn (thử nghiệm)
-    // Mã đèn của loa (msgcenter) không có độ sáng. Thử cách khác: nếu loa có đèn trong /sys/class/leds thì dùng quyền root
-    // hạ độ sáng các đèn đang sáng sau mỗi lần đổi màu.
-
-    volatile String brightInfo = "";
-    private volatile long brightAt = 0;
-    private volatile boolean brightBusy = false;
-
-    static String brightScript(int pct) {
-        return "for d in /sys/class/leds/*; do m=$(cat $d/max_brightness 2>/dev/null); b=$(cat $d/brightness 2>/dev/null); "
-                + "[ -n \"$m\" ] && [ -n \"$b\" ] && [ \"$b\" -gt 0 ] && echo $(( (m*" + pct + "+99)/100 )) > $d/brightness; done";
-    }
-
-    /** Dò các đèn điều khiển được (Cài đặt → Đèn LED → Dò độ sáng). */
-    String probeBright() {
-        try {
-            String out = Root.run("ls /sys/class/leds 2>&1; for d in /sys/class/leds/*; do echo \"$(basename $d): $(cat $d/brightness 2>/dev/null)/$(cat $d/max_brightness 2>/dev/null)\"; done", 10000).trim();
-            brightInfo = out.isEmpty() || out.contains("No such file") ? "Loa không có đèn chỉnh độ sáng được (không thấy /sys/class/leds)" : out;
-        } catch (Throwable e) { brightInfo = "Không dò được: " + e.getMessage(); }
-        L.i("Đèn (độ sáng): " + brightInfo.replace('\n', ' '));
-        return brightInfo;
-    }
-
-    /** Sau khi đổi màu: hạ độ sáng (nếu đặt dưới 100%), tối đa 1 lần / 0,7 giây. */
-    private void brightLater() {
-        final int pct = Math.max(5, Math.min(100, cfg.i("ledBright")));
-        if (pct >= 100 || brightBusy || System.currentTimeMillis() - brightAt < 700) return;
-        brightBusy = true;
-        brightAt = System.currentTimeMillis();
-        new Thread(new Runnable() { @Override public void run() {
-            try { Thread.sleep(120); Root.run(brightScript(pct), 5000); }
-            catch (Throwable e) { L.i("Không hạ được độ sáng đèn: " + e.getMessage()); }
-            finally { brightBusy = false; }
-        } }, "led-bright").start();
-    }
-
     /** Lệnh đèn bằng giọng nói. */
     String setLight(String what, int color) {
         JSONObject u = new JSONObject();
         String msg;
         try {
-            switch (what) {
-                case "off": u.put("rgbMode", "off").put("rimOn", "false"); msg = "Đã tắt đèn."; break;
-                case "on":
-                    u.put("ledOn", "true").put("rimOn", "true");
-                    if ("off".equals(cfg.s("rgbMode"))) u.put("rgbMode", "solid");
-                    msg = "Đã bật đèn."; break;
-                case "solid": u.put("ledOn", "true").put("rgbMode", "solid").put("rgbColor", String.valueOf(color));
+            if (what.startsWith("fx:")) {
+                String id = what.substring(3);
+                u.put("ledOn", "true").put("ledAmb", "true").put("ledShuffle", "0").put("ledFx", id).put("ledPal", "auto");
+                msg = "Đèn " + LedArt.effect(id)[1].replaceAll("^[^\\p{L}\\p{N}]+", "").toLowerCase(java.util.Locale.ROOT) + " đây.";
+            } else switch (what) {
+                case "off": u.put("ledAmb", "false"); msg = "Đã tắt đèn."; break;
+                case "on": u.put("ledOn", "true").put("ledAmb", "true"); msg = "Đã bật đèn."; break;
+                case "solid": u.put("ledOn", "true").put("ledAmb", "true").put("ledShuffle", "0").put("ledFx", "solid").put("ledPal", "custom").put("ledColors", LedFx.hex(color));
                     msg = "Đã đổi đèn sang màu " + LedFx.colorName(color) + "."; break;
-                case "rainbow": u.put("ledOn", "true").put("rgbMode", "rainbow"); msg = "Đèn cầu vồng đây."; break;
-                case "blink": u.put("ledOn", "true").put("rgbMode", "blink"); msg = "Đèn nhấp nháy."; break;
-                case "music": u.put("ledOn", "true").put("rgbMode", "music"); msg = "Đèn sẽ đổi màu theo nhạc."; break;
+                case "next": {
+                    int i = 0;
+                    for (int k = 0; k < LedArt.EFFECTS.length; k++) if (LedArt.EFFECTS[k].startsWith(cfg.s("ledFx") + "|")) i = k;
+                    return setLight("fx:" + LedArt.EFFECTS[(i + 1) % LedArt.EFFECTS.length].split("\\|")[0], 0);
+                }
+                case "bright": {                                             // color: 1..100 = đặt; 1000 = sáng hơn; -1000 = tối hơn
+                    int b = color >= 1000 ? cfg.i("ledBright") + 25 : color <= -1000 ? cfg.i("ledBright") - 25 : color;
+                    b = Math.max(5, Math.min(100, b));
+                    u.put("ledBright", String.valueOf(b));
+                    msg = "Độ sáng đèn " + b + " phần trăm."; break;
+                }
                 default: return null;
             }
             cfg.update(u);
@@ -1168,7 +1102,7 @@ public class TroLyService extends Service {
                 Music.Item c = player.current();
                 return new JSONObject().put("state", player.isPlaying() ? "đang phát" : player.isPaused() ? "tạm dừng" : state)
                         .put("volume", getVolume()).put("title", player.title()).put("artist", c == null ? "" : c.artist)
-                        .put("playing", player.isPlaying()).put("light", cfg.b("ledOn") && !"off".equals(cfg.s("rgbMode")) ? "ON" : "OFF");
+                        .put("playing", player.isPlaying()).put("light", cfg.b("ledOn") && cfg.b("ledAmb") ? "ON" : "OFF");
             }
             @Override public void setVolume(int pct) { TroLyService.this.setVolume(pct); }
             @Override public void light(boolean on) { setLight(on ? "on" : "off", 0); }
@@ -1556,7 +1490,7 @@ public class TroLyService extends Service {
         return new JSONObject()
                 .put("ip", Net.ip())
                 .put("port", WebServer.port)
-                .put("state", xiaozhi.isActive() ? xiaozhi.status : state)
+                .put("state", stateNow())
                 .put("volume", getVolume())
                 .put("music", player.isPlaying())
                 .put("musicUrl", player.title())
@@ -1577,7 +1511,7 @@ public class TroLyService extends Service {
                 .put("musicServer", !cfg.s("musicServer").trim().isEmpty())
                 .put("busy", isBusy())
                 .put("wakeStatus", wakeStatusText())
-                .put("led", led.available)
+                .put("led", led.available || lights.pixel()).put("ledInfo", lights.info()).put("ledPixel", lights.pixel()).put("ledNow", lights.current(player.isPlaying()))
                 .put("front", MainActivity.visible)
                 .put("latency", latency).put("keySvc", KeyService.running).put("btnRaw", btnReader.running)
                 .put("host", mdns != null ? mdns.host() : "")

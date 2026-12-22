@@ -118,15 +118,26 @@ public final class Commands {
         return null;
     }
 
+    private static final Pattern LIGHT_NEXT = Pattern.compile("^" + POLITE + "(?:đổi|chuyển|cho|mở) (?:sang )?(?:hiệu ứng|kiểu|mẫu) (?:đèn|khác cho đèn|đèn khác|đèn tiếp theo)(?: (?:khác|đi|nhé|tiếp theo))*$");
+    private static final Pattern LIGHT_BRIGHT = Pattern.compile("^" + POLITE + "(?:(?:chỉnh|đặt|để|cho|tăng|giảm|làm) )?(?:độ sáng (?:của )?đèn|đèn|độ sáng đèn led)(?: (?:sáng hơn|sáng lên|tối hơn|tối xuống|tối đi|dịu xuống|(?:sáng |xuống |lên |còn |thành |mức )*(\\d{1,3})(?: ?(?:%|phần trăm))?))(?: (?:đi|nhé|chút|một chút|tí))*$");
+
     /** Lệnh đèn: "tắt đèn", "bật đèn", "đèn màu đỏ", "đổi đèn sang xanh", "đèn cầu vồng", "đèn nhấp nháy", "đèn theo nhạc". */
     static Cmd light(String n) {
-        if (n.split(" ").length > 9 || !LIGHT.matcher(n).matches()) return null;
         String p = " " + n + " ";
+        if (n.split(" ").length <= 9 && !p.contains(" gì ") && !p.contains(" không ") && p.contains(" đèn ")) {
+            if (LIGHT_NEXT.matcher(n).matches()) return new Cmd(Type.LIGHT, 0, "next");
+            Matcher b = LIGHT_BRIGHT.matcher(n);
+            if (b.matches()) {
+                if (b.group(1) != null) return new Cmd(Type.LIGHT, Math.max(1, Math.min(100, Integer.parseInt(b.group(1)))), "bright");
+                return new Cmd(Type.LIGHT, p.matches(".* (?:sáng hơn|sáng lên|tăng) .*") ? 1000 : -1000, "bright");
+            }
+        }
+        if (n.split(" ").length > 9 || !LIGHT.matcher(n).matches()) return null;
         if (p.contains(" gì ") || p.contains(" sao ") || p.contains(" không ") || p.contains(" nào ") || p.contains(" ở đâu ")) return null;   // câu hỏi
         if (n.startsWith("tắt") || p.contains(" tắt đèn ")) return new Cmd(Type.LIGHT, 0, "off");
-        if (p.contains(" cầu vồng ") || p.contains(" nhiều màu ") || p.contains(" bảy màu ") || p.contains(" 7 màu ") || p.contains(" đổi màu liên tục ")) return new Cmd(Type.LIGHT, 0, "rainbow");
-        if (p.contains(" theo nhạc ") || p.contains(" nhảy theo ")) return new Cmd(Type.LIGHT, 0, "music");
-        if (p.contains(" nhấp nháy ") || p.contains(" nháy ")) return new Cmd(Type.LIGHT, 0, "blink");
+        if (p.contains(" đổi màu liên tục ")) return new Cmd(Type.LIGHT, 0, "fx:rainbow");
+        String fx = LedArt.byVoice(n);
+        if (fx != null) return new Cmd(Type.LIGHT, 0, "fx:" + fx);
         String c = lightColor(n);
         if (c != null) return new Cmd(Type.LIGHT, Integer.parseInt(c), "solid");
         if (n.startsWith("bật") || n.startsWith("mở")) return new Cmd(Type.LIGHT, 0, "on");

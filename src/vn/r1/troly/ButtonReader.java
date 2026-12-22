@@ -69,20 +69,33 @@ final class ButtonReader {
     }
 
     /** Đọc các dòng KeyHelper gửi về: mã bí mật, "opened N", "key MÃ". */
+    private volatile java.io.OutputStream link;
+
+    /** Gửi lệnh đèn xuống tiến trình phụ; false nếu chưa có / vừa mất kết nối. */
+    boolean send(byte[] b) {
+        java.io.OutputStream o = link;
+        if (o == null) return false;
+        try { synchronized (o) { o.write(b); o.flush(); } return true; } catch (Exception e) { link = null; return false; }
+    }
+
     void read(java.net.Socket s, String token, boolean say) throws Exception {
         try {
+            s.setTcpNoDelay(true);
             java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "UTF-8"));
             s.setSoTimeout(5000);
             if (!token.equals(in.readLine())) throw new Exception("kết nối lạ");
             s.setSoTimeout(0);
+            link = s.getOutputStream();
+            svc.lights.linkUp();
             String l;
             while ((l = in.readLine()) != null) {
                 if (l.startsWith("opened ")) {
                     running = !l.equals("opened 0");
                     if (say) L.i(running ? "Nút trên loa: đọc thẳng từ phần cứng (mã quét " + known + ")" : "Loa không cho đọc nút từ phần cứng");
-                } else if (l.startsWith("key ")) onKey(Integer.parseInt(l.substring(4)));
+                } else if (l.startsWith("led ")) svc.lights.reply(l.substring(4));
+                else if (l.startsWith("key ")) onKey(Integer.parseInt(l.substring(4)));
             }
-        } finally { s.close(); }
+        } finally { link = null; svc.lights.linkDown(); s.close(); }
     }
 
     /** Chờ người dùng bấm nút trên loa để ghi nhớ mã; -1 nếu hết giờ. */

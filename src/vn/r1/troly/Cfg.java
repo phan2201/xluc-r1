@@ -40,13 +40,25 @@ public final class Cfg {
         {"wakeGain", "6"},              // tự khuếch đại tiếng mic tối đa bao nhiêu lần trước khi nhận "loa ơi" (1 = tắt)
         {"wakeWords", "loa ơi, ơi loa"},
         {"ledOn", "true"},
-        {"rimOn", "true"},              // viền sáng mảnh (503 bật / 505 tắt)
-        {"rgbMode", "rainbow"},         // đèn đế: off | solid | rainbow | blink | music | status
-        {"rgbColor", "255"},            // màu cho solid / blink / music: 500 501 502 252 253 255 202
-        {"rgbSpeed", "3"},              // giây mỗi bước đổi màu
-        {"ledBright", "100"},           // độ sáng đèn % (thử nghiệm: cần loa có /sys/class/leds và quyền root)
-        {"rgbColor2", "502"},           // màu thứ hai cho "xen kẽ"
-        {"rgbFw", "309"},               // mã hiệu ứng có sẵn của loa (chế độ fw)
+        {"rimOn", "true"},              // vành 24 bóng trắng
+        {"rgbMode", ""},                // bản ≤ 2.16 (chỉ để chuyển sang ledFx)
+        {"ledFx", "rainbow"},           // hiệu ứng nền (LedArt.EFFECTS)
+        {"ledPal", "auto"},             // dải màu: auto = theo hiệu ứng | mã trong LedArt.PALETTES | custom (ledColors)
+        {"ledColors", "ff2d55,ff9500,34c759,0a84ff"},   // dải màu người dùng tự pha, tối đa 8 màu
+        {"ledSpeed", "100"},            // tốc độ %
+        {"ledBright", "100"},           // độ sáng đế %
+        {"ledDir", "1"},                // chiều chạy: 1 | -1
+        {"ledRep", "1"},                // dải màu lặp mấy lần quanh vòng
+        {"ledAmb", "true"},             // đèn nền (lúc chờ / phát nhạc); tắt thì đèn chỉ sáng khi nghe / nói
+        {"ledPlayFx", ""},              // hiệu ứng riêng khi phát nhạc; rỗng = như lúc chờ
+        {"ledShuffle", "0"},            // tự đổi hiệu ứng mỗi bao nhiêu phút (0 = không)
+        {"ledTalk", "siri"},            // dải màu lúc nghe / nghĩ / nói; mine = theo hiệu ứng nền
+        {"ledVol", "true"},             // vành hiện mức âm lượng khi đổi
+        {"ledPix", "auto"},             // điều khiển từng bóng: auto | off (kiểu cũ 7 màu)
+        {"rimFx", "auto"},              // kiểu vành: auto = theo hiệu ứng | mã trong LedArt.RIMS
+        {"rimBright", "70"},            // độ sáng vành %
+        {"rimTop", "0"},                // bóng nào ở vị trí 12 giờ (0..23)
+        {"ledNightDim", "0"},           // ban đêm: 0 = tắt, khác 0 = giảm còn bấy nhiêu %
         {"rgbNight", "false"},          // tắt đèn ban đêm
         {"rgbNightFrom", "22"},
         {"rgbNightTo", "6"},
@@ -127,6 +139,13 @@ public final class Cfg {
         if ("505,309,503".equals(sp.getString("ledThinking", null))) { ed.remove("ledThinking"); ch = true; }
         if ("204".equals(sp.getString("ledSpeaking", null))) { ed.remove("ledSpeaking"); ch = true; }
         if ("0.45".equals(sp.getString("wakeConf", null))) { ed.remove("wakeConf"); ch = true; }   // mặc định cũ: hạ cho nhạy hơn
+        String old = sp.getString("rgbMode", "");
+        if (!old.isEmpty() && !sp.contains("ledFx")) {                      // kiểu đèn cũ → hiệu ứng mới
+            if ("off".equals(old)) ed.putString("ledAmb", "false"); else ed.putString("ledFx", LedFx.fromOld(old));
+            if ("solid".equals(old)) try { ed.putString("ledColors", LedFx.hex(Integer.parseInt(sp.getString("rgbColor", "255")))); } catch (NumberFormatException ignored) { }
+            ed.remove("rgbMode");
+            ch = true;
+        }
         if (ch) ed.apply();
     }
 

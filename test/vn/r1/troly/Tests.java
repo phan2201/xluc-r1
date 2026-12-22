@@ -323,29 +323,94 @@ public class Tests {
         eq("phát triển: không phải lệnh", null, cmd("Phát triển kinh tế là gì"));
         eq("mở cửa: không phải lệnh", null, cmd("Mở cửa sổ ra"));
         eq("mở rộng: không phải lệnh", null, cmd("mở rộng kiến thức"));
-        // ---- Hiệu ứng đèn đế
-        eq("một màu", "502", LedFx.code("solid", "502", false, 12345, 3000, "504", "309"));
-        eq("tắt đèn đế", "504", LedFx.code("off", "502", true, 12345, 3000, "504", "309"));
-        eq("cầu vồng bước 0", "500", LedFx.code("rainbow", "502", false, 0, 3000, "504", "309"));
-        eq("cầu vồng bước 2", "501", LedFx.code("rainbow", "502", false, 6500, 3000, "504", "309"));
-        eq("cầu vồng quay vòng", "500", LedFx.code("rainbow", "502", false, 18000, 3000, "504", "309"));
-        { // hiệu ứng dải màu mới: luôn ra mã màu hợp lệ, có đổi màu theo thời gian
-            String valid = "500|252|501|255|502|253|202|504";
-            for (String m : new String[]{"rainbowfast","pingpong","aurora","ocean","sunset","forest","candy","xmas","tet","ambulance","heart","strobe","fire","disco","fireworks","beat","rainbowrim"}) {
-                java.util.Set<String> seen = new java.util.HashSet<>();
-                boolean ok = true;
-                for (long t = 0; t < 60000; t += 137) { String c = LedFx.code(m, "500", "502", true, t, 3000, "504", "309", "309"); seen.add(c); if (!c.matches(valid)) ok = false; }
-                eq("hiệu ứng " + m + " mã hợp lệ", true, ok);
-                eq("hiệu ứng " + m + " có đổi màu", true, seen.size() >= 2);
+        // ---- Đèn từng bóng
+        try {
+            LedArt.Ear ea = new LedArt.Ear();
+            ea.level = .62; ea.bass = .7; ea.mid = .45; ea.treb = .3; ea.beat = .8; ea.beatAge = .13; ea.beats = 7; ea.hour = 15.4;
+            System.arraycopy(new double[]{.9, .7, .5, .6, .4, .3, .2, .1}, 0, ea.band, 0, 8);
+            System.arraycopy(new double[]{.62, .5, .7, .3, .2, .6, .1, .4, .3, .2, .1, 0}, 0, ea.hist, 0, 12);
+            double[][] gp = LedArt.colors("ff0000,ffe000,00ffa8,5a00ff");
+            int n = 0; String bad = "";
+            for (String l : new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("test/led-golden.txt")), "UTF-8").split("\n")) {
+                String[] f = l.split(" ");
+                double T = Double.parseDouble(f[3]);
+                int x = Integer.parseInt(f[2]);
+                double[] got = f[0].equals("B") ? LedArt.base(f[1], gp, x, T, 2, ea) : new double[]{LedArt.rim(f[1], x, T, ea)};
+                for (int q = 0; q < got.length; q++) if (Math.abs(got[q] - Double.parseDouble(f[4 + q])) > .002 && bad.length() < 200) bad += l + " / " + got[q] + "; ";
+                n++;
             }
-            eq("viền tắt khi rimOn=false", "505", LedFx.rim("strobe", false, "500", true, 0, 3000));
-            eq("viền bật với hiệu ứng thường", "503", LedFx.rim("rainbow", true, "500", true, 0, 3000));
-            eq("viền chớp cùng đế (strobe tắt)", "505", LedFx.rim("strobe", true, "504", true, 0, 3000));
-            eq("viền beat lúc không phát nhạc", "503", LedFx.rim("beat", true, "500", false, 0, 3000));
-            java.util.Set<String> rr = new java.util.HashSet<>();
-            for (long t = 0; t < 10000; t += 100) rr.add(LedFx.rim("rainbowrim", true, "500", false, t, 3000));
-            eq("viền cầu vồng chớp", 2, rr.size());
-        }
+            eq("đèn: hình xem trước (JS) khớp đèn thật (Java)", "", bad);
+            eq("đèn: đủ mẫu so khớp", true, n > 600);
+            String jump = "", range = "", flat = "";
+            for (String e : LedArt.EFFECTS) {
+                String[] f = e.split("\\|", -1);
+                eq("hiệu ứng " + f[0] + ": đủ cột, dải màu có thật", true, f.length == 9 && LedArt.palette(f[3], "ff0000").length >= 1 && java.util.Arrays.toString(LedArt.PALETTES).contains(f[3] + "|"));
+                double[][] p = LedArt.palette(f[3], "ff0000,00ff00");
+                double k = Double.parseDouble(f[5]), sp = Double.parseDouble(f[4]), big = 0;
+                int colors = 0;
+                double[][] prev = null;
+                for (int t = 0; t < 900; t++) {
+                    java.util.Set<String> set = new java.util.HashSet<>();
+                    double[][] now = new double[15][];
+                    for (int b = 0; b < 15; b++) {
+                        double[] o = LedArt.base(f[2], p, b, t * .033 * sp, k, ea);
+                        for (double v : o) if (Double.isNaN(v) || v < -.001 || v > 2.6) range += f[0] + " ";
+                        now[b] = o;
+                        set.add(Math.round(o[0] * 40) + "," + Math.round(o[1] * 40) + "," + Math.round(o[2] * 40));
+                        if (prev != null) for (int q = 0; q < 3; q++) big = Math.max(big, Math.abs(LedArt.cl(o[q]) - LedArt.cl(prev[b][q])));
+                    }
+                    colors = Math.max(colors, set.size());
+                    prev = now;
+                }
+                if (f[7].matches("flow|calm|nature") && !f[2].matches("twinkle|drops|fire") && big > .3) jump += f[0] + "=" + String.format(java.util.Locale.US, "%.2f ", big);
+                if (!f[2].equals("solid") && colors < 4 && !f[2].equals("police")) flat += f[0] + "=" + colors + " ";
+            }
+            eq("đèn: dải màu trôi mượt, không nhảy màu", "", jump);
+            eq("đèn: nhiều màu cùng lúc trên đế", "", flat);
+            eq("đèn: giá trị hợp lệ", "", range);
+            for (String r : LedArt.RIMS) for (int t = 0; t < 300; t++) for (int b = 0; b < 24; b++) { double v = LedArt.rim(r.split("\\|")[0], b, t * .05, ea); if (Double.isNaN(v) || v < -.001 || v > 1.3) { eq("vành " + r, "0..1", v); t = 999; break; } }
+            // ghi ra đèn
+            eq("đèn: dòng ghi", "7fff ff0000\n", new String(LedPort.line(0x7fff, 0xff0000)));
+            eq("đèn: mặt nạ bóng vành cuối", "4000000000 0a0a0a\n", new String(LedPort.line(1L << 38, 0x0a0a0a)));
+            byte[] fr = new byte[LedPort.FRAME];
+            for (int b = 0; b < 7; b++) fr[b * 3] = (byte) 255;
+            fr[45] = (byte) 128;
+            int[] st0 = new int[39];
+            java.util.List<long[]> df = LedPort.diff(st0, fr);
+            eq("đèn: chỉ ghi bóng đổi màu, gộp bóng cùng màu", "7f:ff0000 8000:808080", Long.toHexString(df.get(0)[0]) + ":" + Long.toHexString(df.get(0)[1]) + " " + Long.toHexString(df.get(1)[0]) + ":" + Long.toHexString(df.get(1)[1]));
+            eq("đèn: hai lần ghi", 2, df.size());
+            java.io.File lf = java.io.File.createTempFile("led", "");
+            java.io.ByteArrayOutputStream cmd = new java.io.ByteArrayOutputStream(), rep = new java.io.ByteArrayOutputStream();
+            cmd.write(3); cmd.write(1); cmd.write(fr); cmd.write(1); cmd.write(fr); cmd.write(2); cmd.write(new byte[LedPort.FRAME]);
+            KeyHelper.serve(new java.io.DataInputStream(new java.io.ByteArrayInputStream(cmd.toByteArray())), rep, lf.getPath());
+            eq("đèn: tiến trình phụ ghi đúng (khung trùng thì thôi)", "7f ff0000\n7f80 000000\n8000 808080\n7fffff0000 000000\n7fff 000000\n7fffff8000 000000\n", new String(java.nio.file.Files.readAllBytes(lf.toPath())));
+            eq("đèn: trả lời", true, new String(rep.toByteArray()).startsWith("led ok\nled f ") && new String(rep.toByteArray()).split("led f ").length == 4);
+            rep.reset();
+            KeyHelper.serve(new java.io.DataInputStream(new java.io.ByteArrayInputStream(new byte[]{3})), rep, "/khong/co/led");
+            eq("đèn: không ghi được thì báo", true, new String(rep.toByteArray()).startsWith("led no "));
+            eq("đèn: loa khởi động lại ngay sau khi thử → tự tắt", true, Lights.crashed(false, 1000000, 1030000));
+            eq("đèn: đã chạy ổn thì thôi", false, Lights.crashed(true, 1000000, 1030000));
+            eq("đèn: khởi động lại từ trước / rất lâu sau", "false/false", Lights.crashed(false, 1000000, 900000) + "/" + Lights.crashed(false, 1000000, 9000000));
+            java.util.Set<String> sh = new java.util.HashSet<>();
+            int cnt = 0; for (String e : LedArt.EFFECTS) { String[] f = e.split("\\|", -1); if (!f[7].equals("music") && !f[2].matches("police|strobe|solid|static")) cnt++; }
+            for (int t = 0; t < cnt; t++) sh.add(Lights.shuffled(cnt * 5L + t));
+            eq("đèn: tự đổi không lặp trong một vòng", cnt, sh.size());
+            // theo nhạc: trống 120 nhịp / phút
+            LedEar le = new LedEar();
+            byte[] kick = new byte[512], soft = new byte[512];
+            for (int b = 2; b < 512; b++) soft[b] = 6;
+            System.arraycopy(soft, 0, kick, 0, 512); kick[2] = 90; kick[4] = 80;
+            for (int t = 0; t < 300; t++) le.feed(t % 15 < 2 ? kick : soft, 1 / 30.0);
+            eq("đèn: bắt được nhịp trống (10 giây, 20 nhịp)", true, Math.abs(le.ear.beats - 20) <= 2);
+            for (int t = 0; t < 120; t++) le.feed(new byte[512], 1 / 30.0);
+            eq("đèn: hết nhạc thì lặng", true, le.quiet() > 3 && le.ear.level < .02);
+            // đường lùi 7 màu
+            double[][] one = new double[15][];
+            Object[][] cs = {{"ff0000", 500}, {"ff8000", 252}, {"00ff20", 501}, {"00ffe0", 255}, {"0020ff", 502}, {"b400ff", 253}, {"ffffff", 202}, {"000000", 504}};
+            for (Object[] x : cs) { java.util.Arrays.fill(one, LedArt.colors((String) x[0])[0]); eq("đèn lùi: " + x[0], x[1], LedFx.nearest(one, 1)); }
+            eq("đèn cũ → mới", "ocean fire mspec solid rainbow", LedFx.fromOld("cool") + " " + LedFx.fromOld("fire") + " " + LedFx.fromOld("music") + " " + LedFx.fromOld("solid") + " " + LedFx.fromOld("rainbow"));
+            eq("đèn: độ sáng 0 / 100%", "0/255", LedArt.pwm(0, 1) + "/" + LedArt.pwm(1, 1));
+        } catch (Exception e) { eq("đèn từng bóng", "ok", String.valueOf(e)); e.printStackTrace(); }
         try { // tiền Claude: giá, sang ngày / tháng mới, giới hạn, lưu file
             org.json.JSONObject u = new org.json.JSONObject().put("input_tokens", 1000000).put("output_tokens", 1000000);
             eq("giá Haiku 5.5", "0.600", String.format(java.util.Locale.US, "%.3f", ClaudeUsage.cost("claude-haiku-5-5", u)));
@@ -440,21 +505,7 @@ public class Tests {
                 eq("âm báo có tiếng", true, mx > 3000);
             }
         }
-        eq("nhấp nháy: sáng", "253", LedFx.code("blink", "253", false, 1000, 3000, "504", "309"));
-        eq("nhấp nháy: tắt", "504", LedFx.code("blink", "253", false, 4000, 3000, "504", "309"));
-        eq("theo nhạc lúc không phát: màu đã chọn", "252", LedFx.code("music", "252", false, 4000, 3000, "504", "309"));
-        eq("theo nhạc lúc phát: đổi nhanh", "252", LedFx.code("music", "500", true, 1000, 3000, "504", "309"));
-        eq("chế độ cũ theo trạng thái", "309", LedFx.code("status", "500", true, 1000, 3000, "504", "309"));
-        eq("màu hỏng -> xanh ngọc", "255", LedFx.code("solid", "abc", false, 0, 3000, "504", "309"));
         eq("tên màu", "tím", LedFx.colorName(253));
-        eq("xen kẽ: màu 1", "500", LedFx.code("alternate", "500", "502", false, 1000, 3000, "504", "309", "309"));
-        eq("xen kẽ: màu 2", "502", LedFx.code("alternate", "500", "502", false, 4000, 3000, "504", "309", "309"));
-        eq("tông ấm", "252", LedFx.code("warm", "500", "502", false, 3500, 3000, "504", "309", "309"));
-        eq("tông lạnh", "255", LedFx.code("cool", "500", "502", false, 3500, 3000, "504", "309", "309"));
-        eq("cảnh sát đổi nhanh", true, !LedFx.code("police", "500", "502", false, 0, 3000, "504", "309", "309")
-                .equals(LedFx.code("police", "500", "502", false, 500, 3000, "504", "309", "309")));
-        eq("ngẫu nhiên ra màu hợp lệ", true, LedFx.code("random", "500", "502", false, 99999, 3000, "504", "309", "309").matches("500|252|501|255|502|253"));
-        eq("hiệu ứng có sẵn", "204", LedFx.code("fw", "500", "502", false, 0, 3000, "504", "309", "204"));
         eq("ban đêm 22h-6h: 23h", true, LedFx.night(23, 22, 6));
         eq("ban đêm 22h-6h: 5h", true, LedFx.night(5, 22, 6));
         eq("ban đêm 22h-6h: 12h", false, LedFx.night(12, 22, 6));
@@ -507,9 +558,16 @@ public class Tests {
         eq("đổi đèn sang xanh lá", 501, Commands.parse("Đổi đèn sang màu xanh lá").value);
         eq("đèn xanh dương", 502, Commands.parse("bật đèn xanh dương").value);
         eq("đèn tím", 253, Commands.parse("chuyển đèn sang màu tím").value);
-        eq("đèn cầu vồng", "LIGHT:rainbow", cmd("Bật đèn cầu vồng"));
-        eq("đèn nhấp nháy", "LIGHT:blink", cmd("cho đèn nhấp nháy"));
-        eq("đèn theo nhạc", "LIGHT:music", cmd("Đèn nháy theo nhạc"));
+        eq("đèn cầu vồng", "LIGHT:fx:rainbow", cmd("Bật đèn cầu vồng"));
+        eq("đèn cực quang", "LIGHT:fx:aurora", cmd("đổi đèn sang cực quang"));
+        eq("đèn ngọn lửa", "LIGHT:fx:fire", cmd("bật đèn ngọn lửa"));
+        eq("đổi hiệu ứng đèn", "LIGHT:next", cmd("đổi hiệu ứng đèn đi"));
+        eq("độ sáng đèn", "LIGHT:bright 40", cmd("độ sáng đèn 40 phần trăm") + " " + Commands.parse("độ sáng đèn 40 phần trăm").value);
+        eq("đèn sáng hơn", 1000, Commands.parse("cho đèn sáng hơn một chút").value);
+        eq("đèn tối hơn", -1000, Commands.parse("đèn tối hơn đi").value);
+        eq("sáng mai: không phải lệnh đèn", null, cmd("sáng mai mấy giờ mặt trời mọc"));
+        eq("đèn nhấp nháy", "LIGHT:fx:strobe", cmd("cho đèn nhấp nháy"));
+        eq("đèn theo nhạc", "LIGHT:fx:mspec", cmd("Đèn nháy theo nhạc"));
         eq("đèn đỏ là gì: câu hỏi", null, cmd("Đèn đỏ có nghĩa là gì"));
         eq("tắt nhạc vẫn là dừng", "STOP", cmd("Tắt nhạc"));
         eq("radio: tiền tố", "VOV giao thông", Music.radioQuery("radio: VOV giao thông"));
