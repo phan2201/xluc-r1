@@ -1,9 +1,9 @@
 {
- "versionCode": 41,
- "versionName": "2.14",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/b032405f1cda668d9e29641c72fb362264a7c196/XLUC-R1-2.14.apk",
- "sha256": "0c47ea62b7a5c3ad5022f8c44cb1552abb4f8920951d4648381776f222855b1a",
- "size": 9807341,
- "notes": "2.14 (thử nghiệm): hết thẻ nhòe, nút trên đầu loa, âm lượng bằng giọng nói, gọi loa ơi giữa cuộc trò chuyện; bỏ tự tắt trợ lý gốc",
- "source": "2a5f8df6c58fa2a2291deebcdfbb74ea36161e81"
+ "versionCode": 42,
+ "versionName": "2.15",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/fc3e865d36b223b70c5e38b7823f9524635d97c5/XLUC-R1-2.15.apk",
+ "sha256": "0c95baa5fe9eb387fed85c8362c9f7295e6093d961b629dc89c60f25d5bd7523",
+ "size": 9815533,
+ "notes": "2.15 Ultra (thử nghiệm): gọi là có tiếng ngay, dứt lời là trả lời, từ đánh thức nhạy hơn, Claude viết tới đâu loa đọc tới đó",
+ "source": "e893f70dee502eb31ba2c312ac196c928f5f8cdf"
 }
