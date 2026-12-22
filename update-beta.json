@@ -1,9 +1,9 @@
 {
- "versionCode": 40,
- "versionName": "2.13",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f80a4907ae66b2ed5d24b262c6329ce31b0ca2b9/XLUC-R1-2.13.apk",
- "sha256": "cfb9ebe6bd126b7992105225fc6d072d997ac135f48b91187190a154e5fd12ec",
- "size": 9807341,
- "notes": "2.13: sửa lỗi bản 2.11 và 2.12 không tự cập nhật được (ADB: null); đọc nút trên đầu loa không còn giữ ADB",
- "source": "ae4f51f060c17282d556ec4fc3f51a011a6c4c07"
+ "versionCode": 37,
+ "versionName": "2.10",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/906e85f48c78896893e37359d7815b0c757d7a37/XLUC-R1-2.10.apk",
+ "sha256": "6492de3b4b5e7eb762fa2100a5d90301455912073dba158914bf4054494ee901",
+ "size": 9795053,
+ "notes": "2.10: giao diện kính kiểu Liquid (kính trong, bẻ cong ở mép, giọt kính trượt theo thẻ)",
+ "source": "e69fe67559fb08d4cc92b5307312a2ebd14c22ef"
 }
