@@ -1,6 +1,7 @@
 @echo off
 title Cap nhat XLUC R1
 set "SELF=%~f0"
+set "XLUC_BAN="
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=[IO.File]::ReadAllText($env:SELF); Invoke-Expression $s.Substring($s.LastIndexOf('#BAT'+'DAU'))"
 echo.
 pause
@@ -19,6 +20,7 @@ $AdbPort = if ($env:XLUC_ADBPORT) { [int]$env:XLUC_ADBPORT } else { 5555 }
 $Json = if ($env:XLUC_JSON) { $env:XLUC_JSON } else { 'https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json' }
 $Tmp = [IO.Path]::GetTempPath()
 $Pkg = 'vn.r1.troly'
+$Ban210 = if ($env:XLUC_JSON210) { Invoke-RestMethod $env:XLUC_JSON210 } else { @{ versionCode = 37; versionName = '2.10'; apk = 'https://raw.githubusercontent.com/phan2201/xluc-r1/906e85f48c78896893e37359d7815b0c757d7a37/XLUC-R1-2.10.apk'; sha256 = '6492de3b4b5e7eb762fa2100a5d90301455912073dba158914bf4054494ee901' } }
 $LogFile = Join-Path $Tmp 'xluc-cap-nhat.txt'
 "XLUC R1 $(Get-Date)" | Set-Content $LogFile
 function Say($m, $color = 'Gray') { Write-Host $m -ForegroundColor $color; Add-Content $LogFile $m }
@@ -166,6 +168,7 @@ function Scan {
 function Install($ip, $apk) {
   $t0 = Get-Date                                             # loa vua bat: doi Android len han
   while ((Sh 'getprop sys.boot_completed') -ne '1') { Write-Host -NoNewline "`rDoi loa khoi dong xong...   "; Start-Sleep -Seconds 2; if (((Get-Date) - $t0).TotalMinutes -gt 5) { break } }
+  Add-Content $LogFile (Sh "id; getprop ro.product.model; getprop ro.build.version.release; df /data; ls -l /data/local/tmp; pm path $Pkg; dumpsys package $Pkg | grep -i version")
   if (-not (Sh "pm path $Pkg").Contains('package:')) { throw "Thiet bi $ip khong co app XLUC R1. Kiem tra lai dia chi IP." }
   $res = ''
   try {
@@ -173,7 +176,7 @@ function Install($ip, $apk) {
     FreeBusy
     Push $apk '/data/local/tmp/xluc.apk'
     Say 'Dang cai, mat vai phut, DUNG RUT DIEN...' 'Cyan'
-    [void](Sh "trap '' HUP; rm -f /data/local/tmp/xluc-pc.log; pm install -r /data/local/tmp/xluc.apk > /data/local/tmp/xluc-pc.log 2>&1 < /dev/null &")
+    [void](Sh "trap '' HUP; rm -f /data/local/tmp/xluc-pc.log; pm install -r -d /data/local/tmp/xluc.apk > /data/local/tmp/xluc-pc.log 2>&1 < /dev/null &")
     $t0 = Get-Date
     while (((Get-Date) - $t0).TotalMinutes -lt 15) {
       Start-Sleep -Seconds 3
@@ -199,8 +202,8 @@ function Main {
   if (-not $ip) { $ip = '192.168.1.3' }
   Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Tmp*" } | Stop-Process -Force -ErrorAction SilentlyContinue
 
-  Say 'Dang tai ban XLUC R1 moi nhat...'
-  $j = Invoke-RestMethod $Json
+  Say $(if ($env:XLUC_BAN) { "Dang tai ban XLUC R1 $($env:XLUC_BAN)..." } else { 'Dang tai ban XLUC R1 moi nhat...' })
+  $j = if ($env:XLUC_BAN -eq '2.10') { $Ban210 } else { Invoke-RestMethod $Json }
   $apk = Join-Path $Tmp 'xluc-r1.apk'
   Invoke-WebRequest $j.apk -OutFile $apk -UseBasicParsing
   if ((Get-FileHash $apk -Algorithm SHA256).Hash -ne $j.sha256) { throw 'File tai ve bi hong, hay chay lai.' }
@@ -230,7 +233,7 @@ function Main {
     # App dang giu ADB: lam trang dieu khien ban ron, doi app tu mo lai roi moi noi
     $u = FindWeb $ip
     if ($u) {
-      if ([int]$u.currentCode -ge [int]$j.versionCode) { Say 'Loa da o ban moi nhat, khong can lam gi.' 'Green'; return }
+      if ($u.current -eq $j.versionName -or (-not $env:XLUC_BAN -and [int]$u.currentCode -ge [int]$j.versionCode)) { Say ('Loa da o ban ' + $u.current + ', khong can lam gi.') 'Green'; return }
       if (-not $told) { $told = $true; Say ('Loa dang chay ban ' + $u.current); Say 'KHONG CAN RUT DIEN. App tren loa se tu mo lai, thuong mat 2-4 phut. Cu de cua so nay mo.' 'Cyan' }
       try { [void](Api $ip 'config' '{"watchdog":"true"}') } catch { }
       $t1 = Get-Date; $next = $t1
@@ -248,8 +251,15 @@ function Main {
   Say 'Da noi duoc loa.' 'Cyan'
   $out = Install $ip $apk
   Add-Content $LogFile $out
-  if ($out -match 'Success') { Say 'XONG. Doi 1 phut roi mo lai trang dieu khien. Tu ban nay loa tu cap nhat duoc nhu cu.' 'Green' }
-  else { Say ('CAI KHONG DUOC: ' + $out) 'Red'; Say 'App cu da duoc mo lai, loa van dung binh thuong. Hay chup man hinh nay gui lai.' 'Yellow' }
+  if ($out -match 'Success') {
+    Say 'Cai xong. Doi app chay lai...' 'Cyan'
+    $q = $null; $t0 = Get-Date
+    while (-not $q -and ((Get-Date) - $t0).TotalMinutes -lt 3) { Start-Sleep -Seconds 3; $q = FindWeb $ip }
+    if ($q) {
+      if ($env:XLUC_BAN) { try { [void](Api $ip 'config' '{"autoUpdate":"false"}'); Say 'Da tat tu cap nhat de loa o lai ban nay.' } catch { } }
+      Say ("XONG. Loa dang chay ban " + $q.current + ". Mo http://${ip}:$WebPort de dung.") 'Green'
+    } else { throw 'Da cai xong nhung chua mo duoc trang dieu khien sau 3 phut' }
+  } else { Say 'App cu da duoc mo lai.' 'Yellow'; throw ('CAI KHONG DUOC: ' + $out) }
 }
-try { Main } catch { Say ''; Say ('LOI: ' + $_.Exception.Message + ' (dong ' + $_.InvocationInfo.ScriptLineNumber + ')') 'Red'; Say "Hay chup man hinh nay gui lai. (Nhat ky: $LogFile)" 'Yellow' }
+try { Main } catch { Drop; Say ''; Say ('LOI: ' + $_.Exception.Message + ' (dong ' + $_.InvocationInfo.ScriptLineNumber + ')') 'Red'; Say 'Hay chup CA HAI cua so (cua so nay va cua so nhat ky vua mo) gui lai.' 'Yellow'; if (-not $env:XLUC_IP) { Start-Process notepad $LogFile } }
 finally { FreeBusy; Drop }
