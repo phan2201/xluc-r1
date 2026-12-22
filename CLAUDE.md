@@ -89,6 +89,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - Media3 ≥ 1.9 đòi Android 6: giữ 1.8.x.
 - OTA qua `AdbLocal`: đóng kết nối ADB là adbd gửi HUP giết `pm`. Lệnh cài phải là `trap '' HUP; … pm install -r … > log &`
   (trap ở shell NGOÀI, trước `&`), rồi đọc log tới khi có `Success`/`Failure`. Không coi hết giờ/rỗng là thành công (lỗi ≤ 2.0).
+- `am force-stop` làm app KHÔNG tự chạy lại, kể cả sau khi bật lại loa: tắt app từ ngoài thì phải `am start` lại trong mọi trường hợp (file .bat đầu tiên của 2.13 thiếu bước này).
+  `tools/windows/cap-nhat-xluc.bat` tự nói giao thức ADB bằng PowerShell; thử trên Linux bằng `pwsh` với biến `XLUC_IP/WEB/ADBPORT/JSON`.
 - **adbd của Android 5.1 chỉ nhận MỘT kết nối**: giữ ADB lâu là hỏng tự cập nhật, Root.run và adb từ máy tính (lỗi 2.11–2.12). Dùng xong đóng ngay. Thử: chạy `adbd` lấy từ ramdisk ảnh
   `x86-22` (vá chuỗi `ro.kernel.qemu` để nó mở TCP 5555) ngay trong máy ảo; máy ảo đặt `dalvik.vm.dex2oat-filter=interpret-only` cho cài nhanh.
 - `build.sh` thiếu `keystore.jks` thì TỰ TẠO khóa mới (sai khóa): build thử xong phải xóa, đừng phát hành bằng nó.
