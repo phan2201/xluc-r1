@@ -1,9 +1,9 @@
 {
- "versionCode": 42,
- "versionName": "2.15",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/fc3e865d36b223b70c5e38b7823f9524635d97c5/XLUC-R1-2.15.apk",
- "sha256": "0c95baa5fe9eb387fed85c8362c9f7295e6093d961b629dc89c60f25d5bd7523",
- "size": 9815533,
- "notes": "2.15 Ultra (thử nghiệm): gọi là có tiếng ngay, dứt lời là trả lời, từ đánh thức nhạy hơn, Claude viết tới đâu loa đọc tới đó",
- "source": "e893f70dee502eb31ba2c312ac196c928f5f8cdf"
+ "versionCode": 43,
+ "versionName": "2.16",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/e43748ca29cc29d31bf9446157d35bed2cfc938d/XLUC-R1-2.16.apk",
+ "sha256": "baac0fe9c39150046fbd04057fbece0893b84124c7c552c15c0e8863fb955a75",
+ "size": 9864685,
+ "notes": "Nút khóa trợ lý gốc; tình trạng loa và nút khởi động lại; nhấn nhanh 2 lần nút để bật/tắt từ đánh thức; chữ chat hiện cùng lúc với tiếng; sửa DLNA; 24 mẫu hình nền chạm được, tự đổi theo số phút; nhạc nền trên điện thoại hoặc loa",
+ "source": "07beee781d2095667a8ea2c80d6408a2c220de0a"
 }
