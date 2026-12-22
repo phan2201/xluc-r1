@@ -1,9 +1,9 @@
 {
- "versionCode": 38,
- "versionName": "2.11",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/c0d26ff7ab841985c2c235fa23a506fa216e446a/XLUC-R1-2.11.apk",
- "sha256": "cb7400c8369f9e0ab8d79aec319553d6e28e18908aaa4d3d8db570605be6906d",
- "size": 9803245,
- "notes": "2.11: sửa thẻ nhòe trên máy tính, nút trên đầu loa đọc thẳng từ phần cứng, chỉnh âm lượng bằng giọng nói, gọi loa ơi giữa cuộc trò chuyện không bị dừng",
- "source": "dbfd42114e16ffa93fd4455d7ac7f772648c1286"
+ "versionCode": 39,
+ "versionName": "2.12",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/6e31e3a09409806f4f82ea68085c556dd623adda/XLUC-R1-2.12.apk",
+ "sha256": "74f777cfd7c18d00197f446cc7eb7a2ef7baea42ab4dd3b3d9d513f2238094ad",
+ "size": 9807341,
+ "notes": "2.12: tự tắt trợ lý gốc của Phicomm để không tranh mic, không bị đơ sau khi tắt bật loa; xem và tắt app khác từ trang điều khiển",
+ "source": "d6247661eb05a8f12be855a0c967e5c6c0a2f6ca"
 }
