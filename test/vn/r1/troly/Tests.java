@@ -84,6 +84,32 @@ public class Tests {
         eq("mở nhạc", "MUSIC", cmd("Mở nhạc"));
         eq("bật radio đi", "MUSIC", cmd("bật radio đi"));
         // Unicode dạng tách dấu (NFD) vẫn phải nhận
+        String[][] vols = {
+            {"Âm lượng năm mươi", "VOLUME_SET=50"}, {"chỉnh âm lượng lên bảy mươi phần trăm", "VOLUME_SET=70"}, {"âm lượng bảy lăm", "VOLUME_SET=75"},
+            {"giảm âm lượng xuống ba mươi", "VOLUME_SET=30"}, {"giảm âm lượng còn 20%", "VOLUME_SET=20"}, {"tăng âm lượng lên một trăm", "VOLUME_SET=100"},
+            {"âm lượng mức 5", "VOLUME_SET=50"}, {"âm lượng 5%", "VOLUME_SET=5"}, {"để loa ở mức 40", "VOLUME_SET=40"}, {"chỉnh loa 60", "VOLUME_SET=60"},
+            {"Loa ơi, tăng âm lượng tối đa", "VOLUME_SET=100"}, {"mở to nhất", "VOLUME_SET=100"}, {"âm lượng nhỏ nhất", "VOLUME_SET=10"},
+            {"tắt tiếng đi", "VOLUME_SET=0"}, {"âm lượng một nửa", "VOLUME_SET=50"}, {"Âm lượng đang bao nhiêu?", "VOLUME_GET"},
+            {"tăng volume", "VOLUME_UP"}, {"tăng tiếng lên", "VOLUME_UP"}, {"cho loa to lên", "VOLUME_UP"}, {"mở to lên đi", "VOLUME_UP"}, {"nói to lên", "VOLUME_UP"},
+            {"nhỏ quá", "VOLUME_UP"}, {"nghe nhỏ quá mở to lên", "VOLUME_UP"}, {"tăng lên một chút", "VOLUME_UP"}, {"tăng âm lượng thêm hai mươi", "VOLUME_UP"},
+            {"bật nhạc to lên", "VOLUME_UP"}, {"cho bài này to lên", "VOLUME_UP"}, {"vặn loa to hơn", "VOLUME_UP"},
+            {"giảm volume", "VOLUME_DOWN"}, {"giảm tiếng", "VOLUME_DOWN"}, {"vặn nhỏ xuống", "VOLUME_DOWN"}, {"cho nhỏ lại", "VOLUME_DOWN"}, {"to quá", "VOLUME_DOWN"},
+            {"giảm bớt đi", "VOLUME_DOWN"}, {"hạ âm lượng", "VOLUME_DOWN"}, {"giảm âm lượng bớt 10", "VOLUME_DOWN"}, {"loa ồn quá", "VOLUME_DOWN"}, {"nói nhỏ thôi", "VOLUME_DOWN"},
+        };
+        for (String[] v : vols) eq("âm lượng: " + v[0], v[1], cmd(v[0]));
+        for (String t : new String[]{"số nào lớn hơn 5 hay 7", "mở bài em bé nhỏ xinh", "giá vàng tăng lên bao nhiêu", "nhiệt độ hôm nay tăng lên", "âm lượng là gì",
+                "kể chuyện con thỏ nhỏ bé", "Hà Nội có to hơn Sài Gòn không", "mấy tuổi thì cao nhất", "tăng cân như thế nào", "loa", "nhỏ"})
+            eq("không phải âm lượng: " + t, false, cmd(t) != null && cmd(t).startsWith("VOLUME"));
+        eq("getevent: nhấn", 0x161, ButtonReader.keyDown("/dev/input/event1: 0001 0161 00000001\r"));
+        eq("getevent: nhả", -1, ButtonReader.keyDown("/dev/input/event1: 0001 0161 00000000"));
+        eq("getevent: đồng bộ", -1, ButtonReader.keyDown("/dev/input/event1: 0000 0000 00000000"));
+        eq("bảng phím", "[164, 353]", ButtonReader.fromKeyLayout("key 353   PHICOMM_OK\nkey 28    ENTER\nkey 164 MEDIA_PLAY_PAUSE\n# key 9 HEADSETHOOK\n").toString());
+        String ks = TroLyService.KEY_SERVICE;
+        eq("bật trợ năng: chưa có", null, TroLyService.keyServiceCmds(null)[1]);
+        eq("bật trợ năng: giữ dịch vụ khác", true, TroLyService.keyServiceCmds("a/b")[0].contains("a/b:" + ks));
+        eq("bật trợ năng: có tên mà không chạy thì gỡ rồi thêm", true, !TroLyService.keyServiceCmds("a/b:" + ks)[0].contains(ks) && TroLyService.keyServiceCmds("a/b:" + ks)[1].contains("a/b:" + ks));
+        eq("kết quả tạm có từ đánh thức", "loa ơi", WakeVosk.matchPartial("{\n  \"partial\" : \"và loa ơi [unk]\"\n}", WakeVosk.parsePhrases(java.util.Arrays.asList("loa ơi"))));
+        eq("kết quả tạm không có", null, WakeVosk.matchPartial("{\"partial\" : \"cái loa\"}", WakeVosk.parsePhrases(java.util.Arrays.asList("loa ơi"))));
         eq("NFD to lên", "VOLUME_UP", cmd(java.text.Normalizer.normalize("To lên", java.text.Normalizer.Form.NFD)));
 
         // ---- Câu hỏi bình thường: KHÔNG được coi là lệnh

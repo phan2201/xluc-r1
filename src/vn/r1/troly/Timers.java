@@ -74,7 +74,7 @@ public final class Timers {
 
     private static final String[] DIGIT = {"không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"};
 
-    private static int digitWord(String w) {
+    static int digitWord(String w) {
         for (int i = 1; i < DIGIT.length; i++) if (DIGIT[i].equals(w)) return i;
         if (w.equals("bẩy")) return 7;
         if (w.equals("tư")) return 4;

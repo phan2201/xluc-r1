@@ -61,7 +61,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   sau cập nhật (`startupCheck`: ≥4 lần khởi động → `rollback` = `pm install -r -d`, đặt `skipCode` để không tự cập nhật lại bản lỗi).
 - 2.5: `KeyService` (trợ năng lọc phím 275, `res/xml/xluc_keys.xml`; build có `-S res`; bật bằng `settings put secure` qua `Root.run`,
   AppIT tắt bằng `-Dr1.keysvc=off`); `Root` (ADB nội bộ / su) + `BtHelper` (chạy bằng `app_process` quyền root: cho tìm thấy, đồng ý ghép đôi);
-  `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth; đang trò chuyện thì bấm = tạm dừng); `Agc` khuếch đại mic trước Vosk (`wakeGain`); hình nền `/api/bgupload` + `/bg` (`background.img`).
+  `hardwareButton` chờ 0,65 s để đếm số lần bấm (3 lần = Bluetooth; đang trò chuyện thì bấm = tạm dừng; đổi ở 2.11); `Agc` khuếch đại mic trước Vosk (`wakeGain`); hình nền `/api/bgupload` + `/bg` (`background.img`).
 - 2.6: `Wifi` (quét / kết nối / quên, 40 giây không vào được thì quay lại mạng cũ; `/api/wifi`).
 - 2.7–2.8: màu chủ đạo `uiAccent`, xem trước LED (SVG `.ledpv`, JS `ledCode` phải khớp `LedFx`); `LedFx` thêm hiệu ứng dải màu
   (`seq`, `rim()` viền chớp theo hiệu ứng); `ledBright` (thử nghiệm: chỉnh /sys/class/leds/* bằng root, `/api/ledbright?action=probe`);
@@ -71,6 +71,9 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   giờ nằm trong câu hỏi, không cho vào system. `claudeSearch` free = công cụ `web_search` tự chạy bằng `WebSearch` | anthropic. `ClaudeUsage` (`claude-usage.json`, bảng giá `MODELS`
   — sửa giá thì sửa cả `CLM` trong index.html), giới hạn `claudeLimitDay/Month`, `/api/claudeusage`.
 - 2.10: `uiGlass=liquid` (mặc định): `lensFit()` vẽ bản đồ dịch chuyển cho bộ lọc SVG `#lens-tabs`/`#lens-np` dùng trong `backdrop-filter` (chỉ Chromium, qua `--lens`), giọt `.drop`.
+- 2.11: `ButtonReader` (getevent qua `AdbLocal.stream`, mã quét từ *.kl hoặc `btnScan`, `/api/btnlearn`); mọi đường nút gọi `buttonDown(nguồn)` — đếm riêng từng nguồn, nhấn 1 làm ngay, nhấn 2 chờ 0,6 s, nhấn 3 = Bluetooth.
+  `Commands.volume` (số bằng chữ `digits`, thang 10); `WakeVosk.feedLive` (kết quả tạm) để gọi "loa ơi" ngắt lời lúc Xiaozhi đang nói; `Xiaozhi.finish` = lệnh kết thúc phiên, rớt kết nối thì nối lại ≤ 2 lần.
+  Giao diện 2 cột dùng `.cols/.col` (flex); KHÔNG dùng CSS `columns` với thẻ kính (cắt mảnh → trình duyệt vẽ nhòe thẻ đầu cột sau).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

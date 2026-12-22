@@ -35,6 +35,7 @@ public final class Xiaozhi {
     private static final String BOARD = "phicomm-r1";
     private static final int FRAME_MS = 60;
     private static final int IDLE_TIMEOUT_MS = 8000;   // không ai nói trong 8 giây thì kết thúc phiên
+    private static final int MAX_LISTEN_MS = 20000;    // một câu dài nhất 20 giây
     private static final int REPLY_TIMEOUT_MS = 25000; // đã nghe xong câu hỏi: chờ máy chủ trả lời tối đa 25 giây
 
     private final TroLyService svc;
@@ -56,7 +57,10 @@ public final class Xiaozhi {
     private volatile boolean bye;
     /** Loa tự trả lời (thời tiết, giờ, báo thức, tìm trên mạng…): trả lời xong vẫn nghe tiếp câu sau như khi máy chủ trả lời. */
     private volatile boolean localReplied;                      // người dùng / trợ lý đã chào tạm biệt: thôi nghe tiếp
-    static final int MAX_FOLLOW_UPS = 6;
+    static final int MAX_FOLLOW_UPS = 40;
+    private volatile boolean finish;                            // câu lệnh kết thúc cuộc trò chuyện (mở nhạc, dừng)
+    volatile long lastTurn;                                     // lần cuối có câu hỏi / câu trả lời (để biết phiên có bị kẹt không)
+    private long listenStart;
     private volatile boolean bargeIn;
     private volatile boolean awaitingReply;
     private volatile boolean userStop;
@@ -270,6 +274,7 @@ public final class Xiaozhi {
     private String runSessionLocked(String text) {
         userStop = false;
         bye = false;
+        finish = false;
         boolean talked = false;
         answer.setLength(0);
         AudioRecord ar = null;
@@ -315,16 +320,24 @@ public final class Xiaozhi {
                 talked = true;
                 // Máy chủ Xiaozhi hay tự đóng kết nối ngay sau câu trả lời: nối lại để nghe tiếp câu sau,
                 // như trò chuyện liên tục (im lặng 8 giây, hoặc bấm dừng, thì thôi).
-                for (int k = 0; k < MAX_FOLLOW_UPS && closed && (replied || localReplied) && !idleEnded && !userStop && !bye; k++) {
+                // Mất kết nối khi chưa kịp trả lời (mạng chập chờn, máy chủ đóng ngang) thì nối lại tối đa 2 lần liền, không bỏ cuộc trò chuyện.
+                int lost = 0;
+                for (int k = 0; k < MAX_FOLLOW_UPS && closed && !idleEnded && !userStop && !bye && !finish; k++) {
+                    if (replied || localReplied) lost = 0;
+                    else {
+                        if (++lost > 2) break;
+                        L.i("Mất kết nối giữa cuộc trò chuyện: nối lại lần " + lost);
+                        Thread.sleep(400);
+                    }
                     if (localReplied) {                           // đợi loa nói xong câu tự trả lời rồi mới nghe tiếp (không tự nghe mình)
                         long until = System.currentTimeMillis() + 60000;
                         Thread.sleep(300);
                         while (!userStop && svc.speakingLocal() && System.currentTimeMillis() < until) Thread.sleep(200);
                         if (userStop) break;
                     }
-                    L.i("Máy chủ đóng phiên sau câu trả lời: nối lại để nghe tiếp");
+                    if (lost == 0) L.i("Máy chủ đóng phiên sau câu trả lời: nối lại để nghe tiếp");
                     close();
-                    if (!connect()) break;
+                    if (!connect()) { if (userStop) break; closed = true; continue; }
                     streamMic(ar, micRate, true);
                 }
             }
@@ -347,6 +360,7 @@ public final class Xiaozhi {
     }
 
     private boolean connect() throws Exception {
+        lastTurn = System.currentTimeMillis();
         int gen = ++connGen;                 // từ đây mọi tín hiệu của kết nối cũ bị bỏ qua
         closed = false;
         replied = false;
@@ -476,7 +490,7 @@ public final class Xiaozhi {
         awaitingReply = false;
         speechMs = 0;
         silenceAfterMs = 0;
-        lastActivity = System.currentTimeMillis();
+        lastActivity = listenStart = System.currentTimeMillis();
         status = "đang nghe";
     }
 
@@ -516,7 +530,8 @@ public final class Xiaozhi {
                 long now = System.currentTimeMillis();
                 if (bargeIn) {
                     bargeIn = false;
-                    if (speaking) {
+                    svc.speakingEnded();
+                    if (speaking || awaitingReply) {
                         send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "wake_word_detected"));
                         speaking = false;
                         stopTrack();
@@ -525,7 +540,12 @@ public final class Xiaozhi {
                     startListening();
                     continue;
                 }
-                if (speaking) { lastActivity = now; continue; }      // đang nói: không gửi mic (tránh tự nghe mình)
+                if (speaking) {                                      // đang nói: không gửi mic (tránh tự nghe mình), chỉ canh "loa ơi" để ngắt lời
+                    lastActivity = now;
+                    if (svc.heardWakeWhileSpeaking(pcm, frame, rate)) bargeIn = true;
+                    continue;
+                }
+                svc.speakingEnded();
                 if (now - lastActivity > (awaitingReply ? REPLY_TIMEOUT_MS : IDLE_TIMEOUT_MS)) {
                     L.i(awaitingReply ? "Máy chủ không trả lời, kết thúc phiên" : "Im lặng, kết thúc phiên Xiaozhi");
                     idleEnded = true;
@@ -543,6 +563,10 @@ public final class Xiaozhi {
                 if (lv > vadMin) { lastActivity = now; speechMs += FRAME_MS; silenceAfterMs = 0; }
                 else if (speechMs > 0) silenceAfterMs += FRAME_MS;
                 if (!awaitingReply && speechMs >= 400 && silenceAfterMs >= 1500) sendStopListening();
+                else if (!awaitingReply && speechMs >= 400 && now - listenStart > MAX_LISTEN_MS) {
+                    L.i("Nghe quá lâu (xung quanh ồn): gửi phần đã nghe");   // trước đây nghe mãi tới khi tự phục hồi cắt phiên
+                    sendStopListening();
+                }
         }
     }
 
@@ -665,6 +689,14 @@ public final class Xiaozhi {
                     break;
                 }
                 L.i("Nghe được: " + t);
+                lastTurn = System.currentTimeMillis();
+                String call = Commands.afterWakeWord(t, svc.cfg.s("wakeWords"));
+                if (call != null && call.length() < 2) {          // đang trò chuyện mà gọi "loa ơi": bíp rồi nghe câu mới, không kết thúc
+                    L.i("Gọi tên giữa cuộc trò chuyện: nghe câu mới");
+                    awaitingReply = true;                          // để vòng nghe bảo máy chủ thôi trả lời
+                    bargeIn = true;
+                    break;
+                }
                 if (Commands.isGoodbye(t)) bye = true;
                 svc.lastQ = t;
                 svc.lastA = "";
@@ -676,15 +708,16 @@ public final class Xiaozhi {
                     catch (Exception ignored) { }
                     closed = true;
                     svc.lastA = home;
+                    localReplied = true;
                     svc.sayAsync(home);
                     break;
                 }
                 Commands.Cmd cmd = Commands.parse(t);
                 // "tắt nhạc", "dừng": loa làm ngay, bảo máy chủ thôi trả lời và kết thúc phiên (trước đây phiên còn treo nghe tiếp,
                 // đèn hiện hiệu ứng "đang nghĩ" trông như loa bị đơ)
-                boolean quiet = cmd != null && (cmd.type == Commands.Type.STOP || cmd.type == Commands.Type.VOLUME_SET
-                        || cmd.type == Commands.Type.VOLUME_UP || cmd.type == Commands.Type.VOLUME_DOWN);
-                boolean selfReply = cmd != null && (cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
+                boolean quiet = cmd != null && (cmd.type == Commands.Type.STOP);
+                boolean selfReply = cmd != null && (cmd.type == Commands.Type.VOLUME_SET || cmd.type == Commands.Type.VOLUME_UP
+                        || cmd.type == Commands.Type.VOLUME_DOWN || cmd.type == Commands.Type.VOLUME_GET || cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
                         || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
                         || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH);
                 if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
@@ -701,12 +734,13 @@ public final class Xiaozhi {
                 // lệnh mở nhạc thì thôi, để nhạc phát.
                 if (local != null && selfReply && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
                         && !(cmd.type == Commands.Type.PLIST && (cmd.value == 2 || cmd.value == 4))) localReplied = true;
+                else if (closed) finish = true;
                 break;
             }
             case "tts": {
                 if (suppress) break;
                 String st = o.optString("state");
-                lastActivity = System.currentTimeMillis();
+                lastActivity = lastTurn = System.currentTimeMillis();
                 if ("start".equals(st)) {
                     speaking = true;
                     awaitingReply = false;

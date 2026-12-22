@@ -386,7 +386,7 @@ public class AppIT {
         start("mode", "claude", "claudeKey", "k");
         assertEquals("Âm lượng 40 phần trăm.", post("/api/ask", "{\"text\":\"Âm lượng 40\"}").getString("answer"));
         assertEquals(40, svc.getVolume());
-        assertEquals("Đã tăng âm lượng.", post("/api/ask", "{\"text\":\"To lên một chút\"}").getString("answer"));
+        assertEquals("Đã tăng âm lượng lên 53 phần trăm.", post("/api/ask", "{\"text\":\"To lên một chút\"}").getString("answer"));
         assertTrue(svc.getVolume() > 40);
         int v = svc.getVolume();
         assertEquals("Câu trả lời của AI", post("/api/ask", "{\"text\":\"Bạn có nhớ lại câu chuyện hôm qua không\"}").getString("answer"));
@@ -587,6 +587,74 @@ public class AppIT {
         waitFor("loa tự trả lời giờ", () -> L.dump().contains("Loa trả lời: Bây giờ là"), 15000);
         waitFor("nối lại nghe tiếp sau khi tự trả lời", () -> xz.count("hello", null) >= hello0 + 2, 20000);
         waitFor("im lặng thì kết thúc", () -> !svc.xiaozhi.isActive(), 30000);
+    }
+
+    /** 2.11: đang trò chuyện mà gọi "loa ơi" thì nghe câu mới; chỉnh âm lượng xong nói lại mức và nghe tiếp; rớt mạng thì nối lại. */
+    @Test public void xiaozhiWakeWordVolumeAndDropDoNotEndConversation() throws Exception {
+        final AtomicInteger drop = new AtomicInteger();
+        final XzServer xz = new XzServer() {
+            @Override void reply(WebSocket ws) throws Exception {
+                if (drop.getAndSet(0) == 1) { ws.close(1011, "loi"); return; }         // máy chủ đóng ngang, chưa trả lời
+                if (sttText.startsWith("Loa ơi") || sttText.startsWith("âm lượng")) {
+                    ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", sttText).toString());
+                    return;
+                }
+                super.reply(ws);
+            }
+        };
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket",
+                            new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                    if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 8000);
+        xz.sttText = "Loa ơi.";
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        post("/api/listen", "{}");
+        waitFor("nhận gọi tên", () -> L.dump().contains("Gọi tên giữa cuộc trò chuyện"), 15000);
+        waitFor("nghe câu mới trong cùng phiên", () -> xz.count("listen", "start") >= 2, 5000);
+        assertTrue("chưa kết thúc", svc.xiaozhi.isActive());
+        assertEquals(1, xz.count("hello", null));
+        post("/api/stoplisten", "{}");
+        waitFor("dừng", () -> !svc.xiaozhi.isActive(), 5000);
+
+        xz.sttText = "âm lượng sáu mươi";
+        long h = xz.count("hello", null);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        post("/api/listen", "{}");
+        waitFor("đặt âm lượng", () -> L.dump().contains("Loa trả lời: Âm lượng 60 phần trăm."), 15000);
+        assertEquals(60, svc.getVolume());
+        waitFor("nghe tiếp sau khi chỉnh âm lượng", () -> xz.count("hello", null) >= h + 2, 15000);
+        post("/api/stoplisten", "{}");
+        waitFor("dừng", () -> !svc.xiaozhi.isActive(), 5000);
+
+        xz.sttText = "Kể chuyện vui";
+        drop.set(1);
+        long h2 = xz.count("hello", null);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        post("/api/listen", "{}");
+        waitFor("nối lại sau khi rớt", () -> L.dump().contains("Mất kết nối giữa cuộc trò chuyện") && xz.count("hello", null) >= h2 + 2, 15000);
+        assertTrue(svc.xiaozhi.isActive());
+        post("/api/stoplisten", "{}");
+        waitFor("dừng", () -> !svc.xiaozhi.isActive(), 5000);
+    }
+
+    /** Một lần nhấn nút báo từ nhiều đường chỉ tính một; nhấn đầu làm ngay. */
+    @Test public void buttonFromSeveralSourcesCountsOnce() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        svc.buttonDown("nhân"); svc.buttonDown("trợ năng"); svc.buttonDown("màn hình");
+        waitFor("nghe ngay", () -> L.dump().contains("Nút trên loa: nghe"), 400);
+        Thread.sleep(900);
+        assertFalse(svc.cfg.b("btOn"));
+        assertEquals("chỉ một lần", 2, L.dump().split("Nút trên loa: ", -1).length);
+        for (int i = 0; i < 3; i++) { svc.buttonDown("nhân"); svc.buttonDown("trợ năng"); Thread.sleep(120); }
+        waitFor("nhấn 3 lần: Bluetooth", () -> svc.cfg.b("btOn"), 5000);
     }
 
     @Test public void xiaozhiTypedQuestionExplainsWhenTtsUnavailable() throws Exception {

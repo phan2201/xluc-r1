@@ -87,6 +87,27 @@ final class AdbLocal implements AutoCloseable {
         return new String(text.toByteArray(), "UTF-8");
     }
 
+    interface Lines { void line(String s); }
+
+    /** Chạy lệnh không tự kết thúc (getevent…), gọi lại từng dòng in ra; chặn tới khi lệnh dừng hoặc mất kết nối. */
+    void stream(String cmd, Lines sink) throws IOException {
+        int me = localId++;
+        send(OPEN, me, 0, ("shell:" + cmd + "\0").getBytes("UTF-8"));
+        sock.setSoTimeout(0);
+        StringBuilder b = new StringBuilder();
+        while (true) {
+            Msg m = read();
+            if (m.arg1 != me) continue;
+            if (m.cmd == CLSE) return;
+            if (m.cmd != WRTE) continue;
+            send(OKAY, me, m.arg0, new byte[0]);
+            b.append(new String(m.data, "UTF-8"));
+            int i;
+            while ((i = b.indexOf("\n")) >= 0) { String s = b.substring(0, i); b.delete(0, i + 1); sink.line(s); }
+            if (b.length() > 65536) b.setLength(0);
+        }
+    }
+
     void send(int cmd, int arg0, int arg1, byte[] data) throws IOException {
         out.write(encode(cmd, arg0, arg1, data));
         out.flush();

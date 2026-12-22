@@ -1,7 +1,17 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.10.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.11.
+
+### Bản 2.11 — sửa lỗi
+
+- **Giao diện trên máy tính**: hết lỗi thẻ ở đầu cột bên phải bị nhòe, không đọc được.
+- **Nút trên đầu loa**: loa đọc nút thẳng từ phần cứng (qua ADB nội bộ), không phụ thuộc app khác che hay màn hình ngủ; dịch vụ trợ năng tự bật lại
+  sau khi cập nhật; nhấn là làm ngay (trước chờ 0,65 giây). Vẫn không ăn thì Cài đặt → Nghe & nút bấm → **Dạy loa nhận nút**. Nhấn nhanh 3 lần vẫn là Bluetooth.
+- **Âm lượng bằng giọng nói**: hiểu số đọc bằng chữ (“âm lượng năm mươi”), “mức 5” (= 50 %), “to nhất”, “nhỏ quá”, “tăng thêm 20”, “tắt tiếng”, “âm lượng bao nhiêu”…;
+  loa nói lại mức mới rồi nghe tiếp (trước đây im lặng và kết thúc trò chuyện).
+- **Gọi “loa ơi” khi đang trò chuyện**: loa bíp và nghe câu mới, không dừng nữa. Trợ lý đang nói cũng ngắt lời được (cần bật từ đánh thức “ngay trên loa”); loa đang kêu to thì có khi phải gọi 2 lần.
+- Rớt kết nối Xiaozhi giữa chừng thì tự nối lại; trò chuyện quá 5 phút không bị cắt; xung quanh ồn thì sau 20 giây loa gửi phần đã nghe.
 
 ### Bản 2.10 — kiểu Liquid
 

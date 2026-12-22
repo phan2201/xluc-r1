@@ -66,7 +66,30 @@ public final class WakeVosk {
         return match(rec.getResult(), phrases, minConf);
     }
 
-    public void reset() { rec.reset(); }
+    private int liveHits = 0;
+
+    /**
+     * Như feed() nhưng xem cả kết quả tạm: lúc loa đang nói không có khoảng lặng nên kết quả cuối đến rất trễ (~6 giây).
+     * Cần cụm từ đứng yên trong 3 lần xem liên tiếp (~180 ms). Thử với mô hình thật, giọng gọi trộn lên tiếng loa: trễ ~1,1 giây, 0 nhận nhầm.
+     */
+    public String feedLive(short[] pcm, int n) {
+        if (rec.acceptWaveForm(pcm, n)) { liveHits = 0; return match(rec.getResult(), phrases, minConf); }
+        String hit = matchPartial(rec.getPartialResult(), phrases);
+        liveHits = hit == null ? 0 : liveHits + 1;
+        return liveHits >= 3 ? hit : null;
+    }
+
+    private static final Pattern PARTIAL = Pattern.compile("\"partial\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+
+    static String matchPartial(String json, List<String[]> phrases) {
+        Matcher m = PARTIAL.matcher(json == null ? "" : json);
+        if (!m.find()) return null;
+        String t = " " + norm(m.group(1)) + " ";
+        for (String[] p : phrases) if (t.contains(" " + join(p) + " ")) return join(p);
+        return null;
+    }
+
+    public void reset() { rec.reset(); liveHits = 0; }
 
     public void close() { rec.close(); }
 

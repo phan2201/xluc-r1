@@ -258,7 +258,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.startsWith("ui"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.startsWith("ui"))) return false;
         }
         return true;
     }
@@ -363,6 +363,14 @@ public final class WebServer {
             case "toggle": svc.toggleListen(); return ok();
             case "interrupt": if (!svc.interruptAndListen()) svc.stopAll(); return ok();   // đang nói: ngắt lời, nghe câu mới
             case "button": svc.hardwareButton(); return ok();                 // giống bấm nút trên đầu loa
+            case "btnlearn": {                                                 // dạy loa nhận nút: chờ bấm nút trong 15 giây
+                if ("reset".equals(in.optString("action"))) { svc.cfg.update(new JSONObject().put("btnScan", "")); return ok(); }
+                int code = svc.btnReader.learn(15000);
+                if (code < 0) throw new Exception("Không thấy nút nào được bấm trong 15 giây");
+                svc.cfg.update(new JSONObject().put("btnScan", String.valueOf(code)));
+                L.i("Đã ghi nhớ nút trên loa: mã quét " + code);
+                return ok().put("code", code);
+            }
             case "led": {                                                      // xem thử một mã/hiệu ứng đèn
                 String code = in.optString("code").trim();
                 if (!code.matches("[0-9]+(\\s*,\\s*[0-9]+)*")) throw new Exception("Mã đèn phải là số, ví dụ 501 hoặc 505,309,503");

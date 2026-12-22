@@ -263,9 +263,8 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 @media(min-width:960px){
   main{max-width:1180px;padding-left:24px;padding-right:24px}
   .top{padding-left:28px;padding-right:28px}
-  #tab-home.on,#tab-set.on,#tab-log.on{columns:2;column-gap:18px}
-  #tab-home>*,#tab-set>*,#tab-log>*{break-inside:avoid;-webkit-column-break-inside:avoid}
-  #thmBanner,#actCard,#tab-set>.sfind,#tab-set>.savebar{column-span:all}
+  /* hai cột bằng flex: "columns" của CSS cắt thẻ kính ở đầu cột thứ hai, trình duyệt vẽ nhòe cả thẻ */
+  .cols{display:flex;gap:18px;align-items:flex-start}.cols>.col{flex:1 1 0;min-width:0}
   #tab-music.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}
   #tab-music>.player{grid-column:2;grid-row:1 / span 8;position:sticky;top:86px}
   #tab-music>.card:not(.player){grid-column:1}
@@ -432,6 +431,7 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
       <a class="btn ghost" href="https://xiaozhi.me" target="_blank" rel="noopener">Mở xiaozhi.me</a></div>
   </div>
 
+<div class="cols"><div class="col">
   <div class="card hero">
     <button id="mic" class="mic" onclick="listen()" aria-label="Bấm để nói, bấm lần nữa để dừng">
       <svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
@@ -453,6 +453,7 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     </div>
   </div>
 
+</div><div class="col">
   <div class="card" id="tmCard">
     <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg>Hẹn giờ &amp; báo thức</h3>
     <div id="ringBar" class="row ring hidden"><b>🔔 Đang kêu</b><button class="btn red sm" onclick="api('timers',{action:'stop'}).then(st)">Tắt chuông</button></div>
@@ -496,6 +497,7 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="api('reset').then(function(j){if(j.ok){chat=[];drawChat();toast('Đã bắt đầu cuộc trò chuyện mới')}})">Cuộc trò chuyện mới</button>
       <button class="btn ghost" onclick="api('stop').then(function(){toast('Đã dừng')})">Dừng nói / nhạc</button></div>
   </details>
+</div></div>
 </section>
 
 <!-- ================= NHẠC ================= -->
@@ -585,6 +587,7 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
 <!-- ================= CÀI ĐẶT ================= -->
 <section id="tab-set" class="tab">
   <div class="sfind"><input id="sq" type="search" placeholder="Tìm trong cài đặt… (bluetooth, báo thức, wifi)" autocomplete="off" oninput="sfind()"></div>
+<div class="cols"><div class="col">
   <details class="grp" id="g-ai"><summary><span><b>Trợ lý AI</b><small>Xiaozhi, AI miễn phí, Claude, tìm trên mạng</small></span></summary><div class="grpb">
   <div class="card">
     <h3>Chế độ trợ lý</h3>
@@ -670,7 +673,9 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     <h3>Nút trên đầu loa</h3>
     <small class="mute">Bấm để nói · bấm lần nữa để dừng · đang phát nhạc thì bấm để tắt nhạc.</small>
     <div class="sw" style="margin-top:6px"><span>Giữ app ở trên cùng<small id="frontSt">Cần bật để loa nhận được nút bấm</small></span><label class="toggle"><input type="checkbox" id="keepFront"><i></i></label></div>
-    <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="api('button').then(function(j){if(j.ok)toast('Đã giả lập bấm nút')})">Thử như bấm nút</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="api('button').then(function(j){if(j.ok)toast('Đã giả lập bấm nút')})">Thử như bấm nút</button>
+      <button class="btn ghost" onclick="btnLearn()">Dạy loa nhận nút…</button></div>
+    <small class="mute" id="btnSt" style="display:block;margin-top:6px">Bấm nút trên loa không ăn? Bấm “Dạy loa nhận nút” rồi nhấn nút trên đầu loa trong 15 giây.</small>
   </div>
   </div></details>
   <details class="grp" id="g-sound"><summary><span><b>Nhạc &amp; âm thanh</b><small>Nguồn nhạc, chỉnh âm EQ, ban đêm, phát tiếp</small></span></summary><div class="grpb">
@@ -818,6 +823,7 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     </div>
   </div>
   </div></details>
+</div><div class="col">
   <details class="grp" id="g-time"><summary><span><b>Báo thức, thời tiết &amp; tin tức</b><small>Âm lượng báo thức, nơi xem thời tiết, múi giờ, nguồn tin</small></span></summary><div class="grpb">
   <div class="card" id="grp-alarm">
     <h3>Báo thức &amp; hẹn giờ</h3>
@@ -955,11 +961,13 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     <div class="small mute" id="healthSt" style="margin-top:6px"></div>
   </div>
   </div></details>
+</div></div>
   <div class="savebar"><span id="dirty">Cài đặt được lưu tự động</span></div>
 </section>
 
 <!-- ================= NHẬT KÝ ================= -->
 <section id="tab-log" class="tab">
+<div class="cols"><div class="col">
   <div class="card">
     <h3>Lỗi đã lưu <span class="small mute" id="errN"></span></h3>
     <small class="mute">Lỗi được giữ lại cả khi loa khởi động lại. Khi cần hỗ trợ, bấm “Tải file nhật ký” rồi gửi file đó.</small>
@@ -968,6 +976,7 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
       <button class="btn ghost" onclick="errClear()">Xóa</button></div>
     <pre id="errs">Đang tải…</pre>
   </div>
+</div><div class="col">
   <div class="card">
     <h3>Nhật ký của loa</h3>
     <small class="mute">Khi gặp lỗi, bấm “Sao chép” rồi gửi nội dung này để được hỗ trợ.</small>
@@ -978,6 +987,7 @@ html[data-glass=liquid] .mic.speak{background:radial-gradient(ellipse 62% 34% at
     <pre id="log">Đang tải…</pre>
     <div class="small mute" style="margin-top:10px" id="ver"></div>
   </div>
+</div></div>
 </section>
 </main>
 
@@ -1326,6 +1336,8 @@ function ledPreview(){var base=$('lpBase');if(!base||tab!=='set')return;var now=
 setInterval(ledPreview,150);
 
 
+function btnLearn(){$('btnSt').textContent='Đang chờ… hãy nhấn nút trên đầu loa (15 giây)';
+  api('btnlearn').then(function(j){$('btnSt').textContent=j.ok?'Đã nhớ nút (mã '+j.code+'). Nhấn thử nút trên loa: loa phải bíp và nghe.':(j.error||'Không nhận được nút');if(j.ok)toast('Đã nhớ nút trên loa')})}
 function alarmTest(){var w=v('alarmSound');api('config',{alarmSound:w}).then(function(j){if(j.ok===false)return;CFG.alarmSound=w;
   api('alarmtest').then(function(r){if(r.ok)toast(w==='custom'&&!r.custom?'Chưa có file tải lên: loa phát tiếng mặc định':'Đang phát âm báo thức trên loa')})})}
 function alarmUp(inp){var f=inp.files[0];if(!f)return;if(f.size>15<<20){toast('File quá lớn (tối đa 15 MB)',true);return}$('alarmSndSt').textContent='Đang tải lên '+f.name+'…';
@@ -1553,7 +1565,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('wakeSt').textContent=j.wakeStatus&&j.wakeStatus!=='tắt'?'Trạng thái: '+j.wakeStatus:'Tắt';
   $('ledSt').textContent=j.led===false?'Loa chưa điều khiển được đèn (dịch vụ msgcenter) — vẫn chọn được, sẽ thử lại khi đổi':'Đổi là áp dụng ngay trên loa';
   $('scanBtn').textContent=j.ledScan?'Dừng dò':'Bắt đầu dò';$('scanNow').textContent=j.ledScan?'Đang hiện mã: '+j.ledScan:'';
-  $('frontSt').textContent=j.keySvc?'Nút bấm nhận qua dịch vụ trợ năng — chạy cả khi app khác che':j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
+  $('frontSt').textContent=j.btnRaw?'Nút đọc thẳng từ phần cứng — luôn chạy, kể cả khi app khác che':j.keySvc?'Nút bấm nhận qua dịch vụ trợ năng — chạy cả khi app khác che':j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
   if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('dlnaSt').textContent=j.dlna?'Đang bật — trong app nhạc có nút truyền, chọn tên loa':'Đang tắt';
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);

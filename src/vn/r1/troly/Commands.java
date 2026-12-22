@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST, SEARCH }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, VOLUME_GET, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST, SEARCH }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
@@ -40,9 +40,6 @@ public final class Commands {
     private static final Pattern STOP = Pattern.compile("^" + POLITE
             + "(?:dừng|dừng lại|tạm dừng|ngừng|ngừng lại|tắt|tắt nhạc|tắt đi|im|im lặng|im đi|thôi|stop|dừng nhạc|ngừng phát nhạc|dừng phát nhạc)"
             + TAIL + "$");
-    private static final Pattern VOL_SET = Pattern.compile("(?:âm lượng|volume)(?: (?:là|ở|mức|về|lên|xuống|thành))* (\\d{1,3})(?: ?(?:phần trăm|%))?");
-    private static final String[] UP = {"to lên", "tăng âm lượng", "tăng âm", "to hơn", "lớn lên", "lớn hơn", "vặn to", "mở to", "to ra"};
-    private static final String[] DOWN = {"nhỏ xuống", "giảm âm lượng", "giảm âm", "nhỏ lại", "nhỏ hơn", "nhỏ đi", "bé lại", "bé xuống", "bé đi", "vặn nhỏ"};
     private static final String[] RESET = {"cuộc trò chuyện mới", "xóa lịch sử", "xoá lịch sử", "bắt đầu lại từ đầu"};
     /** Mở đầu câu yêu cầu nghe: "mở", "cho tôi nghe", "tôi muốn nghe", "mở cho mình"... */
     private static final String WANT = "(?:(?:tôi|mình|em|tớ|con|bé|anh|chị) )?(?:muốn |thích )?";
@@ -268,6 +265,76 @@ public final class Commands {
         return null;
     }
 
+    // ---- âm lượng
+    private static final String VOL = "(?:âm lượng|âm thanh|volume|vo lum|vô lum|tiếng|loa|nhạc)";
+    private static final String DO = "(?:tăng|giảm|vặn|chỉnh|đặt|để|cho|mở|bật|hạ|nâng|kéo|set)";
+    private static final Pattern VOL_NUM = Pattern.compile("(?:(?:âm lượng|volume|vo lum|vô lum)|^" + POLITE + DO + " (?:âm thanh|tiếng|loa|nhạc))"
+            + "(?: (?:của|loa|nhạc|là|ở|mức|về|lên|xuống|thành|tới|đến|còn|khoảng|cho|tôi|mình|đi|số))* (\\d{1,3})( ?(?:phần trăm|%))?(?! (?:giờ|phút|giây|tiếng|bài))");
+    private static final Pattern VOL_REL = Pattern.compile("(?:^| )(?:(tăng|to|nâng|lên)|(giảm|nhỏ|hạ|bớt|xuống))(?: (?:âm lượng|volume|tiếng|loa|nhạc|lên|xuống|đi))* (?:thêm|bớt)(?: đi)? (\\d{1,3})(?: ?(?:phần trăm|%))?(?! (?:giờ|phút|giây|bài))");
+    private static final Pattern VOL_UP = Pattern.compile("(?:^| )(?:"
+            + "(?:tăng|nâng)(?: (?:cái|bớt|thêm))? (?:âm lượng|âm|volume|vo lum|vô lum|tiếng|loa|nhạc)"
+            + "|(?:to|lớn|cao) (?:lên|hơn|ra|thêm)|(?:vặn|mở|nói|chỉnh|để|cho|bật)(?: " + VOL + ")?(?: (?:nó|cho))? (?:to|lớn)"
+            + "|(?:tiếng|âm lượng|volume|loa|nghe|nói|nhạc) (?:hơi |còn |bị |đang )?(?:nhỏ|bé) (?:quá|thế|vậy)|nhỏ quá|bé quá)(?= |$)");
+    private static final Pattern VOL_DOWN = Pattern.compile("(?:^| )(?:"
+            + "(?:giảm|hạ|bớt)(?: (?:cái|bớt))? (?:âm lượng|âm|volume|vo lum|vô lum|tiếng|loa|nhạc)"
+            + "|(?:nhỏ|bé|thấp) (?:xuống|lại|hơn|đi|bớt)|(?:vặn|nói|chỉnh|để|cho|mở|bật)(?: " + VOL + ")?(?: (?:nó|cho))? nhỏ"
+            + "|(?:tiếng|âm lượng|volume|loa|nghe|nói|nhạc) (?:hơi |bị |đang )?(?:to|lớn|ồn) (?:quá|thế|vậy)|to quá|ồn quá|bớt to|nhỏ nhỏ)(?= |$)");
+    private static final Pattern VOL_BARE = Pattern.compile("^" + POLITE + "(?:(tăng|to|lớn|nâng)|(giảm|nhỏ|bé|hạ))(?: (?:lên|xuống|đi|bớt|thêm|nữa|chút|một|tí|xíu|nhé|nha|giúp|tôi|mình))+$");
+    private static final Pattern VOL_CTX = Pattern.compile("(?:^| )(?:âm lượng|âm thanh|volume|vo lum|vô lum|tiếng|loa|vặn|mở|tăng|giảm|để|cho|nhạc)(?= |$)");
+    private static final Pattern VOL_NOT = Pattern.compile("(?:^| )(?:đèn|nhiệt độ|điều hòa|quạt|độ sáng|tốc độ|ti vi|tivi|tv|báo thức|bass|cân|giá|(?:cái|số|con|nước|người|thành phố) nào|bài hát|ca khúc)(?= |$)|(?:^| )bài (?!này|đang)");
+
+    /** Đổi số đọc bằng chữ ("năm mươi", "bảy lăm", "một trăm") thành chữ số. */
+    static String digits(String n) {
+        String[] t = n.split(" ");
+        StringBuilder o = new StringBuilder();
+        for (int i = 0; i < t.length; ) {
+            int d = Timers.digitWord(t[i]), v = -1, j = i;
+            String nx = i + 1 < t.length ? t[i + 1] : "";
+            int u;
+            if (d > 0 && nx.equals("trăm")) { v = d * 100; j = i + 2; }
+            else if (t[i].equals("mười")) { v = 10; j = i + 1; if ((u = j < t.length ? Timers.digitWord(t[j]) : -1) > 0) { v += u; j++; } }
+            else if (d > 0 && (nx.equals("mươi") || nx.equals("chục"))) { v = d * 10; j = i + 2; if ((u = j < t.length ? Timers.digitWord(t[j]) : -1) > 0) { v += u; j++; } }
+            else if (d > 1 && (nx.equals("lăm") || nx.equals("mốt"))) { v = d * 10 + Timers.digitWord(nx); j = i + 2; }       // "bảy lăm"
+            else if (d > 0 && !t[i].equals("mốt") && !t[i].equals("lăm") && !nx.matches("chút|tí|xíu|ít|nửa|cái|bài")) { v = d; j = i + 1; }
+            if (o.length() > 0) o.append(' ');
+            if (v > 0) { o.append(v); i = j; } else o.append(t[i++]);
+        }
+        return o.toString();
+    }
+
+    /** "to lên", "giảm âm lượng còn ba mươi", "âm lượng tối đa", "nhỏ quá", "tắt tiếng"…; null nếu không phải. */
+    static Cmd volume(String s) {
+        if (words(s) > 10 || VOL_NOT.matcher(s).find()) return null;
+        String n = digits(s);
+        boolean ctx = VOL_CTX.matcher(n).find();
+        if (n.matches(".*(?:âm lượng|volume)(?: .*)? (?:bao nhiêu|mấy|mức nào)(?: .*)?")) return new Cmd(Type.VOLUME_GET, 0);
+        if (n.matches(".* hơn .*không$") || n.matches(".*(?:là gì|tại sao|vì sao|như thế nào|làm sao).*")) return null;
+        Matcher m = VOL_REL.matcher(n);
+        if (m.find()) return new Cmd(m.group(1) != null ? Type.VOLUME_UP : Type.VOLUME_DOWN, Math.min(100, Integer.parseInt(m.group(3))));
+        m = VOL_NUM.matcher(n);
+        if (m.find()) {
+            int v = Integer.parseInt(m.group(1));
+            if (v > 0 && v < 10 && m.group(2) == null) v *= 10;                // "âm lượng 5", "mức 7": thang 10
+            return new Cmd(Type.VOLUME_SET, Math.min(100, v));
+        }
+        if (n.matches("^" + POLITE + "(?:tắt|câm|ngắt) (?:tiếng|âm|âm thanh|âm lượng|volume)" + TAIL + "$")) return new Cmd(Type.VOLUME_SET, 0);
+        if (ctx && n.matches(".*(?:(?:to|lớn|cao) (?:nhất|hết cỡ|hết mức)|tối đa|hết cỡ|hết mức|max|kịch kim).*")) return new Cmd(Type.VOLUME_SET, 100);
+        if (ctx && n.matches(".*(?:(?:nhỏ|bé|thấp) nhất|tối thiểu).*")) return new Cmd(Type.VOLUME_SET, 10);
+        if (n.matches(".*(?:âm lượng|volume|tiếng|loa).* (?:một nửa|1 nửa|nửa|trung bình|vừa phải|vừa vừa)(?: .*)?")) return new Cmd(Type.VOLUME_SET, 50);
+        if (words(n) > 8) return null;
+        boolean down = VOL_DOWN.matcher(n).find(), up = VOL_UP.matcher(n).find();
+        if (!down && !up) {
+            m = VOL_BARE.matcher(n);
+            if (!m.matches()) return null;
+            up = m.group(1) != null;
+            down = !up;
+        }
+        int step = n.matches(".*(?: chút| tí| xíu| ít| hơi).*") ? 10 : n.matches(".*(?: nhiều| hẳn| nữa).*") ? 25 : 15;
+        // "nhỏ quá, mở to lên": có cả hai thì theo lời yêu cầu đứng sau
+        if (up && down) up = n.matches(".*(?:to|lớn|tăng|cao)(?: (?:lên|hơn|ra|thêm|âm lượng|tiếng|đi|nhé|nha|chút|một))*$");
+        return new Cmd(up ? Type.VOLUME_UP : Type.VOLUME_DOWN, step);
+    }
+
     private static int words(String n) { return n.isEmpty() ? 0 : n.split(" ").length; }
 
     /** null nếu không phải lệnh điều khiển. */
@@ -306,12 +373,8 @@ public final class Commands {
         }
         int words = n.split(" ").length;
         if (STOP.matcher(n).matches()) return new Cmd(Type.STOP, 0);
-        if (words <= 8) {
-            Matcher m = VOL_SET.matcher(n);
-            if (m.find()) return new Cmd(Type.VOLUME_SET, Math.min(100, Integer.parseInt(m.group(1))));
-        }
-        if (words <= 7 && hasPhrase(n, UP)) return new Cmd(Type.VOLUME_UP, 15);
-        if (words <= 7 && hasPhrase(n, DOWN)) return new Cmd(Type.VOLUME_DOWN, 15);
+        Cmd vo = volume(n);
+        if (vo != null) return vo;
         if (words <= 8 && hasPhrase(n, RESET)) return new Cmd(Type.RESET, 0);
         Matcher mu = MUSIC.matcher(n);
         if (mu.matches()) return new Cmd(Type.MUSIC, mu.group(1) != null ? 1 : 0);   // 1 = radio / đài

@@ -22,12 +22,13 @@ public final class KeyService extends AccessibilityService {
         if (!isButton(e.getKeyCode())) return false;
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
             TroLyService s = TroLyService.self;
-            if (s != null) s.hardwareButton();
+            if (s != null) s.buttonDown("trợ năng");
         }
         return true;
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }
     @Override public void onInterrupt() { }
+    @Override public boolean onUnbind(android.content.Intent i) { running = false; return super.onUnbind(i); }
     @Override public void onDestroy() { running = false; super.onDestroy(); }
 }

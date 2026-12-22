@@ -31,9 +31,9 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         if (k == KEYCODE_PHICOMM_OK || k == KeyEvent.KEYCODE_HEADSETHOOK || k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && !KeyService.running) {   // trợ năng đã nhận thì thôi
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {   // trùng với đường khác thì buttonDown tự bỏ
                 TroLyService s = TroLyService.self;
-                if (s != null) s.hardwareButton();
+                if (s != null) s.buttonDown("màn hình");
                 else startService(new Intent(this, TroLyService.class));
             }
             return true;

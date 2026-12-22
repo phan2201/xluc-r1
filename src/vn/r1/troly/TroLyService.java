@@ -140,6 +140,8 @@ public class TroLyService extends Service {
         new Thread(new Runnable() { @Override public void run() { timerLoop(); } }, "timers").start();
         new Thread(new Runnable() { @Override public void run() { watchdog(); } }, "watchdog").start();
         new Thread(new Runnable() { @Override public void run() { enableKeyService(); } }, "key-service").start();
+        if (!"off".equals(System.getProperty("r1.keysvc")))
+            new Thread(new Runnable() { @Override public void run() { btnReader.loop(); } }, "button-reader").start();
         applyServices();
         if (cfg.b("resumeOnBoot") && Resume.shouldResume(resumeState, System.currentTimeMillis())) {
             final Resume.State rs = resumeState;
@@ -251,22 +253,42 @@ public class TroLyService extends Service {
     private final Object btnLock = new Object();
     private int presses = 0;
     private long lastPress = 0;
+    final ButtonReader btnReader = new ButtonReader(this);
+    private final java.util.Map<String, Integer> bySource = new java.util.HashMap<>();
+    private static final long PRESS_GAP = 600;       // bấm cách nhau dưới 0,6 giây: tính là một chuỗi bấm nhanh
 
-    /** Bấm nút trên loa. Bấm nhanh 3 lần: bật / tắt Bluetooth. Đang kêu báo thức thì tắt ngay. */
-    public void hardwareButton() {
+    boolean isRunning() { return running; }
+
+    /** Bấm nút (giả lập từ trang web). */
+    public void hardwareButton() { buttonDown("web"); }
+
+    /**
+     * Một lần nhấn nút từ một đường (nhân Linux, trợ năng, màn hình app). Cùng một lần nhấn có thể tới từ nhiều đường:
+     * mỗi đường đếm riêng, chỉ xử lý khi có đường đếm được nhiều lần nhấn hơn số đã xử lý.
+     * Lần nhấn đầu làm NGAY (trước đây chờ 0,65 giây nên trông như nút không ăn); nhấn nhanh 3 lần: Bluetooth.
+     */
+    void buttonDown(String source) {
         final long now = System.currentTimeMillis();
         final int count;
         synchronized (btnLock) {
-            presses = now - lastPress < 800 ? presses + 1 : 1;
+            if (now - lastPress >= PRESS_GAP) { presses = 0; bySource.clear(); }
+            Integer c = bySource.get(source);
+            int mine = c == null ? 1 : c + 1;
+            bySource.put(source, mine);
+            if (mine <= presses) return;                                // đường khác đã báo lần nhấn này
+            presses = mine;
             lastPress = now;
             count = presses;
         }
         if (ringing) { L.i("Nút trên loa: tắt chuông"); stopAll(); return; }
+        if (count > 3) return;
         new Thread(new Runnable() { @Override public void run() {
-            try { Thread.sleep(650); } catch (InterruptedException e) { return; }
-            synchronized (btnLock) { if (lastPress != now) return; }   // còn bấm tiếp: chờ lần bấm cuối
-            if (count >= 3) toggleBluetooth();
-            else buttonAction();
+            if (count == 3) { toggleBluetooth(); return; }
+            if (count == 2) {                                           // chờ xem có phải nhấn 3 lần không
+                try { Thread.sleep(PRESS_GAP); } catch (InterruptedException e) { return; }
+                synchronized (btnLock) { if (lastPress != now) return; }
+            }
+            buttonAction();
         } }, "button").start();
     }
 
@@ -459,6 +481,23 @@ public class TroLyService extends Service {
         }
         return false;
     }
+
+    private boolean liveWake = false;
+
+    /** Trợ lý Xiaozhi đang nói mà người dùng gọi "loa ơi": true. Gọi từ luồng nghe mic (cùng luồng với vòng chờ từ đánh thức). */
+    boolean heardWakeWhileSpeaking(short[] pcm, int n, int rate) {
+        if (rate != 16000 || wake == null || !cfg.b("wakeMode") || !useVosk()) return false;
+        try {
+            if (!liveWake) { wake.reset(); liveWake = true; }
+            String hit = wake.feedLive(pcm, n);
+            if (hit == null) return false;
+            wake.reset();
+            L.i("Đang nói thì nghe gọi: " + hit);
+            return true;
+        } catch (Throwable e) { L.i("Nghe từ đánh thức lúc đang nói: " + e); return false; }
+    }
+
+    void speakingEnded() { liveWake = false; }
 
     private String wakeStatusText() {
         if (!cfg.b("wakeMode")) return "tắt";
@@ -848,8 +887,9 @@ public class TroLyService extends Service {
                 return "";
             }
             case VOLUME_SET: setVolume(c.value); return "Âm lượng " + getVolume() + " phần trăm.";
-            case VOLUME_UP: setVolume(getVolume() + c.value); return "Đã tăng âm lượng.";
-            case VOLUME_DOWN: setVolume(getVolume() - c.value); return "Đã giảm âm lượng.";
+            case VOLUME_UP: return stepVolume(c.value);
+            case VOLUME_DOWN: return stepVolume(-c.value);
+            case VOLUME_GET: return "Âm lượng đang là " + getVolume() + " phần trăm.";
             case RESET: claude.reset(); oa.reset(); return "Được, mình bắt đầu cuộc trò chuyện mới.";
             case MUSIC: {                                 // "bật nhạc", "mở radio": không cần cài trước
                 String u = cfg.s("radioUrl");
@@ -1061,18 +1101,42 @@ public class TroLyService extends Service {
 
     static final String KEY_SERVICE = "vn.r1.troly/vn.r1.troly.KeyService";
 
-    /** Bật dịch vụ trợ năng nhận nút bấm (qua ADB nội bộ, không cần root): nút chạy cả khi app khác che màn hình. */
+    /**
+     * Bật dịch vụ trợ năng nhận nút bấm (qua ADB nội bộ, không cần root): nút chạy cả khi app khác che màn hình.
+     * Sau khi cập nhật app, Android hay để tên dịch vụ trong cài đặt nhưng không chạy lại: gỡ ra rồi bật lại.
+     */
     private void enableKeyService() {
         if ("off".equals(System.getProperty("r1.keysvc"))) return;
-        try {
-            Thread.sleep(15000);
-            String cur = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
-            boolean on = "1".equals(android.provider.Settings.Secure.getString(getContentResolver(), "accessibility_enabled"));
-            if (cur != null && cur.contains(KEY_SERVICE) && on) return;
-            String list = cur == null || cur.trim().isEmpty() ? KEY_SERVICE : cur.contains(KEY_SERVICE) ? cur : cur + ":" + KEY_SERVICE;
-            String out = Root.run("settings put secure enabled_accessibility_services " + list + "; settings put secure accessibility_enabled 1", 15000);
-            L.i("Bật nhận nút bấm qua trợ năng" + (out.trim().isEmpty() ? "" : ": " + out.trim()));
-        } catch (Throwable e) { L.i("Chưa bật được nhận nút qua trợ năng (" + e.getMessage() + "): nút chỉ chạy khi màn hình app ở trên cùng"); }
+        try { Thread.sleep(15000); } catch (InterruptedException e) { return; }
+        for (int k = 0; running; k++) {
+            if (!KeyService.running) {
+                try {
+                    String cur = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
+                    String[] cmd = keyServiceCmds(cur);
+                    String out = Root.run(cmd[0], 15000);
+                    if (cmd[1] != null) { Thread.sleep(1500); out += Root.run(cmd[1], 15000); }
+                    if (k == 0) L.i("Bật nhận nút bấm qua trợ năng" + (out.trim().isEmpty() ? "" : ": " + out.trim()));
+                } catch (InterruptedException e) { return;
+                } catch (Throwable e) { if (k == 0) L.i("Chưa bật được nhận nút qua trợ năng (" + e.getMessage() + ")"); }
+            }
+            try { Thread.sleep(k < 3 ? 60000 : 600000); } catch (InterruptedException e) { return; }
+        }
+    }
+
+    /** Lệnh bật dịch vụ: nếu tên đã có sẵn mà dịch vụ không chạy thì phần đầu gỡ, phần sau thêm lại. */
+    static String[] keyServiceCmds(String cur) {
+        StringBuilder rest = new StringBuilder();
+        boolean had = false;
+        if (cur != null) for (String x : cur.trim().split(":")) {
+            if (x.isEmpty() || x.equals("null")) continue;
+            if (x.equals(KEY_SERVICE) || x.equals("vn.r1.troly/.KeyService")) { had = true; continue; }
+            if (rest.length() > 0) rest.append(':');
+            rest.append(x);
+        }
+        String put = "settings put secure enabled_accessibility_services ", on = "; settings put secure accessibility_enabled 1";
+        String add = put + (rest.length() == 0 ? "" : rest + ":") + KEY_SERVICE + on;
+        if (!had) return new String[]{add, null};
+        return new String[]{rest.length() == 0 ? "settings put secure accessibility_enabled 0; " + put + "''" : put + rest, add};
     }
 
     private void restartApp(String why) {
@@ -1101,8 +1165,8 @@ public class TroLyService extends Service {
                 if (!cfg.b("watchdog")) { mainBeat = now; continue; }
                 // Trạng thái kẹt (đèn "đang nghĩ" mãi, loa không nghe lệnh): đặt lại
                 boolean xzOn = xiaozhi.isActive();
-                xzSince = xzOn ? (xzSince == 0 ? now : xzSince) : 0;
-                if (xzOn && now - xzSince > 5 * 60000L) { L.e("Tự phục hồi: phiên Xiaozhi kéo dài quá 5 phút, kết thúc", null); xiaozhi.endSession(); xzSince = 0; }
+                xzSince = xzOn ? Math.max(xzSince == 0 ? now : xzSince, xiaozhi.lastTurn) : 0;      // còn hỏi đáp thì không tính là kẹt
+                if (xzOn && now - xzSince > 5 * 60000L) { L.e("Tự phục hồi: phiên Xiaozhi 5 phút không có câu nào, kết thúc", null); xiaozhi.endSession(); xzSince = 0; }
                 boolean stuck = !xzOn && !ringing && !"sẵn sàng".equals(state) && !state.startsWith("đang nói");
                 stuckSince = stuck ? (stuckSince == 0 ? now : stuckSince) : 0;
                 if (stuck && now - stuckSince > 3 * 60000L) {
@@ -1307,6 +1371,17 @@ public class TroLyService extends Service {
         return Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
     }
 
+    /** Tăng / giảm; luôn đổi ít nhất một nấc (loa chỉ có 15 nấc). */
+    String stepVolume(int delta) {
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        if (delta > 0 && cur >= max) return "Âm lượng đang to nhất rồi.";
+        if (delta < 0 && cur <= 0) return "Âm lượng đang ở mức không.";
+        int d = Math.round(delta * max / 100f);
+        if (d == 0) d = delta > 0 ? 1 : -1;
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.max(0, Math.min(max, cur + d)), 0);
+        return (delta > 0 ? "Đã tăng âm lượng lên " : "Đã giảm âm lượng xuống ") + getVolume() + " phần trăm.";
+    }
+
     public void setVolume(int pct) {
         pct = Math.max(0, Math.min(100, pct));
         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
@@ -1358,7 +1433,7 @@ public class TroLyService extends Service {
                 .put("wakeStatus", wakeStatusText())
                 .put("led", led.available)
                 .put("front", MainActivity.visible)
-                .put("keySvc", KeyService.running)
+                .put("keySvc", KeyService.running).put("btnRaw", btnReader.running)
                 .put("host", mdns != null ? mdns.host() : "")
                 .put("micRate", mic.lastRate)
                 .put("micLevel", mic.lastLevel)
