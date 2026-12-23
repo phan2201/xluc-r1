@@ -133,10 +133,15 @@ final class Updater {
         return i;
     }
 
+    /** Các địa chỉ update.json đang dùng. */
+    String[] sources() {
+        String own = cfg.s("updateUrl").trim();
+        return own.isEmpty() ? urlsFor(cfg.s("updateChannel")) : new String[]{own};
+    }
+
     /** Kiểm tra bản mới ở mọi kênh, lấy bản mới nhất. Trả về thông tin bản đó (có thể không mới hơn bản đang chạy). */
     synchronized Info check() throws Exception {
-        String own = cfg.s("updateUrl").trim();
-        String[] urls = own.isEmpty() ? urlsFor(cfg.s("updateChannel")) : new String[]{own};
+        String[] urls = sources();
         if (urls.length == 0) throw new Exception("Chưa có địa chỉ cập nhật (Cài đặt → Cập nhật phần mềm)");
         Info best = null;
         Exception last = null;
@@ -177,13 +182,7 @@ final class Updater {
             if (i.versionCode <= currentCode()) throw new Exception("Đang dùng bản mới nhất (" + currentName() + ")");
             File f = download(i);
             verify(f, i);
-            status = "đang cài bản " + i.versionName + "…";
-            L.i("Tự cập nhật: cài bản " + i.versionName + " (versionCode " + i.versionCode + ")");
-            sp.edit().putInt("expect", i.versionCode).putString("expectName", i.versionName).putLong("at", System.currentTimeMillis()).commit();
-            backupCurrent();
-            String out = install(f);
-            status = "cài xong bản " + i.versionName + ", đang khởi động lại";   // thường app đã bị tắt trước khi tới dòng này
-            L.i("Kết quả cài: " + out);
+            apply(f, i.versionCode, i.versionName);
         } catch (Exception e) {
             status = "lỗi cập nhật: " + e.getMessage();
             sp.edit().remove("expect").apply();
@@ -192,6 +191,63 @@ final class Updater {
             working = false;
             percent = -1;
         }
+    }
+
+    private void apply(File f, int code, String name) throws Exception {
+        status = "đang cài bản " + name + "…";
+        L.i("Tự cập nhật: cài bản " + name + " (versionCode " + code + ")");
+        sp.edit().putInt("expect", code).putString("expectName", name).putLong("at", System.currentTimeMillis()).commit();
+        backupCurrent();
+        String out = install(f);
+        status = "cài xong bản " + name + ", đang khởi động lại";   // thường app đã bị tắt trước khi tới dòng này
+        L.i("Kết quả cài: " + out);
+    }
+
+    static final int MAX_APK = 64 << 20;
+
+    /**
+     * Loa không có Internet: trang điều khiển gửi file APK (điện thoại tải bằng 4G, hoặc chép từ máy khác).
+     * Nhận, kiểm tra như bản tự tải (đúng app, đúng khóa ký, mới hơn) rồi trả tên bản; cài ở luồng riêng.
+     */
+    String receive(InputStream in, int len) throws Exception {
+        if (len < 100000) throw new Exception("File này không phải bản cập nhật của XLUC R1");
+        if (len > MAX_APK) throw new Exception("File quá lớn, không phải bản cập nhật của XLUC R1");
+        synchronized (this) { if (working) throw new Exception("Loa đang cập nhật, đợi xong rồi thử lại"); working = true; }
+        boolean going = false;
+        final File f = apkFile(), tmp = new File(f.getPath() + ".part");
+        try {
+            status = "đang nhận file từ điện thoại…";
+            byte[] b = new byte[64 * 1024];
+            int got = 0;
+            try (OutputStream out = new FileOutputStream(tmp)) {
+                while (got < len) {
+                    int n = in.read(b, 0, Math.min(b.length, len - got));
+                    if (n < 0) throw new Exception("Gửi chưa trọn file, thử lại");
+                    if (got == 0 && !(n > 1 && b[0] == 'P' && b[1] == 'K')) throw new Exception("File này không phải bản cập nhật của XLUC R1");
+                    out.write(b, 0, n);
+                    got += n;
+                    percent = (int) (got * 100L / len);
+                }
+            }
+            f.delete();
+            if (!tmp.renameTo(f)) throw new Exception("Không lưu được file trên loa");
+            f.setReadable(true, false);
+            status = "đang kiểm tra file…";
+            final PackageInfo a = genuine(f);
+            final String name = a.versionName == null ? String.valueOf(a.versionCode) : a.versionName;
+            L.i("Nhận bản " + name + " gửi từ điện thoại");
+            going = true;
+            new Thread(new Runnable() { @Override public void run() {
+                try { Thread.sleep(600); apply(f, a.versionCode, name); }              // để trang nhận xong câu trả lời
+                catch (Throwable e) { status = "lỗi cập nhật: " + e.getMessage(); L.i("Cập nhật lỗi: " + e.getMessage()); sp.edit().remove("expect").apply(); }
+                finally { working = false; percent = -1; }
+            } }, "ota-file").start();
+            return name;
+        } catch (Exception e) {
+            tmp.delete();
+            status = "lỗi cập nhật: " + e.getMessage();
+            throw e;
+        } finally { if (!going) { working = false; percent = -1; } }
     }
 
     /** Gọi khi app khởi động: báo kết quả lần tự cập nhật trước (nếu có). */
@@ -354,16 +410,22 @@ final class Updater {
         status = "đang kiểm tra file tải về…";
         if (i.size > 0 && f.length() != i.size) { f.delete(); throw new Exception("Dung lượng APK không khớp (" + f.length() + " ≠ " + i.size + ")"); }
         if (!sha256(f).equals(i.sha256)) { f.delete(); throw new Exception("Mã SHA-256 không khớp: file tải về bị hỏng hoặc bị sửa"); }
+        genuine(f);
+    }
+
+    /** Đúng app này, ký cùng khóa, mới hơn bản đang chạy; không thì xóa file và báo lỗi. */
+    private PackageInfo genuine(File f) throws Exception {
         PackageManager pm = ctx.getPackageManager();
         PackageInfo a = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNATURES);
-        if (a == null) { f.delete(); throw new Exception("File tải về không phải APK hợp lệ"); }
+        if (a == null) { f.delete(); throw new Exception("File hỏng hoặc không phải APK"); }
         if (!ctx.getPackageName().equals(a.packageName)) { f.delete(); throw new Exception("APK của app khác (" + a.packageName + ")"); }
-        if (a.versionCode <= currentCode()) { f.delete(); throw new Exception("APK không mới hơn bản đang chạy"); }
+        if (a.versionCode <= currentCode()) { f.delete(); throw new Exception("Bản trong file (" + a.versionName + ") không mới hơn bản đang chạy (" + currentName() + ")"); }
         PackageInfo me = pm.getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNATURES);
         if (a.signatures == null || a.signatures.length == 0 || me.signatures == null || !a.signatures[0].equals(me.signatures[0])) {
             f.delete();
             throw new Exception("Chữ ký APK khác bản đang chạy: không cài");
         }
+        return a;
     }
 
     static String sha256(File f) throws Exception {

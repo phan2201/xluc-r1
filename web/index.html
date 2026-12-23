@@ -1117,6 +1117,10 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
       <div class="pbar hidden" id="otaPb" style="margin-top:8px;height:8px"><i id="otaBar"></i></div></div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="ota('check')">Kiểm tra bản mới</button><button class="btn" id="otaBtn" onclick="ota('install')" disabled>Cập nhật ngay</button>
       <button class="btn ghost hidden" id="rbBtn" onclick="rollback()">Quay về bản trước</button></div>
+    <div class="res" id="offBox" style="margin-top:12px"><b>Loa không có Internet?</b><br><span class="small" id="offSt">Điện thoại tải bản mới bằng 4G/5G rồi gửi sang loa qua WiFi. Loa chỉ cần cùng WiFi với điện thoại, WiFi đó không cần Internet.</span>
+      <div class="pbar hidden" id="offPb" style="margin-top:8px;height:8px"><i id="offBar"></i></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" id="offBtn" onclick="offGet()">Tải bằng điện thoại này</button><label class="btn ghost" style="cursor:pointer">Chọn file đã tải…<input type="file" id="offFile" style="display:none" onchange="offPick(this)"></label></div>
+      <small class="mute" style="display:block;margin-top:6px">Tải sẵn ở máy khác: <a style="color:inherit;text-decoration:underline" href="https://github.com/phan2201/xluc-r1/tree/ota" target="_blank" rel="noopener">github.com/phan2201/xluc-r1/tree/ota</a>, lấy file XLUC-R1-….apk. Loa chỉ nhận đúng bản của app này và mới hơn bản đang chạy.</small></div>
     <label class="f">Kênh cập nhật</label>
     <select id="updateChannel"><option value="stable">Ổn định — chỉ nhận bản đã chạy tốt trên loa thử</option><option value="beta">Thử nghiệm — nhận bản mới sớm nhất</option></select>
     <small class="mute" style="display:block;margin-top:6px">Sau khi cập nhật, nếu bản mới làm app khởi động lại liên tục (4 lần trong 30 phút), loa tự cài lại bản trước và không tự cập nhật lại bản lỗi đó.</small>
@@ -2324,7 +2328,37 @@ function autosave(){var o=collect(),d={},n=0;for(var k in o){if(String(o[k])!==S
   api('config',d).then(function(j){if(j.ok===false){$('dirty').textContent='Chưa lưu được — '+(j.error||'thử lại');return}
     for(var k in j)CFG[k]=j[k];for(var k2 in d){var e=$(k2);if(e&&/Key$/.test(k2)&&document.activeElement!==e)e.value=j[k2]}
     $('dirty').textContent='Đã lưu ✓';drawModes();st();clUse()})}
-function drawOta(j){if(!j||j.ok===false)return;$('otaCur').textContent=j.current||'?';
+/* loa không có Internet: điện thoại tải file cập nhật (giữ trong bộ nhớ trang) rồi gửi sang loa; đổi WiFi / 4G giữa chừng cũng được */
+var OFF={blob:null,name:'',on:0,j:null};
+function offSay(t,p){$('offSt').textContent=t;$('offPb').classList.toggle('hidden',p===undefined);if(p!==undefined)$('offBar').style.width=p+'%'}
+function offBusy(on){OFF.on=on;$('offBtn').disabled=!!on;$('offFile').disabled=!!on;$('offBtn').textContent=OFF.blob?'Gửi sang loa':'Tải bằng điện thoại này'}
+function offJson(u){return fetch(u+(u.indexOf('?')<0?'?':'&')+'t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(i){i.apk=new URL(i.apk||i.apkUrl,u).href;return i}).catch(function(){return null})}
+function offGet(){if(OFF.on)return;if(OFF.blob){offSend(0);return}var J=OFF.j;if(!J){toast('Mở lại trang này khi điện thoại đang nối với loa',true);return}
+  offBusy(1);offSay('Điện thoại đang tìm bản mới…',2);
+  Promise.all((J.urls||[]).map(offJson)).then(function(L){L=L.filter(function(x){return x&&x.versionCode}).sort(function(a,b){return b.versionCode-a.versionCode});
+    if(!L.length)throw new Error('Điện thoại chưa có Internet. Bật 4G/5G (cần thì tạm tắt WiFi), giữ nguyên trang này rồi bấm lại.');
+    var i=L[0];if(i.versionCode<=J.currentCode)throw new Error('Loa đang chạy bản mới nhất ('+J.current+').');
+    return fetch(i.apk).then(function(r){if(!r.ok)throw new Error('Không tải được file (lỗi '+r.status+').');var n=+i.size||+r.headers.get('Content-Length')||0,got=0,part=[];
+      if(!r.body||!r.body.getReader)return r.blob();var rd=r.body.getReader();
+      return(function go(){return rd.read().then(function(x){if(x.done)return new Blob(part);part.push(x.value);got+=x.value.length;offSay('Điện thoại đang tải bản '+i.versionName+(n?': '+Math.min(100,Math.round(got*100/n))+'%':'…'),n?Math.min(100,got*100/n):50);return go()})})()})
+    .then(function(b){if(i.size>0&&b.size!==i.size)throw new Error('Tải chưa trọn file, bấm tải lại.');OFF.blob=b;OFF.name='bản '+i.versionName;offSend(0)})})
+  .catch(function(e){offBusy(0);offSay(e&&e.message&&!/fetch|network|load/i.test(e.message)?e.message:'Mất mạng giữa chừng. Kiểm tra 4G/5G rồi bấm tải lại.')})}
+function offPick(inp){var f=inp.files[0];inp.value='';if(!f||OFF.on)return;OFF.blob=f;OFF.name=f.name;offSend(0)}
+function offSend(n){offBusy(1);if(!n)offSay('Đang gửi '+OFF.name+' sang loa…',0);
+  var x=new XMLHttpRequest();x.open('POST','/api/apkupload');x.timeout=180000;
+  x.upload.onprogress=function(e){if(e.lengthComputable)offSay('Đang gửi '+OFF.name+' sang loa: '+Math.round(e.loaded*100/e.total)+'%',e.loaded*100/e.total)};
+  x.onload=function(){var j=null;try{j=JSON.parse(x.responseText)}catch(e){}
+    if(j&&j.ok){OFF.blob=null;offBusy(0);offSay('Loa đã nhận bản '+j.version+' và đang cài. Khoảng 1–2 phút nữa loa tự mở lại.');offWait(j.version,0);return}
+    OFF.blob=null;offBusy(0);offSay(j&&j.error||'Loa không nhận file, thử lại.');toast($('offSt').textContent,true)};
+  x.onerror=x.ontimeout=function(){if(n<60){offSay('Đã có '+OFF.name+' trong điện thoại. Nối lại WiFi của loa, trang sẽ tự gửi…',0);setTimeout(function(){offPing(n+1)},3000)}
+    else{offBusy(0);offSay('Chưa thấy loa. Nối điện thoại vào WiFi của loa rồi bấm “Gửi sang loa”.')}};
+  x.send(OFF.blob)}
+function offPing(n){fetch('/api/ping',{cache:'no-store'}).then(function(r){return r.json()}).then(function(){offSend(n)}).catch(function(){if(n<60)setTimeout(function(){offPing(n+1)},3000);else{offBusy(0);offSay('Chưa thấy loa. Nối điện thoại vào WiFi của loa rồi bấm “Gửi sang loa”.')}})}
+function offWait(want,n){setTimeout(function(){fetch('/api/update').then(function(r){return r.json()}).then(function(j){
+    if(j.current===want){offSay('Xong: loa đang chạy bản '+want+'.');toast('Đã cập nhật loa lên bản '+want);drawOta(j);setTimeout(function(){location.reload()},2500);return}
+    if(!j.working&&/lỗi|không thành công/.test(j.status||'')){offSay('Cài chưa được: '+j.status);drawOta(j);return}throw 0})
+  .catch(function(){if(n<60)offWait(want,n+1);else offSay('Loa chưa mở lại. Rút điện loa cắm lại rồi mở trang này xem số phiên bản.')})},4000)}
+function drawOta(j){if(!j||j.ok===false)return;OFF.j=j;$('otaCur').textContent=j.current||'?';
   SETNEW=!!j.newer;setDraw();$('otaNew').textContent=j.latest?j.latest+(j.newer?' (mới hơn)':''):'chưa kiểm tra';
   $('otaSt').textContent=(j.status||'')+(j.notes&&j.newer?' — '+j.notes:'');$('otaBtn').disabled=!j.newer||j.working;
   if(j.defaultUrl)$('updateUrl').placeholder=j.defaultUrl;

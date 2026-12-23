@@ -110,6 +110,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Thử: `AirTests` (máy phát giả); `pyatv` và PulseAudio `module-raop-sink` làm máy phát thật, `iptables -m statistic` để làm mất gói. Âm lượng gọi `rawVolume` khi lệnh tới từ điện thoại, `setVolume` khi từ loa.
 - 2.20 (nhạc nền): bỏ `MP`/`mseg`/`musWav`/`/api/bgmupload` và `Bgm` cũ. 24 bản MP3 nằm trên nhánh **`nhac`** (`v1/<chủ đề>.mp3`), `Bgm.SONGS` giữ số khung + SHA-256, loa tải khi cần vào `files/bgm`; soạn và xuất ở `tools/nhac` (README ở đó).
   `Bgm.Loop` giải mã bằng MediaCodec và nối đúng mẫu nhờ lề PRE; điện thoại dùng `loopStart/loopEnd` của WebAudio với file lấy từ `/api/bgmfile`. Thêm hình nền mới thì phải thêm bản nhạc (Tests kiểm tra). Thử: `-Dr1.nhac=<địa chỉ>`, `-Dr1.bgm=mp`.
+- 2.21: `/api/apkupload` → `Updater.receive` (nhận file, `genuine` kiểm tra gói / khóa / phiên bản, `apply` cài ở luồng riêng). Trang: `OFF`/`offGet` (điện thoại tự đọc `urls` từ GitHub, giữ blob, chờ có lại WiFi loa thì gửi). Thử máy ảo: bật adbd2, gửi bằng `curl --data-binary`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

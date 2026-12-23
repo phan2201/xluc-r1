@@ -167,6 +167,16 @@ public final class WebServer {
                 s.close();
                 return;
             }
+            if (target.startsWith("/api/apkupload")) {               // loa không có Internet: điện thoại gửi file cập nhật
+                OutputStream o = s.getOutputStream();
+                JSONObject r;
+                try { r = ok().put("version", svc.updater.receive(in, len)); }
+                catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())); }
+                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/airart")) {                       // ảnh bìa bài đang truyền qua AirPlay
                 OutputStream o = s.getOutputStream();
                 AirPlay a = svc.air;
@@ -595,6 +605,7 @@ public final class WebServer {
                         .put("status", u.status).put("working", u.working).put("percent", u.percent)
                         .put("url", u.url()).put("defaultUrl", Updater.urlsFor(svc.cfg.s("updateChannel"))[0]).put("newer", u.hasNewer())
                         .put("channel", svc.cfg.s("updateChannel")).put("canRollback", u.canRollback()).put("prevName", u.prevName());
+                r.put("urls", new org.json.JSONArray(java.util.Arrays.asList(u.sources())));
                 if (i != null) r.put("latest", i.versionName).put("latestCode", i.versionCode).put("notes", i.notes);
                 return r;
             }

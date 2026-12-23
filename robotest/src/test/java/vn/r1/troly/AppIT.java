@@ -1543,4 +1543,29 @@ public class AppIT {
             try { new java.net.Socket("127.0.0.1", port).close(); fail("cổng AirPlay phải đóng"); } catch (java.net.ConnectException ok) { }
         } finally { System.setProperty("r1.airplay", "off"); }
     }
+
+    /** Loa không có Internet: điện thoại gửi file cập nhật. File lạ, file cụt đều bị từ chối và loa vẫn cập nhật tiếp được. */
+    @Test public void phoneSendsUpdateFile() throws Exception {
+        start("mode", "claude", "autoUpdate", "false", "updateUrl", base + "/ota/x.json");
+        assertEquals(base + "/ota/x.json", get("/api/update").getJSONArray("urls").getString(0));
+        byte[] junk = new byte[200000];
+        assertTrue(apkUp(junk).getString("error").contains("không phải bản cập nhật"));
+        assertTrue(apkUp(new byte[10]).getString("error").contains("không phải bản cập nhật"));
+        junk[0] = 'P'; junk[1] = 'K';
+        JSONObject r = apkUp(junk);
+        assertFalse(r.toString(), r.getBoolean("ok"));
+        assertFalse("file hỏng phải bị xóa", svc.updater.apkFile().exists());
+        try (java.net.Socket s = new java.net.Socket("127.0.0.1", WebServer.port)) {          // đứt giữa chừng
+            s.getOutputStream().write("POST /api/apkupload HTTP/1.1\r\nContent-Length: 300000\r\n\r\nPK123".getBytes());
+            s.shutdownOutput();
+            byte[] b = new byte[2000]; int n = s.getInputStream().read(b);
+            assertTrue(new String(b, 0, n, "UTF-8").contains("HTTP/1.1 200"));
+        }
+        JSONObject u = get("/api/update");
+        assertFalse(u.getBoolean("working")); assertTrue(u.getString("status").startsWith("lỗi cập nhật"));
+    }
+
+    private JSONObject apkUp(byte[] b) throws Exception {
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/apkupload")).post(RequestBody.create(MediaType.parse("application/octet-stream"), b)).build()).execute()) { return new JSONObject(r.body().string()); }
+    }
 }
