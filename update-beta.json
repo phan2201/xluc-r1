@@ -1,9 +1,9 @@
 {
- "versionCode": 50,
- "versionName": "2.20",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/8891486e7243cd7497af06df0c25de25fec753af/XLUC-R1-2.20.apk",
- "sha256": "18660003339311e4d68a679da03366c67de4677ee0d435aa0865aea75fb64416",
- "size": 10008045,
- "notes": "Nhạc nền theo chủ đề soạn lại hoàn toàn: 24 bản, tiếng nhạc cụ thật, lặp liền tiếng. Kèm AirPlay (2.19) và các sửa của 2.18.2",
- "source": "05aa7ee7631a58768f5ec7e17ed3d1e22e4fce34"
+ "versionCode": 51,
+ "versionName": "2.21",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/a649404c8f751976fac45d58d1b8391093e510a4/XLUC-R1-2.21.apk",
+ "sha256": "a7a6a2ec1df4a8adde6103821abf0283a0642116076a75dd9b391fc3cd11c7c3",
+ "size": 10172487,
+ "notes": "Loa tự phát WiFi để cài mạng (nhấn nhanh nút 4 lần), đọc hướng dẫn bằng giọng nói; cập nhật loa bằng điện thoại khi loa không có Internet",
+ "source": "3196ee4ca004ee6fcdd45e92739fb04b17489d19"
 }
