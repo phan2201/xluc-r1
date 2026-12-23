@@ -1,9 +1,9 @@
 {
- "versionCode": 48,
- "versionName": "2.18.2",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/acfd6d815e135f525ed0e5f26bd802fd17cea8e2/XLUC-R1-2.18.2.apk",
- "sha256": "3d71fa06f5e7dbbddefce68114d2c8857b538e255e76ee2fd0005885a781546a",
- "size": 9987565,
- "notes": "Gọi “loa ơi” nhạy hơn, dạy loa nhận giọng bạn, nghe được cả lúc đang phát âm thanh ngủ, sửa khóa trợ lý gốc, giành riêng nút trên loa, tách báo thức / nhắc việc / hẹn giờ",
- "source": "728982b6c43afa8a4a4d67bfaf1b3bfa827073cd"
+ "versionCode": 49,
+ "versionName": "2.19",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/a17785ede7d7b0a9d59d7eefe86e295b72f9c1c3/XLUC-R1-2.19.apk",
+ "sha256": "3e96e62769ca9ef410333615fb2da9065f170a007e76af197bf8976e6cfb8e6b",
+ "size": 10012141,
+ "notes": "Nhận nhạc AirPlay từ iPhone, iPad, Mac; kèm các sửa của 2.18.2: gọi “loa ơi” nhạy hơn, khóa trợ lý gốc, giành riêng nút, tách báo thức / nhắc việc / hẹn giờ",
+ "source": "7d3131a48aa4bacf892b0d486f5e1d151bd0e19e"
 }
