@@ -857,7 +857,8 @@ public final class Xiaozhi {
                 boolean selfReply = cmd != null && (cmd.type == Commands.Type.VOLUME_SET || cmd.type == Commands.Type.VOLUME_UP
                         || cmd.type == Commands.Type.VOLUME_DOWN || cmd.type == Commands.Type.VOLUME_GET || cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
                         || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
-                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH);
+                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH
+                        || cmd.type == Commands.Type.AMBIENT || cmd.type == Commands.Type.CAL);
                 if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
                         || cmd.type == Commands.Type.NEXT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
@@ -870,7 +871,7 @@ public final class Xiaozhi {
                 if (local != null && !local.isEmpty() && selfReply) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
                 // Trả lời xong vẫn nghe tiếp (bản 2.5.3 tự trả lời xong là kết thúc phiên, trông như loa tắt luôn);
                 // lệnh mở nhạc thì thôi, để nhạc phát.
-                if (local != null && selfReply && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
+                if (local != null && selfReply && cmd.type != Commands.Type.AMBIENT && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
                         && !(cmd.type == Commands.Type.PLIST && (cmd.value == 2 || cmd.value == 4))) localReplied = true;
                 else if (closed) finish = true;
                 break;

@@ -63,7 +63,8 @@ public final class Cfg {
         {"rgbNightFrom", "22"},
         {"rgbNightTo", "6"},
         {"ledStatus", "true"},          // lúc nghe / nghĩ / nói thì hiện màu theo trạng thái
-        {"wakeSound", "bakayaro"},      // âm báo khi bắt đầu nghe: beep | bakayaro | custom (file tải lên)
+        {"wakeSound", "bakayaro"},      // âm báo khi bắt đầu nghe: random | beep | bakayaro | custom | lib (kho âm báo) | mã trong Tones
+        {"wakeSkip", ""}, {"endSkip", ""},   // ngẫu nhiên: các tiếng có sẵn người dùng bỏ chọn (mã cách nhau dấu phẩy)
         {"ledIdle", "504"},
         {"ledListening", "501"},
         {"ledThinking", "503,502"},     // đơn sắc: viền + xanh dương (bản ≤2.4: 505,309,503 = hiệu ứng nhiều màu của loa)
@@ -83,7 +84,7 @@ public final class Cfg {
         {"playSpeed", "1"},             // tốc độ phát 0.5 – 2 (cần ExoPlayer)
         {"weatherCity", "Hà Nội"},      // nơi xem thời tiết khi không nói tên nơi
         {"timeZone", "Asia/Ho_Chi_Minh"},   // múi giờ cho hẹn giờ / báo thức (loa R1 có thể để giờ Trung Quốc)
-        {"endSound", "chime"},          // âm báo hết hội thoại: chime | beep | wake | off
+        {"endSound", "chime"},          // âm báo hết hội thoại: random | chime | beep | wake | off | lib | mã trong Tones
         {"eqOn", "false"},              // bộ chỉnh âm
         {"eqPreset", "flat"},
         {"eqBands", ""},                // mức từng dải (millibel), cách nhau dấu phẩy — khi eqPreset = custom
@@ -109,6 +110,19 @@ public final class Cfg {
         {"btName", "XLUC R1"},
         {"btAutoOff", "10"},            // phút không có thiết bị kết nối thì tự tắt Bluetooth (0 = không tắt)
         {"btnScan", ""},                // mã quét nút trên đầu loa do người dùng dạy (trống = theo bảng phím của loa)
+        {"alarmBtn", "stop"},           // nút trên loa lúc báo thức kêu: stop = tắt | snooze = báo lại (nhấn đúp mới tắt hẳn)
+        {"alarmSnooze", "5"},           // báo lại sau mấy phút
+        {"alarmMax", "5"},              // kêu tối đa mấy phút rồi tự báo lại
+        {"alarmRamp", "true"},          // to dần
+        {"alarmLight", "10"},           // đèn bình minh trước mấy phút (0 = tắt)
+        {"alarmBrief", "true"},         // tắt báo thức buổi sáng xong thì đọc ngày, thời tiết, lịch hôm nay
+        {"noteTime", "480"},            // giờ nhắc ghi chú cả ngày (phút trong ngày)
+        {"sleepMix", "rain:70,thunder:45,wind:20"},   // bộ âm thanh ngủ lần trước
+        {"sleepMin", "60"},             // tự tắt sau mấy phút (0 = tới sáng)
+        {"sleepVol", "35"},             // âm lượng loa trong chế độ ngủ (0 = giữ nguyên)
+        {"sleepDuck", "12"},            // trợ lý nói thì âm thanh ngủ còn mấy %
+        {"sleepLight", "fade"},         // đèn khi ngủ: fade = mờ dần rồi tắt | off | keep
+        {"sleepMine", ""},              // bộ trộn người dùng lưu: "tên|mã:mức,…" mỗi dòng một bộ
         {"alarmSound", "chime"},        // âm báo thức: chime | digital | bell | soft | custom (file tải lên)
         {"alarmVol", "70"},             // âm lượng khi báo thức / hết giờ / nhắc (0 = dùng âm lượng hiện tại)
         {"haUrl", ""},                  // http://IP-Home-Assistant:8123 — nói "bật đèn phòng khách"

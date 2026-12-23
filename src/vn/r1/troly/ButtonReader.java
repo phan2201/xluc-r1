@@ -38,7 +38,7 @@ final class ButtonReader {
         CountDownLatch l = learning;
         if (l != null) { learned = code; learning = null; l.countDown(); return; }
         if (isButton(code)) svc.buttonDown("nhân");
-        else if (strange.size() < 12 && strange.add(code)) L.i("Phím khác trên loa: mã quét " + code + " (nếu đây là nút trên đầu loa: Cài đặt → Nghe & nút bấm → Dạy loa nhận nút)");
+        else if (strange.size() < 12 && strange.add(code)) L.i("Phím khác trên loa: mã quét " + code + " (nếu đây là nút trên đầu loa: Cài đặt → Mic & nút trên loa → Dạy loa nhận nút)");
     }
 
     /** Lệnh bật KeyHelper tách khỏi phiên ADB (bỏ qua HUP như lúc cài bản mới). */

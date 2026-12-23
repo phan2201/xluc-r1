@@ -183,6 +183,33 @@ public final class WebServer {
                 s.close();
                 return;
             }
+            if (target.startsWith("/api/soundupload")) {             // thêm âm báo vào kho: file âm thanh / video hoặc zip nhiều file (?name=)
+                OutputStream o = s.getOutputStream();
+                JSONObject r;
+                java.io.File t = new java.io.File(svc.getFilesDir(), "sound-up" + System.nanoTime() + ".tmp");
+                try {
+                    if (len <= 0) throw new Exception("Chưa chọn file");
+                    if (len > 40 << 20) throw new Exception("File quá lớn (tối đa 40 MB)");
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(t);
+                    try { byte[] b = new byte[16384]; int g = 0; while (g < len) { int n = in.read(b, 0, Math.min(b.length, len - g)); if (n < 0) break; fo.write(b, 0, n); g += n; } } finally { fo.close(); }
+                    int q = target.indexOf("name=");
+                    String name = q < 0 ? "Âm thanh" : java.net.URLDecoder.decode(target.substring(q + 5).replaceAll("&.*$", ""), "UTF-8");
+                    r = ok().put("added", svc.speaker.sounds.add(name, t)).put("list", svc.speaker.sounds.json());
+                } catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", "Loa không nhận được file này: " + e.getMessage()); }
+                finally { t.delete(); }
+                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                o.flush();
+                s.close();
+                return;
+            }
+            if (target.startsWith("/api/soundfile")) {               // nghe thử một tiếng trong kho ngay trên điện thoại
+                OutputStream o = s.getOutputStream();
+                java.io.File f = svc.speaker.sounds.file(target.replaceAll("^.*[?&]id=([a-z0-9]*).*$", "$1"));
+                if (!f.exists()) write(o, 404, "text/plain", "Không có".getBytes("UTF-8")); else write(o, 200, "audio/wav", Sounds.read(new java.io.FileInputStream(f), 4 << 20));
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/api/bgmupload")) {               // trang gửi bản nhạc nền vừa tổng hợp (?id=chủ đề)
                 OutputStream o = s.getOutputStream();
                 JSONObject r;
@@ -287,8 +314,8 @@ public final class WebServer {
         java.util.Iterator<String> it = in.keys();
         while (it.hasNext()) {
             String k = it.next();
-            if (!(k.startsWith("led") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
-                    || k.equals("wakeSound") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
+            if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
+                    || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
                     || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui"))) return false;
         }
@@ -557,6 +584,60 @@ public final class WebServer {
                 new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(); } }, "alarm-test").start();
                 return ok().put("custom", svc.speaker.alarmFile().exists());
             }
+            case "sleep": {                                        // chế độ ngủ, âm thanh thư giãn
+                String act = in.optString("action");
+                if (act.equals("catalog")) return SleepMode.catalog();
+                if (act.equals("start") || act.equals("play")) {
+                    svc.bgm.stop();
+                    java.util.Map<String, Integer> m = Ambient.mix(in.optString("mix"));
+                    int min = in.has("min") ? in.optInt("min") : -1;
+                    if (act.equals("start")) svc.sleep.start(m, min); else { if (m.isEmpty()) throw new Exception("Chưa chọn âm thanh nào"); svc.sleep.play(m, min); }
+                } else if (act.equals("set")) svc.sleep.set(in.optString("id"), in.optInt("vol"));
+                else if (act.equals("timer")) svc.sleep.timer(in.optInt("min"));
+                else if (act.equals("stop")) svc.sleep.stop(2);
+                else if (act.equals("hush")) svc.sleep.hush(1.5);
+                Commands.ambientOn = svc.sleep.on();
+                return svc.sleep.json().put("ok", true);
+            }
+            case "notes": {                                        // lịch và ghi chú
+                String act = in.optString("action");
+                if (act.equals("save")) { Notes.Note n = svc.notes.put(Notes.Note.from(in.getJSONObject("note"))); return ok().put("id", n.id).put("message", Notes.confirm(n, System.currentTimeMillis(), svc.tz())); }
+                if (act.equals("delete")) { if (!svc.notes.delete(in.optInt("id"))) throw new Exception("Không còn ghi chú này"); return ok(); }
+                if (act.equals("read")) { int d = in.optInt("date"); svc.sayAsync(svc.notes.describe(d, d, System.currentTimeMillis(), svc.tz())); return ok(); }
+                int y = in.optInt("y"), mo = in.optInt("m");
+                if (y < 1900 || y > 2100 || mo < 1 || mo > 12) throw new Exception("Tháng không hợp lệ");
+                int first = Days.key(y, mo, 1), k0 = Days.plus(first, -Days.dow(Days.cal(first, svc.tz())), svc.tz());
+                org.json.JSONArray days = new org.json.JSONArray();
+                java.util.List<Notes.Note> all = svc.notes.all();
+                for (int i = 0, k = k0; i < 42; i++, k = Days.plus(k, 1, svc.tz())) {
+                    int[] l = Lunar.fromSolar(k % 100, k / 100 % 100, k / 10000);
+                    org.json.JSONArray ids = new org.json.JSONArray();
+                    for (Notes.Note n : all) if (n.on(k, svc.tz())) ids.put(n.id);
+                    days.put(new org.json.JSONArray().put(k).put(l[0]).put(l[1]).put(l[3]).put(ids));
+                }
+                org.json.JSONArray list = new org.json.JSONArray();
+                for (Notes.Note n : all) list.put(n.json());
+                return ok().put("today", Days.today(System.currentTimeMillis(), svc.tz())).put("days", days).put("notes", list);
+            }
+            case "sounds": {                                       // kho âm báo
+                String act = in.optString("action"), id = in.optString("id");
+                final Sounds so = svc.speaker.sounds;
+                if (act.equals("edit")) {
+                    so.edit(id, in);
+                    JSONObject u = new JSONObject();                 // gán tiếng đầu tiên cho lúc gọi / tạm biệt thì chuyển luôn sang dùng kho
+                    if (in.optBoolean("wake") && !svc.cfg.s("wakeSound").matches("lib|random")) u.put("wakeSound", "lib");
+                    if (in.optBoolean("bye") && !svc.cfg.s("endSound").matches("lib|random")) u.put("endSound", "lib");
+                    if (u.length() > 0) svc.cfg.update(u);
+                } else if (act.equals("end")) new Thread(new Runnable() { @Override public void run() { svc.speaker.endSound(); } }, "end-test").start();
+                else if (act.equals("alarm")) { final String m = id.isEmpty() ? svc.cfg.s("alarmSound") : id; svc.speaker.stop(); new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(m, null); } }, "alarm-test").start(); }
+                else if (act.equals("delete")) so.delete(id);
+                else if (act.equals("play")) {
+                    final String pid = id;
+                    if (Tones.make(pid) == null && !so.file(pid).exists()) throw new Exception("Không còn âm thanh này");
+                    new Thread(new Runnable() { @Override public void run() { try { svc.speaker.preview(pid, so.file(pid)); } catch (Throwable e) { L.i("Nghe thử: " + e); } } }, "preview").start();
+                }
+                return ok().put("list", so.json()).put("wakeSound", svc.cfg.s("wakeSound")).put("endSound", svc.cfg.s("endSound"));
+            }
             case "ledfx": return Lights.catalog();                  // danh sách hiệu ứng, dải màu, kiểu vành
             case "ledtest":
                 if ("retry".equals(in.optString("action"))) { svc.cfg.update(new JSONObject().put("ledPix", "auto")); svc.lights.retry(); }
@@ -646,8 +727,14 @@ public final class WebServer {
                     msg = svc.timerCommand(t);
                 } else if (act.equals("cancel")) {
                     if (!svc.timers.cancelId(in.optInt("id", -1))) throw new Exception("Không còn mục này");
-                } else if (act.equals("stop")) {
-                    svc.stopAll();
+                } else if (act.equals("alarm")) {                     // tạo / sửa báo thức bằng bảng chọn
+                    Timers.Entry e = svc.timers.saveAlarm(in.getJSONObject("alarm"), System.currentTimeMillis(), svc.tz());
+                    msg = "Báo thức " + Timers.speakTime(e.at, System.currentTimeMillis(), svc.tz()) + (e.days != 0 ? ", " + Days.maskText(e.days) : "") + ".";
+                } else if (act.equals("toggle")) svc.timers.toggle(in.optInt("id"), in.optBoolean("on"), System.currentTimeMillis(), svc.tz());
+                else if (act.equals("skip")) svc.timers.skip(in.optInt("id"), svc.tz());
+                else if (act.equals("snooze")) { if (!svc.snoozeNow(Math.max(1, in.optInt("min", svc.cfg.i("alarmSnooze"))))) throw new Exception("Không có báo thức nào đang kêu"); }
+                else if (act.equals("stop")) {
+                    if (svc.ringing) { svc.ringing = false; svc.speaker.stop(); } else svc.stopAll();
                 }
                 JSONObject r = ok().put("items", svc.timers.json(System.currentTimeMillis(), svc.tz()));
                 return msg != null ? r.put("message", msg) : r;

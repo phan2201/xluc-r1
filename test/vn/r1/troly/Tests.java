@@ -65,6 +65,9 @@ public class Tests {
                 + (x.label != null && !x.label.isEmpty() ? " [" + x.label + "]" : "") + (x.action != null && !x.action.isEmpty() ? " ->" + x.action : "");
     }
 
+    static String sl(String s) { SleepMode.Say x = SleepMode.parse(s, false); return x == null ? null : x.toString(); }
+    static String nt(String s) { Notes.Say x = Notes.parse(s, NOW, VN); return x == null ? null : x.op.equals("add") ? "add " + x.note.date + " " + x.note.time + " " + x.note.title + " " + x.note.repeat : x.op.equals("list") ? "list " + x.from + " " + x.to : x.op; }
+
     public static void main(String[] a) {
         // ---- Lệnh điều khiển: phải nhận
         eq("dừng", "STOP", cmd("Dừng"));
@@ -326,7 +329,7 @@ public class Tests {
         // ---- Đèn từng bóng
         try {
             LedArt.Ear ea = new LedArt.Ear();
-            ea.level = .62; ea.bass = .7; ea.mid = .45; ea.treb = .3; ea.beat = .8; ea.beatAge = .13; ea.beats = 7; ea.hour = 15.4;
+            ea.level = .62; ea.bass = .7; ea.mid = .45; ea.treb = .3; ea.beat = .8; ea.beatAge = .13; ea.beats = 7; ea.hour = 15.4; ea.dawn = .6;
             System.arraycopy(new double[]{.9, .7, .5, .6, .4, .3, .2, .1}, 0, ea.band, 0, 8);
             System.arraycopy(new double[]{.62, .5, .7, .3, .2, .6, .1, .4, .3, .2, .1, 0}, 0, ea.hist, 0, 12);
             double[][] gp = LedArt.colors("ff0000,ffe000,00ffa8,5a00ff");
@@ -754,7 +757,8 @@ public class Tests {
         eq("nhắc không có giờ: không nhận", null, tm("nhắc tôi uống thuốc"));
         // ---- Hủy / xem
         eq("hủy báo thức", "cancel alarm", tm("Hủy báo thức"));
-        eq("tắt báo thức", "cancel alarm", tm("tắt báo thức đi"));
+        eq("tắt báo thức = tắt tạm", "cancel alarm [off]", tm("tắt báo thức đi"));
+        eq("hủy báo thức = xóa", "cancel alarm", tm("hủy báo thức đi"));
         eq("hủy hẹn giờ", "cancel timer", tm("hủy hẹn giờ"));
         eq("hủy hẹn giờ tắt nhạc", "cancel sleep", tm("hủy hẹn giờ tắt nhạc"));
         eq("xóa lời nhắc", "cancel remind", tm("xóa hết lời nhắc"));
@@ -1148,6 +1152,150 @@ public class Tests {
             List<String[]> m = Wifi.merge(raw);
             eq("gộp mạng trùng tên, bỏ mạng ẩn, sóng mạnh trước", "A-50,B-60", m.get(0)[0] + m.get(0)[2] + "," + m.get(1)[0] + m.get(1)[2]);
         }
+
+        // ==================================================================== 2.18: đi ngủ, lịch, báo thức nâng cấp, kho âm thanh
+        eq("đi ngủ", "mode", sl("loa ơi, đi ngủ"));
+        eq("chế độ ngủ 30 phút", "mode 30p", sl("bật chế độ ngủ 30 phút"));
+        eq("ngủ kèm tiếng", "mode rain+thunder", sl("bật chế độ đi ngủ với tiếng mưa và tiếng sấm"));
+        eq("đi ngủ sau 30 phút vẫn là hẹn giờ tắt nhạc", null, sl("đi ngủ sau 30 phút"));
+        eq("bật nhiều tiếng", "on rain+thunder", sl("bật mưa và sấm"));
+        eq("bếp củi", "on fire", sl("bật tiếng bếp củi"));
+        eq("gió bão", "on storm", sl("mở tiếng gió bão"));
+        eq("ồn trắng", "on white", sl("bật tiếng ồn trắng"));
+        eq("tới sáng", "on waves 0p", sl("nghe tiếng sóng biển đến sáng"));
+        eq("tắt một tiếng", "off thunder", sl("tắt tiếng sấm"));
+        eq("giảm tiếng sấm", "down thunder", sl("giảm tiếng sấm xuống"));
+        eq("thoát", "exit", sl("tắt chế độ ngủ"));
+        eq("dậy rồi", "exit", sl("tôi dậy rồi"));
+        eq("bật quạt là thiết bị trong nhà", null, sl("bật quạt"));
+        eq("mở nhạc mưa là tìm nhạc", null, sl("mở nhạc tiếng mưa"));
+        eq("hỏi mưa là thời tiết", "WEATHER", cmd("hôm nay có mưa không").replaceAll("[^A-Z].*", ""));
+        eq("tiếng Anh là gì", null, sl("tiếng anh là gì"));
+        eq("đang phát: tắt mưa", "off rain", SleepMode.parse("tắt mưa đi", true).toString());
+        eq("đang phát: tắt hết", "stop", SleepMode.parse("tắt hết", true).toString());
+        eq("chưa phát: tắt mưa không hiểu nhầm", null, sl("tắt mưa đi"));
+        eq("nhường trợ lý", "0.12", String.format(java.util.Locale.US, "%.2f", SleepMode.master(true, .12, 0, 0, false)));
+        eq("2 phút cuối nhỏ dần", true, SleepMode.master(false, .12, 60000, 0, false) < .5 && SleepMode.master(false, .12, 130000, 0, false) == 1);
+        for (String x : Ambient.SOUNDS) {                                       // mọi tiếng: có tiếng, không vỡ, không NaN
+            String id = x.split("\\|")[0];
+            Ambient.Mix m = new Ambient.Mix(); m.set(id, 100);
+            short[] b = new short[Ambient.RATE]; int peak = 0, clip = 0;
+            for (int k = 0; k < 12; k++) { m.fill(b, b.length); for (short v : b) { int q = Math.abs((int) v); peak = Math.max(peak, q); if (q >= 32767) clip++; } }
+            if (peak < 500 || clip > 20) eq("âm thanh " + id, "ổn", "đỉnh " + peak + ", vỡ " + clip); else pass++;
+        }
+        { Ambient.Mix m = new Ambient.Mix(); for (String x : Ambient.SOUNDS) m.set(x.split("\\|")[0], 100);
+          short[] b = new short[Ambient.RATE]; int clip = 0; for (int k = 0; k < 4; k++) { m.fill(b, b.length); for (short v : b) if (Math.abs((int) v) >= 32767) clip++; }
+          eq("bật cả 24 tiếng không vỡ", true, clip < 40); }
+        for (String p : Ambient.PRESETS) for (String k : Ambient.mix(p.split("\\|")[2]).keySet()) if (Ambient.sound(k) == null) eq("bộ trộn " + p, "có", "không"); else pass++;
+        for (String id : "ding rise water scifi harp marimba harpdown fall drop bow birdsong morning marimbas rooster radar".split(" ")) {
+            short[] w = Tones.make(id); int peak = 0; for (short v : w) peak = Math.max(peak, Math.abs((int) v));
+            if (peak < 3000 || peak > 32767) eq("âm báo " + id, "ổn", "đỉnh " + peak); else pass++;
+        }
+        eq("âm báo lạ", null, Tones.make("lib"));
+        // ---- báo thức theo thứ / ngày. NOW = thứ hai 21/12/2026 15:00
+        eq("báo thức ngày cụ thể (từng bị hiểu là ngày mai)", "add alarm 30/12 06:00", tmAt("đặt báo thức 6 giờ sáng ngày 30 tháng 12"));
+        eq("mùng 1 tết", "add alarm 06/02 06:00", tmAt("báo thức 6 giờ sáng mùng 1 tết"));
+        eq("thứ hai đến thứ sáu", 31, Timers.parse("báo thức 6 giờ rưỡi từ thứ hai đến thứ sáu", NOW, VN).days);
+        eq("lần đầu là sáng mai", "add alarm 22/12 06:30", tmAt("báo thức 6 giờ rưỡi từ thứ hai đến thứ sáu"));
+        eq("cuối tuần", 96, Timers.parse("báo thức 8 giờ sáng cuối tuần", NOW, VN).days);
+        eq("cuối tuần: thứ bảy", "add alarm 26/12 08:00", tmAt("báo thức 8 giờ sáng cuối tuần"));
+        eq("hằng ngày trừ chủ nhật", 63, Timers.parse("báo thức 6 giờ sáng hằng ngày trừ chủ nhật", NOW, VN).days);
+        eq("chủ nhật một lần", "add alarm 27/12 05:00", tmAt("báo thức 5 giờ sáng chủ nhật"));
+        eq("ngày mai nói trước giờ", "add remind 22/12 15:00 [đi đón con]", tmAt("nhắc tôi ngày mai lúc 3 giờ chiều đi đón con"));
+        eq("chiều mai", "add remind 22/12 15:00 [đi đón con]", tmAt("nhắc tôi chiều mai 3 giờ đi đón con"));
+        eq("tên Mai không phải ngày mai", "add remind 22/12 09:00 [gọi cho mai]", tmAt("nhắc tôi gọi cho mai lúc 9 giờ sáng"));
+        eq("xác nhận không lỗi khi không có nhạc", "Đã đặt báo thức 6 giờ sáng mai.", Timers.confirm(Timers.parse("báo thức 6 giờ sáng", NOW, VN), NOW, VN));
+        eq("bật lại báo thức", "on alarm", tm("bật lại báo thức"));
+        eq("mai không cần báo thức", "skip alarm", tm("mai không cần báo thức"));
+        eq("bật báo thức 6 giờ là đặt mới", "add alarm 22/12 06:00", tmAt("bật báo thức 6 giờ sáng"));
+        eq("tắt chuông không đụng báo thức", "cancel alarm [ring]", tm("tắt chuông"));
+        eq("báo lại", "TIMER", cmd("báo lại sau 10 phút").replaceAll("[^A-Z].*", ""));
+        eq("ngủ thêm", "TIMER", cmd("cho tôi ngủ thêm 5 phút nữa").replaceAll("[^A-Z].*", ""));
+        try {
+            java.io.File dir = java.nio.file.Files.createTempDirectory("xl218").toFile(), tf = new java.io.File(dir, "t.json");
+            Timers t = new Timers(tf);
+            org.json.JSONObject in = new org.json.JSONObject().put("hm", 390).put("days", 31).put("label", "Đi làm").put("opt", new org.json.JSONObject().put("sound", "rooster").put("vol", 60));
+            Timers.Entry e = t.saveAlarm(in, NOW, VN);
+            eq("lưu báo thức", vnTime(22, 6, 30), e.at);
+            in.put("id", e.id).put("hm", 420);
+            eq("sửa giữ nguyên mã", e.id, t.saveAlarm(in, NOW, VN).id);
+            eq("sửa không nhân đôi", 1, t.all().size());
+            t = new Timers(tf);
+            eq("đọc lại từ file", "rooster 31 " + vnTime(22, 7, 0), t.all().get(0).opt.optString("sound") + " " + t.all().get(0).days + " " + t.all().get(0).at);
+            t.skip(e.id, VN);
+            eq("bỏ qua một lần", vnTime(23, 7, 0), t.nextAlarm().at);
+            t.toggle(e.id, false, NOW, VN);
+            eq("tắt thì không còn báo thức kế", null, t.nextAlarm());
+            eq("tắt rồi thì không kêu", 0, t.due(vnTime(23, 7, 1), VN).size());
+            eq("đọc danh sách khi đều tắt", "Các báo thức đều đang tắt.", t.describe(NOW, VN));
+            eq("bật lại", 1, t.alarmsOn(true, vnTime(25, 12, 0), VN));
+            eq("bật lại sau khi lỡ: thứ hai kế tiếp", vnTime(28, 7, 0), t.nextAlarm().at);
+            java.util.List<Timers.Entry> du = t.due(vnTime(28, 7, 0) + 500, VN);
+            eq("thứ hai kêu", 1, du.size());
+            eq("rồi dời sang thứ ba", vnTime(29, 7, 0), t.nextAlarm().at);
+            Timers.Entry sn = t.snooze(du.get(0), 5, vnTime(28, 7, 1));
+            eq("báo lại 5 phút, giữ âm riêng", vnTime(28, 7, 6) + " 1 rooster", sn.at + " " + sn.opt.optInt("count") + " " + sn.opt.optString("sound"));
+            eq("báo lại không đổi báo thức gốc", 0, du.get(0).opt.optInt("count"));
+            eq("tắt hết thì bỏ luôn lần báo lại", 2, t.alarmsOn(false, vnTime(28, 7, 2), VN));
+            eq("còn đúng báo thức gốc", 1, t.all().size());
+            String er = ""; try { t.saveAlarm(new org.json.JSONObject().put("hm", 60).put("date", 20261220), NOW, VN); } catch (Exception x) { er = x.getMessage(); }
+            eq("ngày đã qua", "Ngày giờ này đã qua", er);
+            java.nio.file.Files.write(tf.toPath(), ("[{\"id\":5,\"kind\":\"alarm\",\"at\":" + vnTime(22, 6, 0) + ",\"daily\":true,\"label\":\"\",\"action\":\"VOV1\",\"dur\":0}]").getBytes("UTF-8"));
+            Timers.Entry o = new Timers(tf).all().get(0);
+            eq("file bản 2.17 vẫn đọc được", "127 true VOV1", o.days + " " + o.on + " " + o.action);
+            // ---- lịch
+            eq("ghi lịch", "add 20261226 480 Họp phụ huynh ", nt("ghi vào lịch họp phụ huynh 8 giờ sáng thứ bảy"));
+            eq("nhắc theo thứ", "add 20261228 540 Họp ", nt("nhắc tôi họp lúc 9 giờ sáng thứ hai tuần sau"));
+            eq("hằng tháng", "add 20270110 -1 Đóng tiền điện monthly", nt("nhắc tôi đóng tiền điện ngày 10 hằng tháng"));
+            eq("giỗ âm lịch", "lyearly", nt("nhắc tôi giỗ ông nội ngày 12 tháng 3 âm lịch hằng năm").replaceAll(".* ", ""));
+            eq("nhắc trước", "[1440, 0]", Notes.parse("nhắc tôi trước 1 ngày sinh nhật bố ngày 3 tháng 2", NOW, VN).note.before.toString());
+            eq("hỏi ngày mai", "list 20261222 20261222", nt("ngày mai có lịch gì không"));
+            eq("hỏi tuần này", "list 20261221 20261227", nt("tuần này có việc gì"));
+            eq("lịch bóng đá không phải lịch của mình", null, nt("lịch thi đấu bóng đá hôm nay"));
+            eq("lịch sử", null, nt("lịch sử việt nam là gì"));
+            eq("âm lịch hôm nay", null, nt("hôm nay ngày bao nhiêu âm lịch"));
+            java.io.File nf = new java.io.File(dir, "n.json");
+            Notes ns = new Notes(nf);
+            Notes.Note a1 = ns.put(Notes.Note.from(new org.json.JSONObject().put("date", 20261221).put("time", 960).put("title", "Họp").put("before", new org.json.JSONArray("[0,30]"))));
+            ns.put(Notes.Note.from(new org.json.JSONObject().put("date", 20261222).put("title", "Sinh nhật mẹ").put("repeat", "yearly")));
+            ns.put(Notes.Note.from(new org.json.JSONObject().put("date", 20261221).put("time", 960).put("title", "Im lặng").put("remind", false)));
+            int hits = 0; StringBuilder hs = new StringBuilder();
+            for (long now = NOW; now < NOW + 20 * 3600000L; now += 5000) for (Notes.Hit h : ns.due(now, 480, VN)) { hits++; hs.append(h.note.title).append('@').append((now - NOW) / 60000).append(' '); }
+            eq("nhắc đúng một lần mỗi mốc", "Họp@30 Họp@60 Sinh nhật mẹ@1020 ", hs.toString());
+            eq("năm sau vẫn có", true, ns.on(20271222, VN).size() == 1 && ns.on(20271221, VN).isEmpty());
+            eq("mở lại file", 3, new Notes(nf).all().size());
+            eq("đọc lịch", true, ns.describe(20261221, 20261222, NOW, VN).contains("4 giờ chiều Họp") && ns.describe(20261221, 20261222, NOW, VN).contains("Sinh nhật mẹ"));
+            eq("xóa theo tên", "Họp", ns.deleteLike("họp"));
+            for (String bad : new String[]{"{\"date\":20261340,\"title\":\"x\"}", "{\"date\":20261222,\"title\":\" \"}", "{\"date\":20261222,\"time\":2000,\"title\":\"x\"}"}) {
+                boolean threw = false; try { Notes.Note.from(new org.json.JSONObject(bad)); } catch (Exception x) { threw = true; } eq("ghi chú sai bị từ chối", true, threw); }
+            // ngày 31 / 29 tháng 2: tháng không có thì bỏ, không nhảy sang ngày khác
+            Notes.Note m31 = Notes.Note.from(new org.json.JSONObject().put("date", 20261231).put("title", "x").put("repeat", "monthly"));
+            eq("ngày 31 hằng tháng", "true false", m31.on(20270131, VN) + " " + m31.on(20270301, VN));
+            // ---- kho âm thanh: file lẻ, zip, gán vai trò, chọn ngẫu nhiên không lặp
+            java.io.File sd = new java.io.File(dir, "s");
+            Sounds so = new Sounds(sd, new Sounds.Codec() { @Override public byte[] clip(java.io.File f) throws Exception { byte[] b = java.nio.file.Files.readAllBytes(f.toPath()); if (b.length < 5) throw new Exception("hỏng"); return Mic.wav(new byte[22050], 22050); } });
+            java.io.File up = new java.io.File(dir, "u"); java.nio.file.Files.write(up.toPath(), "một file mp3".getBytes("UTF-8"));
+            eq("thêm một file", 1, so.add("Tuturu.mp3", up));
+            java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(up));
+            for (String n : new String[]{"a/01 Ara.mp3", "../Bai bai.wav", "doc.txt", "hong.mp3"}) { z.putNextEntry(new java.util.zip.ZipEntry(n)); z.write(n.startsWith("hong") ? new byte[]{1} : new byte[50]); z.closeEntry(); }
+            z.close();
+            eq("zip: lấy 2 tiếng, bỏ file lạ và file hỏng", 2, so.add("goi.zip", up));
+            eq("chưa gán thì không phát gì", null, so.pick("wake"));
+            String i0 = so.json().getJSONObject(0).getString("id"), i1 = so.json().getJSONObject(1).getString("id");
+            so.edit(i0, new org.json.JSONObject().put("wake", true)); so.edit(i1, new org.json.JSONObject().put("wake", true).put("bye", true));
+            java.io.File pk1 = so.pick("wake"), pk2 = so.pick("wake"), pk3 = so.pick("wake");
+            eq("hai tiếng thì xen kẽ", true, !pk1.equals(pk2) && !pk2.equals(pk3));
+            eq("mở lại vẫn nhớ", 2, new Sounds(sd, null).count("wake"));
+            eq("mã lạ không thoát khỏi thư mục", true, so.file("../../x").getParentFile().equals(sd));
+            // ngẫu nhiên: đủ mặt mọi tiếng đang chọn, không lặp liền nhau, tiếng bỏ chọn không ra
+            java.util.Set<String> got = new java.util.TreeSet<>(); String la = ""; boolean rep = false;
+            for (int k = 0; k < 400; k++) { String c = Speaker.random(Speaker.WAKES, "bakayaro,water", so.ids("wake"), la); rep |= c.equals(la); la = c; got.add(c.startsWith("lib:") ? "lib" : c); }
+            eq("ngẫu nhiên", "[ding, harp, lib, marimba, rise, scifi] false", got + " " + rep);
+            eq("bỏ chọn hết thì lấy hết", true, java.util.Arrays.asList(Speaker.BYES).contains(Speaker.random(Speaker.BYES, "chime,harpdown,fall,drop,bow", new java.util.ArrayList<String>(), "")));
+            eq("chỉ còn một tiếng thì phát lại được", "ding", Speaker.random(new String[]{"ding"}, "", new java.util.ArrayList<String>(), "ding"));
+            for (String k : Speaker.WAKES) if (!k.equals("bakayaro") && Tones.make(k) == null) eq("tiếng gọi " + k, "có", "không"); else pass++;
+            so.delete(i0); eq("xóa", 2, so.json().length());
+        } catch (Exception x) { x.printStackTrace(System.out); eq("2.18 không ném lỗi", "ổn", x.toString()); }
 
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);

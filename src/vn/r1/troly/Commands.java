@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, VOLUME_GET, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST, SEARCH }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, VOLUME_GET, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST, SEARCH, AMBIENT, CAL }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
@@ -349,10 +349,19 @@ public final class Commands {
     private static int words(String n) { return n.isEmpty() ? 0 : n.split(" ").length; }
 
     /** null nếu không phải lệnh điều khiển. */
+    /** Đang phát âm thanh ngủ: nói tắt được ("tắt mưa", "sấm to hơn") không cần chữ "tiếng". */
+    static volatile boolean ambientOn = false;
+    /** "báo lại sau 10 phút", "ngủ thêm 5 phút nữa": hoãn báo thức đang kêu. */
+    static final Pattern SNOOZE = Pattern.compile("^" + POLITE + "(?:báo lại|kêu lại|gọi lại|hoãn(?: báo thức| lại)?|(?:cho (?:tôi|mình|em|con) )?ngủ thêm|(?:tôi |mình |em )?muốn ngủ thêm)(?: (?:sau|khoảng|thêm))?(?: (\\d{1,2}) phút| một chút| chút| tí| một tí)?(?: nữa)?(?: (?:đi|nhé|nha))*$");
+
     public static Cmd parse(String text) {
         if (text == null) return null;
         String n = norm(text).replaceFirst("^(?:(?:loa ơi|ơi loa|này|ê|alo|ok) )+", "");
         if (n.isEmpty()) return null;
+        if (SNOOZE.matcher(Timers.prep(text)).matches()) return new Cmd(Type.TIMER, 1, text);
+        SleepMode.Say am = SleepMode.parse(text, ambientOn);
+        if (am != null) return new Cmd(Type.AMBIENT, 0, text);
+        if (Notes.parse(text, System.currentTimeMillis(), java.util.TimeZone.getDefault()) != null) return new Cmd(Type.CAL, 0, text);
         if (Timers.parse(text, System.currentTimeMillis(), java.util.TimeZone.getDefault()) != null) return new Cmd(Type.TIMER, 0, text);
         if (FAV_ADD.matcher(n).matches()) return new Cmd(Type.FAV, 0);
         if (FAV_DEL.matcher(n).matches()) return new Cmd(Type.FAV, 1);

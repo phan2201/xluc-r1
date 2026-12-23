@@ -1,9 +1,22 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.17.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.18.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.18 — đi ngủ, lịch, báo thức mới, cài đặt gọn lại
+
+- **Thẻ Đi ngủ**: 24 âm thanh thư giãn (mưa, mưa mái tôn, sấm, gió, gió bão, bếp củi, sóng biển, suối, dế, ếch, chim, ồn trắng / hồng / nâu, quạt, tàu hỏa, mèo gừ, nhịp tim, chuông xoay, hộp nhạc ru ngủ…),
+  trộn nhiều tiếng cùng lúc và chỉnh to nhỏ riêng, 13 bộ có sẵn, lưu được bộ của mình. Mọi âm thanh do app tự tổng hợp ngay trên loa: không cần mạng, không lặp đoạn.
+- **Vào chế độ ngủ bằng giọng nói**: “loa ơi, đi ngủ”, “chế độ ngủ 30 phút”, “bật tiếng mưa và tiếng sấm”, “tắt tiếng sấm”, “tiếng mưa nhỏ lại”, “chỉ để tiếng sóng biển”, “tắt hết âm thanh”, “tôi dậy rồi”.
+  Đèn mờ dần như ánh nến rồi tắt, loa nhỏ tiếng lại. Gọi trợ lý lúc nào cũng được: âm thanh tự nhỏ xuống nhường lời, nói xong to lại từ từ.
+- **Báo thức**: chọn thứ trong tuần hoặc ngày cụ thể, bật / tắt từng cái, tên, 10 kiểu chuông + tiếng riêng, âm lượng riêng, mở nhạc / đài; chuông to dần, **đèn bình minh** sáng dần trước giờ kêu, **báo lại** (nói “báo lại sau 10 phút”, bấm trên trang hoặc nút trên loa), không ai tắt thì tự báo lại 2 lần, tắt xong đọc ngày, thời tiết, lịch hôm nay.
+  Nói: “báo thức 6 giờ rưỡi từ thứ hai đến thứ sáu”, “mai không cần báo thức”, “tắt báo thức” (tắt tạm), “bật lại báo thức”, “hủy báo thức” (xóa).
+- **Thẻ Lịch**: lịch tháng có âm lịch và ngày lễ, chạm vào ngày để thêm ghi chú (giờ, màu, lặp lại theo ngày / tuần / tháng / năm, cả theo âm lịch), chọn loa nhắc đúng giờ và nhắc trước.
+  Nói: “ghi vào lịch họp phụ huynh 8 giờ sáng thứ bảy”, “ngày mai có lịch gì”.
+- **Cài đặt làm lại** như trên điện thoại: danh sách mục, bấm vào mở từng trang; thứ ít dùng nằm trong “Nâng cao”; tìm kiếm ra đúng ô cần chỉnh. Nhật ký chuyển vào Cài đặt.
+- **Kho âm thanh** (Cài đặt → Âm báo & giọng đọc): tải lên nhiều tiếng hoặc một file zip, gán từng tiếng cho lúc **gọi** hoặc lúc **tạm biệt**. Chọn “Ngẫu nhiên” thì mỗi lần gọi loa phát một tiếng khác nhau, tự chọn được tiếng nào tham gia. Thêm 6 tiếng gọi và 4 tiếng tạm biệt có sẵn.
 
 ### Bản 2.17 — đèn dải màu thật, từng bóng một
 

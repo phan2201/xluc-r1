@@ -154,6 +154,7 @@ final class LedArt {
         double level, bass, mid, treb, beat, beatAge = 9;      // 0..1; beat tắt dần sau mỗi nhịp trống
         int beats;
         final double[] band = new double[8], hist = new double[12];   // phổ thấp → cao; mức vừa qua (0 = mới nhất)
+        double dawn;                                           // bình minh: 0 = tối, 1 = sáng hẳn
         double hour;                                           // giờ dạng thập phân (đồng hồ kim)
     }
 
@@ -266,6 +267,7 @@ final class LedArt {
             }
             case "police": { x = fr(T * .9); boolean l = x < .5; double q = fr(x * 2) * 3; v = q < 2 && fr(q) < .55 ? 1 : .05; return mul(at(p, l == u < .5 ? (l ? .1 : .6) : 0), l == u < .5 ? v : 0); }
             case "strobe": x = fr(T * 2.2); return mul(at(p, u * .5 + Math.floor(T * 2.2) * .17), x < .22 ? 1 : .03);
+            case "dawn": { x = a.dawn; o = x < .5 ? mix(new double[]{1, .12, 0}, new double[]{1, .5, .08}, x * 2) : mix(new double[]{1, .5, .08}, new double[]{1, .86, .6}, x * 2 - 1); return mul(o, (.04 + .96 * Math.pow(x, 1.5)) * (.9 + .1 * sn(u - T * .05))); }
             case "static": return at(p, u * k);
             case "solid": return p[0].clone();
             // ---- theo nhạc
@@ -303,6 +305,7 @@ final class LedArt {
             case "heart": return .03 + .97 * pulse(T);
             case "beatless": return Math.pow(1 - fr(T * .55), 5) * .8;
             case "strobe": return fr(T * 2.2) < .22 ? 1 : 0;
+            case "dawn": return cl(a.dawn * 1.5 - .5) * (.8 + .2 * sn(u - T * .08));
             case "clock": { double m = fr(a.hour), h = fr(a.hour / 12); return Math.max(Math.max(cl(1 - ring(u, h) * RIM), .55 * cl(1 - ring(u, m) * RIM)), j % 6 == 0 ? .06 : 0); }
             case "vu": return cl((a.level * 1.1 - ring(u, 0) * 2) / .1);
             case "beat": return .03 + .97 * a.beat;

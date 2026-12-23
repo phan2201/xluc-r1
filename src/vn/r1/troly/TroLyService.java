@@ -117,6 +117,7 @@ public class TroLyService extends Service {
         cfg = new Cfg(this);
         L.persist(new java.io.File(getFilesDir(), "errors.txt"));
         timers = new Timers(new java.io.File(getFilesDir(), "timers.json"));
+        notes = new Notes(new java.io.File(getFilesDir(), "notes.json"));
         favs = new Favorites(new java.io.File(getFilesDir(), "favorites.json"));
         weather = new Weather(cfg);
         updater = new Updater(this, cfg);
@@ -134,8 +135,14 @@ public class TroLyService extends Service {
         claude = new Claude(cfg, new java.io.File(getFilesDir(), "claude-usage.json"));
         oa = new OpenAiChat(cfg);
         speaker = new Speaker(this, cfg);
+        speaker.sounds = new Sounds(new java.io.File(getFilesDir(), "sounds"), new Sounds.Codec() { @Override public byte[] clip(java.io.File f) throws Exception { return speaker.clipWav(f); } });
         music = new Music(cfg);
         player = new Player(music);
+        sleep = new SleepMode(cfg, new SleepMode.Env() {
+            @Override public boolean busy() { return isBusy() || ringing; }
+            @Override public int volume() { return getVolume(); }
+            @Override public void setVolume(int pct) { TroLyService.this.setVolume(pct); }
+        });
         bgm = new Bgm(new java.io.File(getFilesDir(), "bgm"), new Bgm.Env() {
             @Override public boolean busy() { return isBusy() || ringing; }
             @Override public boolean musicOn() { return !player.title().isEmpty() && !player.isPaused(); }
@@ -222,10 +229,11 @@ public class TroLyService extends Service {
                         L.i("Bỏ qua bản " + i.versionName + ": lần trước bản này lỗi, loa đã quay về bản cũ (cài tay vẫn được)");
                     } else if (updater.hasNewer() && !(otaTriedCode == i.versionCode && otaTries >= 3)) {
                         L.i("Có bản mới " + i.versionName + ": đợi loa rảnh để tự cập nhật");
-                        while (running && (isBusy() || player.isPlaying())) Thread.sleep(30000);
+                        while (running && (isBusy() || player.isPlaying() || sleep.on() || sleep.mode() || alarmSoon())) Thread.sleep(30000);
                         if (otaTriedCode != i.versionCode) { otaTriedCode = i.versionCode; otaTries = 0; }
                         otaTries++;
-                        sayAsync("Đang cập nhật phần mềm lên bản " + i.versionName + ". Loa sẽ khởi động lại.");
+                        int hour = java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY);
+                        if (hour >= 7 && hour < 22) sayAsync("Đang cập nhật phần mềm lên bản " + i.versionName + ". Loa sẽ khởi động lại.");   // đêm thì làm lặng lẽ
                         Thread.sleep(7000);
                         updater.installLatest();
                     }
@@ -251,6 +259,7 @@ public class TroLyService extends Service {
         if (mcLock != null && mcLock.isHeld()) mcLock.release();
         player.stop();
         bgm.stop();
+        sleep.stop(0);
         speaker.stop();
         if (wl.isHeld()) wl.release();
         if (wifiLock.isHeld()) wifiLock.release();
@@ -280,6 +289,8 @@ public class TroLyService extends Service {
     };
     final OtherApps others = new OtherApps(shell);
     final Device device = new Device();
+    SleepMode sleep;                                        // chế độ đi ngủ + âm thanh thư giãn
+    Notes notes;                                            // lịch, ghi chú, nhắc việc theo ngày
     Bgm bgm;                                                // nhạc nền trên loa
 
     void rebootDevice() throws Exception {
@@ -365,7 +376,21 @@ public class TroLyService extends Service {
             count = presses;
         }
         if (lights != null) lights.press();
-        if (ringing) { L.i("Nút trên loa: tắt chuông"); stopAll(); return; }
+        if (ringAlarm() && "snooze".equals(cfg.s("alarmBtn"))) { L.i("Nút trên loa: báo lại sau"); snoozeNow(Math.max(1, cfg.i("alarmSnooze"))); return; }
+        if (ringing) { L.i("Nút trên loa: tắt chuông"); ringOffAt = now; ringing = false; speaker.stop(); return; }
+        if (now - ringOffAt < 1500) return;                              // nhấn dồn lúc tắt chuông: đừng mở trò chuyện
+        if (now - snoozedAt < 2500) {                                    // vừa báo lại mà nhấn thêm lần nữa: tắt hẳn
+            synchronized (ringLock) {
+                snoozeAsk = 0;
+                snoozedAt = 0;
+                if (snoozed != null) timers.cancelId(snoozed.id);
+                snoozed = null;
+            }
+            ringOffAt = now;
+            L.i("Nút trên loa: tắt hẳn báo thức");
+            sayAsync("Đã tắt báo thức.");
+            return;
+        }
         if (count > 3) return;
         new Thread(new Runnable() { @Override public void run() {
             if (count == 3) { toggleBluetooth(); return; }
@@ -824,7 +849,7 @@ public class TroLyService extends Service {
     /** Có app khác (ví dụ AI BOX) đang phát nhạc trên loa trong khi XLUC R1 không phát gì. */
     boolean otherAppPlaying() {
         try {
-            return am.isMusicActive() && bgm.playing().isEmpty() && !player.isPlaying() && !player.isPaused() && "sẵn sàng".equals(state)
+            return am.isMusicActive() && bgm.playing().isEmpty() && !sleep.on() && !player.isPlaying() && !player.isPaused() && "sẵn sàng".equals(state)
                     && !xiaozhi.isActive();
         } catch (Throwable e) { return false; }
     }
@@ -892,6 +917,7 @@ public class TroLyService extends Service {
             cfg.update(u);
         } catch (Exception e) { return null; }
         led.forget();
+        if (!what.equals("off")) sleep.light = true;               // đang ngủ mà gọi bật đèn: cho đèn sáng
         return msg;
     }
 
@@ -908,8 +934,13 @@ public class TroLyService extends Service {
         L.i("Lệnh trên loa: " + c);
         switch (c.type) {
             case STOP:
-                if (ringing) { ringing = false; speaker.stop(); return "Đã tắt."; }
-                player.stop(); bgm.stop(); return "Đã dừng.";
+                if (ringing) { ringing = false; speaker.stop(); return ""; }
+                boolean onlyMusic = player.isPlaying() && text.toLowerCase(java.util.Locale.ROOT).contains("nhạc");
+                player.stop(); bgm.stop();
+                if (sleep.on() && !onlyMusic) { sleep.hush(1.5); Commands.ambientOn = false; }      // đang ngủ: im tiếng, đèn vẫn tắt
+                return "Đã dừng.";
+            case AMBIENT: return sleepCommand(text);
+            case CAL: return calendarCommand(text);
             case TIMER: return timerCommand(text);
             case SEARCH: {
                 if (!isXiaozhiMode()) return null;                 // Claude / AI miễn phí tự tìm trên mạng
@@ -1001,6 +1032,8 @@ public class TroLyService extends Service {
     /** Lệnh thiết bị trong nhà gửi Home Assistant; null nếu không phải / HA không hiểu. */
     String tryHome(String text) {
         if (!ha.voiceEnabled() || !HomeAssistant.homeLike(text)) return null;
+        Commands.Cmd own = Commands.parse(text);                // "bật tiếng quạt", "tắt báo thức": việc của loa, không phải thiết bị trong nhà
+        if (own != null && (own.type == Commands.Type.AMBIENT || own.type == Commands.Type.CAL || own.type == Commands.Type.TIMER)) return null;
         String a = ha.process(text);
         if (a != null) L.i("Home Assistant: " + a);
         return a;
@@ -1283,19 +1316,43 @@ public class TroLyService extends Service {
 
     String timerCommand(String text) {
         long now = System.currentTimeMillis();
+        java.util.regex.Matcher sn = Commands.SNOOZE.matcher(Timers.prep(text));
+        if (sn.matches()) {
+            int m = sn.group(1) != null ? Math.max(1, Integer.parseInt(sn.group(1))) : Math.max(1, cfg.i("alarmSnooze"));
+            if (snoozeNow(m)) return "Được, " + m + " phút nữa mình gọi lại.";
+            if (lastAlarm != null && now - lastAlarmAt < 10 * 60000L) {                 // vừa tắt xong mà muốn ngủ thêm
+                try { timers.snooze(lastAlarm, m, now); return "Được, " + m + " phút nữa mình gọi lại."; } catch (Exception e) { return e.getMessage() + "."; }
+            }
+            return "Không có báo thức nào đang kêu.";
+        }
         Timers.Spec sp = Timers.parse(text, now, tz());
         if (sp == null) return null;
         switch (sp.op) {
             case "cancel": {
                 boolean wasRinging = ringing && (Timers.ALARM.equals(sp.kind) || Timers.TIMER.equals(sp.kind) || Timers.REMIND.equals(sp.kind));
-                if (wasRinging) { ringing = false; speaker.stop(); }
+                if (wasRinging) { ringing = false; speaker.stop(); return "Đã tắt chuông."; }        // chỉ tắt lần đang kêu, không xóa các báo thức khác
+                if ("ring".equals(sp.label)) return "Không có chuông nào đang kêu.";
+                if (Timers.ALARM.equals(sp.kind) && "off".equals(sp.label)) {
+                    int k = timers.alarmsOn(false, now, tz());
+                    return k == 0 ? "Không có báo thức nào đang bật." : "Đã tắt " + (k > 1 ? k + " " : "") + "báo thức. Muốn bật lại thì nói: bật lại báo thức.";
+                }
                 int n = timers.cancel(sp.kind);
-                if (n == 0 && wasRinging) return "Đã tắt chuông.";
                 String what = Timers.ALARM.equals(sp.kind) ? "báo thức" : Timers.REMIND.equals(sp.kind) ? "lời nhắc"
                         : Timers.SLEEP.equals(sp.kind) ? "hẹn giờ tắt nhạc" : "hẹn giờ";
                 return n == 0 ? "Không có " + what + " nào." : "Đã hủy " + (n > 1 ? n + " " : "") + what + ".";
             }
             case "list": return timers.describe(now, tz());
+            case "on": {
+                int k = timers.alarmsOn(true, now, tz());
+                return k == 0 ? "Không có báo thức nào đang tắt." : "Đã bật lại. " + timers.describe(now, tz());
+            }
+            case "skip": {
+                Timers.Entry e = timers.nextAlarm();
+                if (e == null) return "Không có báo thức nào.";
+                String when = Timers.speakTime(e.at, now, tz());
+                try { if (e.days != 0) timers.skip(e.id, tz()); else timers.toggle(e.id, false, now, tz()); } catch (Exception x) { return x.getMessage() + "."; }
+                return "Đã bỏ qua báo thức " + when + ".";
+            }
             default:
                 try { timers.add(sp); } catch (Exception e) { return String.valueOf(e.getMessage()) + "."; }
                 L.i("Đã đặt: " + sp);
@@ -1311,9 +1368,20 @@ public class TroLyService extends Service {
                 Thread.sleep(1000);
                 tick++;
                 for (Timers.Entry e : timers.due(System.currentTimeMillis(), tz())) fire(e);
+                if (tick % 5 == 0) {
+                    StringBuilder say = new StringBuilder();
+                    for (Notes.Hit h : notes.due(System.currentTimeMillis(), cfg.i("noteTime"), tz())) {
+                        L.i("Nhắc lịch: " + h.note.title);
+                        String m = Notes.speak(h, System.currentTimeMillis(), tz());
+                        say.append(say.length() == 0 ? m : " " + m.replaceFirst("^Nhắc lịch: ", ""));
+                    }
+                    if (say.length() > 0) ring2(say.toString());
+                }
+                Commands.ambientOn = sleep.on();
                 if (tick % 2 == 0 && dlna != null) dlna.tick();
                 if (tick % 10 == 0) { saveResume(); markListening(); }
-                if (tick % 30 == 1) nightCheck();
+                if (tick % 30 == 1 && !ringing) nightCheck();
+                if (tick % 60 == 9) sleep.tick();
                 if (tick == 600) updater.markHealthy();
                 if (tick % 30 == 5) btAutoOff();             // chạy ổn 10 phút sau khi cập nhật
             } catch (InterruptedException e) { return;
@@ -1323,13 +1391,19 @@ public class TroLyService extends Service {
 
     private void fire(final Timers.Entry e) {
         L.i("Tới giờ: " + e.kind + (e.label.isEmpty() ? "" : " — " + e.label));
-        if (Timers.SLEEP.equals(e.kind)) { player.stop(); bgm.stop(); L.i("Hẹn giờ tắt nhạc: đã tắt"); return; }
+        if (Timers.SLEEP.equals(e.kind)) { player.stop(); bgm.stop(); sleep.stop(20); L.i("Hẹn giờ tắt nhạc: đã tắt"); return; }
+        if (Timers.ALARM.equals(e.kind)) { ringAlarm(e); return; }
         final String msg = Timers.ring(e, System.currentTimeMillis(), tz());
-        final boolean music = Timers.ALARM.equals(e.kind) && !e.action.isEmpty();
-        final int times = music ? 1 : Timers.ALARM.equals(e.kind) ? 4 : 2;
+        ring2(msg);
+    }
+
+    /** Chuông + lời nhắc, hai lần (hết giờ, nhắc việc, nhắc lịch). Đang có báo thức kêu thì đợi xong mới nhắc. */
+    private void ring2(final String msg) {
+        if (ringAlarm()) { afterRing.add(msg); return; }
         ringing = true;
         brain.submit(new Callable<String>() {
             @Override public String call() {
+                if (ringAlarm()) { afterRing.add(msg); return msg; }
                 String old = state;
                 state = "báo giờ";
                 player.duck(true);
@@ -1337,25 +1411,226 @@ public class TroLyService extends Service {
                 int av = Math.max(0, Math.min(100, cfg.i("alarmVol")));
                 if (av > 0) setVolume(av);                     // âm lượng báo thức riêng
                 try {
-                    for (int i = 0; i < times && ringing; i++) {
-                        if (i > 0) Thread.sleep(Timers.ALARM.equals(e.kind) ? 8000 : 3000);
-                        if (!ringing) break;
+                    for (int i = 0; i < 2 && ringing; i++) {
+                        if (i > 0) Thread.sleep(3000);
+                        if (!ringing || ringAlarm()) break;
                         speaker.alarmSound();
-                        if (ringing) speaker.say(msg);
+                        if (ringing && !ringAlarm()) speaker.say(msg);
                     }
                 } catch (InterruptedException ignored) {
                 } finally {
-                    ringing = false;
-                    player.duck(false);
-                    state = "sẵn sàng".equals(old) || "báo giờ".equals(old) ? "sẵn sàng" : old;
-                    if (av > 0 && !music) setVolume(before);   // kêu xong trả lại âm lượng thiết bị
+                    if (!ringAlarm()) {
+                        ringing = false;
+                        player.duck(false);
+                        state = "sẵn sàng".equals(old) || "báo giờ".equals(old) ? "sẵn sàng" : old;
+                        if (av > 0) setVolume(before);         // kêu xong trả lại âm lượng thiết bị
+                    } else if (av > 0) ringVol = before;       // báo thức chen vào giữa chừng: nó trả âm lượng cũ thay
                 }
-                if (music) rampVolume();
-                if (music) playAsync(e.action.matches("(?i)(?:đài|radio|kênh) .+") ? "radio: " + e.action.replaceFirst("^\\S+ ", "")
-                        : Commands.radioName(e.action) != null ? "radio: " + e.action : e.action);
                 return msg;
             }
         });
+    }
+
+    // ------------------------------------------------------------------ báo thức
+
+    private final java.util.concurrent.ConcurrentLinkedQueue<String> afterRing = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private volatile Timers.Entry ringing2;                  // báo thức đang kêu
+    private volatile int snoozeAsk = 0, ringVol = -1;        // ringVol: âm lượng trước khi kêu
+    private final Object ringLock = new Object();
+    private volatile Timers.Entry snoozed, lastAlarm;
+    private volatile long snoozedAt = 0, ringOffAt = 0, lastAlarmAt = 0;
+
+    boolean ringAlarm() { return ringing && ringing2 != null; }
+
+    /** Sắp tới giờ báo thức (20 phút): đừng cập nhật / khởi động lại lúc này. */
+    private boolean alarmSoon() { Timers.Entry e = timers.nextAlarm(); return ringing || e != null && e.at - System.currentTimeMillis() < 20 * 60000L; }
+
+    /** Đèn bình minh: 0 = chưa tới giờ, tăng dần tới 1 lúc báo thức kêu. */
+    double dawn(long now) {
+        Timers.Entry e = timers.nextAlarm();
+        if (e == null || e.opt.optBoolean("snoozed")) return 0;
+        int min = e.opt.optInt("light", cfg.i("alarmLight"));
+        long left = e.at - now;
+        return min <= 0 || left <= 0 || left > min * 60000L ? 0 : Math.max(.01, 1 - left / (min * 60000.0));
+    }
+
+    /** Báo lại sau m phút; false nếu không có gì đang kêu. */
+    boolean snoozeNow(int m) {
+        if (!ringAlarm()) return false;
+        snoozeAsk = m;
+        snoozedAt = System.currentTimeMillis();
+        ringing = false;
+        speaker.stop();
+        return true;
+    }
+
+    /** Người dùng đang trò chuyện với trợ lý (mọi chế độ): báo thức im để nghe. */
+    private boolean talking() {
+        String s = state;
+        return xiaozhi.isActive() || listenRequested || pendingSay.get() > 0 || !("sẵn sàng".equals(s) || "báo giờ".equals(s));
+    }
+
+    /**
+     * Báo thức: chuông to dần, đọc giờ; tắt / báo lại bằng nút, giọng nói hoặc trang web; không ai tắt thì tự báo lại 2 lần.
+     * Chạy ở luồng riêng (không chiếm luồng trả lời), nên vẫn gọi "loa ơi, tắt báo thức" được ở mọi chế độ trợ lý.
+     */
+    private void ringAlarm(final Timers.Entry e) {
+        final String sound = e.opt.optString("sound").isEmpty() ? cfg.s("alarmSound") : e.opt.optString("sound");
+        final int slept = sleep.takeVolume();
+        if (!ringAlarm()) ringVol = slept >= 0 ? slept : getVolume();
+        synchronized (ringLock) { snoozeAsk = 0; snoozed = null; }
+        ringing2 = e;
+        ringing = true;
+        sleep.stop(6);
+        Commands.ambientOn = false;
+        new Thread(new Runnable() { @Override public void run() {
+            int av = e.opt.optInt("vol") > 0 ? e.opt.optInt("vol") : cfg.i("alarmVol");
+            final int top = av > 0 ? Math.min(100, av) : Math.max(10, ringVol);
+            long t0 = System.currentTimeMillis(), max = Math.max(1, Math.min(30, cfg.i("alarmMax"))) * 60000L, shift = 0;
+            boolean ramp = cfg.b("alarmRamp"), music = !e.action.isEmpty(), started = false, gone = false;
+            Speaker.Halt halt = new Speaker.Halt() { @Override public boolean now() { return !ringing || ringing2 != e || talking(); } };
+            try {
+                for (int i = 0; ringing && ringing2 == e; i++) {
+                    long w0 = System.currentTimeMillis();
+                    while (ringing && ringing2 == e && talking()) Thread.sleep(150);          // đang gọi trợ lý ("loa ơi, tắt báo thức"): im để nghe
+                    shift += System.currentTimeMillis() - w0;
+                    long at = System.currentTimeMillis() - t0 - shift;
+                    if (!ringing || ringing2 != e || at >= max) break;
+                    state = "báo giờ";
+                    player.duck(true);
+                    setVolume(Math.max(7, (int) Math.round(top * (ramp ? Math.min(1, .25 + at / 45000.0) : 1))));
+                    speaker.alarmSound(sound, halt);
+                    if (!halt.now() && i % 3 == (music ? 0 : 1)) speaker.say(Timers.ring(e, System.currentTimeMillis(), tz()));
+                    if (music && !started && !halt.now()) {
+                        started = true;
+                        alarmPlay(e.action);
+                        long w = System.currentTimeMillis();
+                        while (ringing && ringing2 == e && !player.isPlaying() && System.currentTimeMillis() - w < 25000) Thread.sleep(200);
+                        if (player.isPlaying()) { gone = true; break; }
+                        if (ringing) L.i("Báo thức: chưa mở được nhạc, dùng chuông");
+                    }
+                    for (int w = 0; w < 8 && ringing && ringing2 == e; w++) Thread.sleep(200);
+                }
+            } catch (InterruptedException ignored) { }
+            if (ringing2 != e) return;                                                       // báo thức khác đã thay chỗ
+            boolean timeout = ringing && !gone;
+            ringing = false;
+            ringing2 = null;
+            lastAlarm = e;
+            lastAlarmAt = System.currentTimeMillis();
+            player.duck(false);
+            if ("báo giờ".equals(state)) state = "sẵn sàng";
+            int again;
+            synchronized (ringLock) {
+                again = snoozeAsk > 0 ? snoozeAsk : timeout && e.opt.optInt("count") < 2 ? Math.max(1, e.opt.optInt("snooze", cfg.i("alarmSnooze"))) : 0;
+                if (again > 0) try {
+                    snoozed = timers.snooze(e, again, System.currentTimeMillis());
+                    snoozedAt = System.currentTimeMillis();
+                    L.i("Báo thức: " + (timeout ? "không ai tắt, " : "") + "báo lại sau " + again + " phút");
+                } catch (Exception x) { L.e("Báo lại", x); }
+            }
+            if (started && !gone || !gone && music) player.stop();                          // nhạc mở chậm, tới sau khi đã tắt chuông
+            setVolume(gone ? top : ringVol);
+            if (gone) rampVolume();
+            else if (again <= 0) {
+                L.i(timeout ? "Báo thức: không ai tắt, thôi kêu" : "Báo thức: đã tắt");
+                int h = java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY);
+                if (!timeout && h >= 4 && h < 11 && e.opt.optBoolean("brief", cfg.b("alarmBrief"))) {
+                    try { Thread.sleep(700); while (talking()) Thread.sleep(200); } catch (InterruptedException x) { return; }
+                    brief();
+                }
+            }
+            for (String m; (m = afterRing.poll()) != null; ) ring2(m);
+        } }, "alarm").start();
+    }
+
+    /** Ghi chú hôm nay cho thẻ "Sắp tới" ở trang chủ. */
+    private org.json.JSONArray notesToday() throws Exception {
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (Notes.Note n : notes.on(Days.today(System.currentTimeMillis(), tz()), tz())) if (a.length() < 5) a.put(new JSONObject().put("title", n.title).put("time", n.time));
+        return a;
+    }
+
+    /** Báo thức bằng nhạc: "nhạc yêu thích", "danh sách nhạc sáng", "VOV1" hay tên bài. */
+    private void alarmPlay(String a) {
+        Commands.Cmd c = Commands.parse("mở " + a);
+        if (c != null && (c.type == Commands.Type.FAV || c.type == Commands.Type.PLIST || c.type == Commands.Type.RADIO || c.type == Commands.Type.MUSIC)) localCommand("mở " + a, false);
+        else playAsync(alarmMusic(a));
+    }
+
+    private static String alarmMusic(String a) {
+        return a.matches("(?i)(?:đài|radio|kênh) .+") ? "radio: " + a.replaceFirst("^\\S+ ", "") : Commands.radioName(a) != null ? "radio: " + a : a;
+    }
+
+    /** Bản tin sáng sau khi tắt báo thức: ngày âm dương, thời tiết, việc trong lịch hôm nay. */
+    String brief() {
+        long now = System.currentTimeMillis();
+        StringBuilder b = new StringBuilder(Lunar.date(now, tz(), 0));
+        try { b.append(' ').append(weather.answer("", 0, false)); } catch (Throwable ignored) { }
+        int d = Days.today(now, tz());
+        if (!notes.on(d, tz()).isEmpty()) b.append(' ').append(notes.describe(d, d, now, tz()));
+        sayAnswer(b.toString());
+        return b.toString();
+    }
+
+    // ------------------------------------------------------------------ chế độ ngủ, lịch: lệnh nói
+
+    String sleepCommand(String text) {
+        SleepMode.Say s = SleepMode.parse(text, Commands.ambientOn);
+        if (s == null) return null;
+        String r;
+        java.util.Map<String, Integer> now = sleep.now();
+        String left = s.minutes > 0 ? ", tự tắt sau " + Timers.speakDur(s.minutes * 60000L) : s.minutes == 0 ? ", phát tới sáng" : "";
+        switch (s.op) {
+            case "mode": {
+                java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
+                for (String id : s.ids) m.put(id, 60);
+                bgm.stop();
+                player.stop();
+                sleep.start(m, s.minutes);
+                Timers.Entry a = timers.nextAlarm();
+                r = "Chúc bạn ngủ ngon. Mình bật " + SleepMode.names(sleep.now().keySet()) + left + "." + (a != null && a.at - System.currentTimeMillis() < 16 * 3600000L ? " Báo thức " + Timers.speakTime(a.at, System.currentTimeMillis(), tz()) + "." : "");
+                break;
+            }
+            case "exit":
+                if (ringing) { ringing = false; speaker.stop(); sleep.stop(3); return "Chào buổi sáng!"; }
+                r = sleep.stop(3) ? text.toLowerCase(java.util.Locale.ROOT).contains("dậy") ? "Chào bạn! Đã tắt chế độ ngủ." : "Đã tắt chế độ ngủ." : "Chế độ ngủ đang tắt."; break;
+            case "stop": r = sleep.hush(3) ? "Đã tắt hết âm thanh." : "Không có âm thanh nào đang phát."; break;
+            case "list": r = "Mình có tiếng mưa, sấm, gió, bão, bếp củi, sóng biển, suối, dế, ếch, chim hót, ồn trắng, tàu hỏa, mèo gừ, chuông xoay, hộp nhạc ru ngủ và nhiều tiếng khác. Bạn nói: bật tiếng mưa và tiếng sấm."; break;
+            case "only": {
+                java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
+                for (String id : s.ids) m.put(id, now.containsKey(id) ? now.get(id) : 65);
+                sleep.play(m, s.minutes >= 0 ? s.minutes : sleep.on() ? sleep.minutesLeft() : -1);
+                r = "Chỉ để " + SleepMode.names(s.ids) + left + "."; break;
+            }
+            case "off": {
+                java.util.List<String> had = new java.util.ArrayList<>();
+                for (String id : s.ids) if (now.containsKey(id)) { had.add(id); sleep.set(id, 0); }
+                r = had.isEmpty() ? "Tiếng đó đang tắt rồi." : "Đã tắt " + SleepMode.names(had) + "."; break;
+            }
+            case "up": case "down": {
+                int d = s.op.equals("up") ? 25 : -25;
+                for (String id : s.ids) sleep.set(id, Math.max(10, Math.min(100, (now.containsKey(id) ? now.get(id) : 50) + d)));
+                r = "Đã cho " + SleepMode.names(s.ids) + (d > 0 ? " to hơn." : " nhỏ lại."); break;
+            }
+            default:
+                for (String id : s.ids) sleep.set(id, now.containsKey(id) ? now.get(id) : 60);
+                if (s.minutes >= 0) sleep.timer(s.minutes);
+                r = "Đã bật " + SleepMode.names(s.ids) + left + ".";
+        }
+        Commands.ambientOn = sleep.on();
+        return r;
+    }
+
+    String calendarCommand(String text) {
+        long now = System.currentTimeMillis();
+        Notes.Say s = Notes.parse(text, now, tz());
+        if (s == null) return null;
+        try {
+            if (s.op.equals("add")) { notes.put(s.note); L.i("Lịch: thêm " + s.note.title + " " + s.note.date); return Notes.confirm(s.note, now, tz()); }
+            if (s.op.equals("del")) { String t = notes.deleteLike(s.find); return t == null ? "Không thấy ghi chú nào như vậy." : "Đã xóa ghi chú " + t + "."; }
+            return notes.describe(s.from, s.to, now, tz());
+        } catch (Exception e) { return e.getMessage() + "."; }
     }
 
     /** Ghi chỗ đang nghe của podcast / truyện / video dài. */
@@ -1500,7 +1775,7 @@ public class TroLyService extends Service {
                 .put("pos", player.position())
                 .put("dur", player.duration())
                 .put("qIndex", player.index())
-                .put("bgm", bgm.playing())
+                .put("bgm", bgm.playing()).put("sleep", sleep.json()).put("alarmRing", ringAlarm()).put("notes", notesToday())
                 .put("otherMusic", otherAppPlaying())
                 .put("shuffle", player.shuffle)
                 .put("speed", player.speed())

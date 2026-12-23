@@ -190,11 +190,20 @@ final class Lights {
                 String kind, pal, rk;
                 double k = 1, sp = 1;
                 boolean talk = false;
-                if (svc.ringing) { kind = "ring"; pal = "lava"; rk = "ring"; talk = true; }
+                double dawn = svc.dawn(now);
+                ears.ear.dawn = svc.ringAlarm() ? 1 : dawn;
+                boolean sleep = svc.sleep.mode();
+                if (svc.ringAlarm()) { kind = "dawn"; pal = "sunrise"; rk = "breathe"; talk = true; bright = 1; }
+                else if (svc.ringing) { kind = "ring"; pal = "lava"; rk = "ring"; talk = true; }
                 else if (st.equals("Listening") || st.equals("Thinking") || st.equals("Speaking")) {
                     kind = rk = st.equals("Listening") ? "listen" : st.equals("Thinking") ? "think" : "speak";
                     pal = cfg.s("ledTalk").equals("mine") ? pal(LedArt.effect(current(music))) : cfg.s("ledTalk");
                     talk = true;
+                    if (sleep) { bright = Math.min(bright, .35); rimBright = Math.min(rimBright, .25); }
+                } else if (dawn > 0) { kind = "dawn"; pal = "sunrise"; rk = "dawn"; bright = 1; }                    // đèn bình minh trước giờ báo thức
+                else if (sleep && !svc.sleep.light && !cfg.s("sleepLight").equals("keep")) {                                              // ngủ: ánh nến mờ dần trong 15 phút rồi tắt
+                    double left = cfg.s("sleepLight").equals("off") ? 0 : 1 - svc.sleep.since() / 900000.0;
+                    kind = left > 0 ? "fire" : "none"; pal = "white"; rk = "off"; sp = .45; bright = left > 0 ? .30 * Math.pow(left, .7) : 0;
                 } else {
                     String[] fx = LedArt.effect(current(music));
                     kind = fx[2]; pal = pal(fx);

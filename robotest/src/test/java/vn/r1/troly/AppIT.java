@@ -180,7 +180,7 @@ public class AppIT {
             assertEquals(200, r.code());
             assertTrue(html.contains("XLUC R1"));
             assertTrue(html.contains("Máy chủ nhạc"));
-            assertTrue(html.contains("id=\"tab-music\"") && html.contains("id=\"tab-log\""));   // giao diện mới: đủ 4 thẻ
+            assertTrue(html.contains("id=\"tab-music\"") && html.contains("id=\"tab-sleep\"") && html.contains("id=\"tab-cal\"") && html.contains("id=\"p-log\""));   // giao diện mới: đủ thẻ
             assertTrue(html.trim().endsWith("</html>"));                                 // nhúng đủ, không bị cắt
         }
         JSONObject st = get("/api/status");
@@ -1237,6 +1237,109 @@ public class AppIT {
         post("/api/ask", "{\"text\":\"hẹn giờ 1 giây\"}");
         waitFor("kêu ở âm lượng báo thức", () -> svc.getVolume() >= 78, 6000);
         waitFor("kêu xong trả lại âm lượng (" + svc.getVolume() + ")", () -> !svc.ringing && Math.abs(svc.getVolume() - 30) <= 7, 45000);
+    }
+
+    private String askA(String q) throws Exception { return post("/api/ask", new JSONObject().put("text", q).toString()).getString("answer"); }
+
+    /** 2.18: chế độ đi ngủ bằng giọng nói và trang web: bật tắt từng tiếng, âm lượng nhỏ lại rồi trả lại. */
+    @Test public void sleepModeByVoiceAndWeb() throws Exception {
+        start("mode", "claude", "claudeKey", "k", "sleepVol", "35");
+        svc.setVolume(60);
+        final int v0 = svc.getVolume();
+        assertEquals("Đã bật mưa rơi và sấm xa.", askA("bật tiếng mưa và tiếng sấm"));
+        JSONObject sl = get("/api/status").getJSONObject("sleep");
+        assertTrue(sl.toString(), sl.getBoolean("on") && !sl.getBoolean("mode") && sl.getJSONObject("mix").length() == 2 && sl.getLong("left") > 55 * 60000L);
+        assertEquals(v0, svc.getVolume());
+        assertEquals("Đã tắt sấm xa.", askA("tắt sấm"));
+        assertEquals("Đã cho mưa rơi to hơn.", askA("tiếng mưa to hơn"));
+        assertEquals(85, get("/api/status").getJSONObject("sleep").getJSONObject("mix").getInt("rain"));
+        String a = askA("loa ơi, bật chế độ đi ngủ 30 phút");
+        assertTrue(a, a.startsWith("Chúc bạn ngủ ngon. Mình bật") && a.contains("tự tắt sau 30 phút"));
+        assertTrue("nhỏ lại " + svc.getVolume(), svc.getVolume() <= 40);
+        assertTrue(svc.sleep.mode());
+        assertEquals("Đã tắt hết âm thanh.", askA("tắt hết âm thanh"));
+        assertTrue("vẫn trong giờ ngủ", svc.sleep.mode() && svc.getVolume() <= 40);
+        waitFor("im hẳn", () -> !svc.sleep.on(), 8000);
+        assertTrue(svc.getVolume() <= 40);
+        assertTrue(askA("tôi dậy rồi").contains("Đã tắt chế độ ngủ"));
+        waitFor("trả âm lượng cũ", () -> svc.getVolume() == v0, 6000);
+        // trang web
+        assertEquals(24, post("/api/sleep", "{\"action\":\"catalog\"}").getJSONArray("sounds").length());
+        JSONObject j = post("/api/sleep", "{\"action\":\"start\",\"mix\":\"fire:75,wind:35\",\"min\":0}");
+        assertTrue(j.toString(), j.getBoolean("mode") && j.getLong("left") == 0 && j.getJSONObject("mix").getInt("fire") == 75);
+        assertFalse(post("/api/sleep", "{\"action\":\"set\",\"id\":\"khong-co\",\"vol\":50}").getBoolean("ok"));
+        assertEquals(1, post("/api/sleep", "{\"action\":\"set\",\"id\":\"wind\",\"vol\":0}").getJSONObject("mix").length());
+        assertFalse(post("/api/sleep", "{\"action\":\"stop\"}").getBoolean("mode"));
+        waitFor("tắt êm rồi trả âm lượng", () -> svc.getVolume() == v0 && !svc.sleep.on(), 8000);
+        assertEquals("nhớ bộ trộn lần trước", "fire:75", svc.cfg.s("sleepMix"));
+    }
+
+    private Timers.Entry ringIn(long ms) { return svc.timers.add(new Timers.Spec("add", Timers.ALARM, System.currentTimeMillis() + ms, 0, false, "thử", "")); }
+
+    /** 2.18: báo thức kêu không chặn trợ lý; báo lại, tắt bằng giọng nói / nút; không đụng báo thức khác; trả âm lượng. */
+    @Test public void alarmRingSnoozeStopAndCalendar() throws Exception {
+        start("mode", "claude", "claudeKey", "k", "alarmVol", "80", "alarmBrief", "false", "alarmBtn", "snooze", "sleepVol", "30");
+        svc.setVolume(50);
+        final int v0 = svc.getVolume();
+        JSONObject j = post("/api/timers", "{\"action\":\"alarm\",\"alarm\":{\"id\":0,\"hm\":390,\"days\":31,\"label\":\"Đi làm\",\"action\":\"\",\"on\":true,\"opt\":{\"sound\":\"rooster\"}}}");
+        assertTrue(j.toString(), j.getString("message").contains("thứ hai đến thứ sáu"));
+        askA("đi ngủ");
+        assertTrue(svc.sleep.mode());
+        ringIn(500);
+        waitFor("báo thức kêu", () -> get("/api/status").getBoolean("alarmRing"), 5000);
+        assertFalse("báo thức thì hết giờ ngủ", svc.sleep.mode());
+        long t0 = System.currentTimeMillis();
+        assertTrue(askA("mấy giờ rồi").contains("giờ"));
+        assertTrue("đang kêu vẫn trả lời ngay", System.currentTimeMillis() - t0 < 6000);
+        assertTrue("trả lời xong vẫn kêu tiếp", svc.ringAlarm());
+        assertEquals("Được, 10 phút nữa mình gọi lại.", askA("báo lại sau 10 phút"));
+        waitFor("thôi kêu, trả âm lượng trước lúc ngủ " + v0, () -> !svc.ringing && svc.getVolume() == v0, 8000);
+        waitFor("có lần báo lại", () -> svc.timers.nextAlarm().opt.optBoolean("snoozed"), 3000);
+        long left = svc.timers.nextAlarm().at - System.currentTimeMillis();
+        assertTrue("" + left, left > 9 * 60000L && left <= 10 * 60000L);
+        svc.timers.cancelId(svc.timers.nextAlarm().id);
+        ringIn(500);
+        waitFor("kêu lần 2", () -> svc.ringAlarm(), 5000);
+        assertEquals("Đã tắt chuông.", askA("tắt báo thức"));
+        waitFor("tắt", () -> !svc.ringing && svc.getVolume() == v0, 8000);
+        assertEquals("báo thức hằng tuần còn nguyên", 1, svc.timers.all().size());
+        assertTrue(svc.timers.nextAlarm() != null);
+        ringIn(500);
+        waitFor("kêu lần 3", () -> svc.ringAlarm(), 5000);
+        svc.hardwareButton();
+        waitFor("nút: báo lại", () -> L.dump().split("báo lại sau 5 phút", -1).length > 1, 8000);
+        svc.hardwareButton();
+        waitFor("nhấn lần nữa: tắt hẳn", () -> L.dump().contains("tắt hẳn báo thức") && svc.timers.all().size() == 1, 5000);
+        sleep(700);
+        assertFalse("nút tắt chuông không mở trò chuyện", L.dump().contains("Nút trên loa: nghe"));
+        // hết giờ trong lúc báo thức kêu: đợi báo thức xong mới nhắc
+        ringIn(300);
+        waitFor("kêu lần 4", () -> svc.ringAlarm(), 5000);
+        askA("hẹn giờ 1 giây");
+        waitFor("hết giờ", () -> L.dump().contains("Tới giờ: countdown"), 5000);
+        assertTrue(svc.ringAlarm());
+        post("/api/timers", "{\"action\":\"stop\"}");
+        waitFor("nhắc sau khi báo thức tắt", () -> svc.ringing && !svc.ringAlarm(), 8000);
+        waitFor("xong hết", () -> !svc.ringing && svc.getVolume() == v0, 30000);
+        assertTrue(askA("tắt báo thức").startsWith("Đã tắt báo thức"));
+        assertEquals("Các báo thức đều đang tắt.", askA("có báo thức nào không"));
+        assertTrue(askA("bật lại báo thức").startsWith("Đã bật lại."));
+        assertTrue(askA("mai không cần báo thức").startsWith("Đã bỏ qua báo thức 6 giờ 30 sáng"));
+        // ---- lịch
+        assertEquals("Đã ghi vào lịch: Mua sữa, ngày mai.", askA("thêm ghi chú mua sữa ngày mai"));
+        assertTrue(askA("ngày mai có lịch gì không").contains("Mua sữa"));
+        int today = Days.today(System.currentTimeMillis(), svc.tz());
+        JSONObject n = post("/api/notes", new JSONObject().put("action", "save").put("note", new JSONObject().put("date", today).put("time", -1).put("title", "Hôm nay nhé").put("repeat", "yearly")).toString());
+        assertTrue(n.toString(), n.getBoolean("ok"));
+        JSONObject m = post("/api/notes", "{\"action\":\"month\",\"y\":" + today / 10000 + ",\"m\":" + today / 100 % 100 + "}");
+        assertEquals(42, m.getJSONArray("days").length());
+        assertEquals(today, m.getInt("today"));
+        assertEquals("Hôm nay nhé", get("/api/status").getJSONArray("notes").getJSONObject(0).getString("title"));
+        assertTrue(post("/api/notes", "{\"action\":\"delete\",\"id\":" + n.getInt("id") + "}").getBoolean("ok"));
+        assertFalse(post("/api/notes", "{\"action\":\"delete\",\"id\":999}").getBoolean("ok"));
+        assertEquals("Đã xóa ghi chú Mua sữa.", askA("xóa ghi chú mua sữa"));
+        assertEquals("[]", post("/api/sounds", "{\"action\":\"list\"}").getJSONArray("list").toString());
+        assertFalse("mã âm thanh lạ", post("/api/sounds", "{\"action\":\"play\",\"id\":\"../x\"}").getBoolean("ok"));
     }
 
     /** Lệnh bằng giọng nói: đổi đèn, bật nhạc / radio không cần cài nhạc mặc định. */

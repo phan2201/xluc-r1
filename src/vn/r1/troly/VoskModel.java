@@ -27,13 +27,15 @@ public final class VoskModel {
     public boolean ready() { return model != null; }
 
     /** Chạy nền: tải mô hình nếu chưa có, rồi nạp. Gọi nhiều lần không sao. */
+    private volatile long failAt = 0;
+
     public void prepareAsync() {
-        if (model != null || busy) return;
+        if (model != null || busy || System.currentTimeMillis() - failAt < 30000) return;      // tải lỗi: 30 giây sau mới thử lại (trước đây thử dồn mỗi 2 giây)
         busy = true;
         new Thread(new Runnable() {
             @Override public void run() {
                 try { prepare(); }
-                catch (Throwable e) { status = "lỗi: " + e.getMessage(); L.e("Mô hình từ đánh thức", e); }
+                catch (Throwable e) { failAt = System.currentTimeMillis(); status = "lỗi: " + e.getMessage(); L.e("Mô hình từ đánh thức", e); }
                 finally { busy = false; }
             }
         }, "vosk-model").start();

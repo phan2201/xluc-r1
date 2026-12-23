@@ -428,11 +428,59 @@ public final class Speaker {
     private int wakeRate;
     private String wakeKey;
 
+    /** Kho âm báo của người dùng (gán do dịch vụ tạo). */
+    Sounds sounds;
+
+    /** Giải mã và cắt gọn một file thành WAV âm báo. */
+    byte[] clipWav(File src) throws Exception {
+        int[] r = new int[1];
+        short[] clip = wakeClip(decodeToMono(src.getAbsolutePath(), r), r[0]);
+        if (clip == null || clip.length < r[0] / 10) throw new Exception("không có âm thanh (hoặc chỉ toàn im lặng)");
+        byte[] b = new byte[clip.length * 2];
+        ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(clip);
+        return Mic.wav(b, r[0]);
+    }
+
+    /** Phát một file WAV ngắn / một âm báo tự tổng hợp để nghe thử. */
+    void preview(String id, File f) throws Exception {
+        short[] syn = Tones.make(id);
+        if (syn != null) { playPcm(syn, Tones.RATE); return; }
+        playWav(f);
+    }
+
     File customWakeFile() { return new File(ctx.getFilesDir(), "wake-custom"); }
 
+    /** Các tiếng có sẵn tham gia "Ngẫu nhiên" (cộng thêm mọi tiếng trong kho đã gán Gọi / Tạm biệt). */
+    static final String[] WAKES = {"bakayaro", "ding", "rise", "water", "scifi", "harp", "marimba"}, BYES = {"chime", "harpdown", "fall", "drop", "bow"};
+    private String lastWake = "", lastBye = "";
+    private static final java.util.Random RND = new java.util.Random();
+
+    /** Bốc một tiếng, không lặp tiếng vừa phát; bỏ chọn hết thì coi như chọn hết. */
+    static String random(String[] all, String skip, List<String> lib, String last) {
+        List<String> l = new ArrayList<>(), off = java.util.Arrays.asList(skip.split(","));
+        for (String x : all) if (!off.contains(x)) l.add(x);
+        for (String id : lib) l.add("lib:" + id);
+        if (l.isEmpty()) l.addAll(java.util.Arrays.asList(all));
+        if (l.size() > 1) l.remove(last);
+        return l.get(RND.nextInt(l.size()));
+    }
+
+    /** Phát file WAV do chính app ghi (Mic.wav: 44 byte đầu, một kênh, 16 bit): đọc thẳng, không qua bộ giải mã nên không trễ. */
+    private void playWav(File f) throws Exception {
+        byte[] b = Sounds.read(new java.io.FileInputStream(f), 4 << 20);
+        if (b.length < 46) throw new Exception("file âm thanh hỏng");
+        ByteBuffer w = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
+        int rate = w.getInt(24);
+        short[] s = new short[(b.length - 44) / 2];
+        w.position(44);
+        w.asShortBuffer().get(s);
+        playPcm(s, rate);
+    }
+
     /** File âm báo đang chọn (null = tiếng bíp). */
-    File wakeFile() throws Exception {
-        String m = cfg.s("wakeSound");
+    File wakeFile(String m) throws Exception {
+        if (m.startsWith("lib:")) return sounds.file(m.substring(4));
+        if ("lib".equals(m)) return sounds.pick("wake");
         if ("custom".equals(m)) { File f = customWakeFile(); return f.exists() ? f : null; }
         if (!"bakayaro".equals(m)) return null;
         File f = new File(ctx.getFilesDir(), "bakayaro.mp3");
@@ -449,8 +497,13 @@ public final class Speaker {
     /** Phát âm báo bắt đầu nghe, chờ phát xong (để mic không thu lại tiếng này). Lỗi thì quay về tiếng bíp. */
     public void wakeSound() {
         try {
-            File f = wakeFile();
+            String m = cfg.s("wakeSound");
+            if ("random".equals(m)) m = lastWake = random(WAKES, cfg.s("wakeSkip"), sounds.ids("wake"), lastWake);
+            short[] syn = Tones.make(m);
+            if (syn != null) { playPcm(syn, Tones.RATE); return; }
+            File f = wakeFile(m);
             if (f == null) { beep(true); return; }
+            if (f.getName().endsWith(".wav")) { playWav(f); return; }              // kho âm thanh: đã giải mã sẵn, phát ngay
             String key = f.getPath() + f.length() + f.lastModified();
             if (!key.equals(wakeKey)) {
                 int[] r = new int[1];
@@ -504,16 +557,21 @@ public final class Speaker {
         return clip.length / (double) r[0];
     }
 
-    private void playPcm(short[] s, int rate) throws Exception {
+    /** Điều kiện ngắt tiếng đang phát (báo thức bị tắt giữa chừng). */
+    interface Halt { boolean now(); }
+
+    private void playPcm(short[] s, int rate) throws Exception { playPcm(s, rate, null); }
+
+    private void playPcm(short[] s, int rate, Halt halt) throws Exception {
         AudioTrack t = null;
         try {
             int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
             t = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 8192), AudioTrack.MODE_STREAM);
             t.play();
-            t.write(s, 0, s.length);
+            for (int o = 0; o < s.length; o += 2048) { if (halt != null && halt.now()) { t.pause(); t.flush(); return; } t.write(s, o, Math.min(2048, s.length - o)); }
             long end = System.currentTimeMillis() + s.length * 1000L / rate + 1500;   // chờ phát hết (write trả về sớm hơn)
-            while (t.getPlaybackHeadPosition() < s.length && System.currentTimeMillis() < end) Thread.sleep(20);
+            while (t.getPlaybackHeadPosition() < s.length && System.currentTimeMillis() < end && (halt == null || !halt.now())) Thread.sleep(20);
             Thread.sleep(60);
             t.stop();
         } finally {
@@ -567,6 +625,10 @@ public final class Speaker {
             if ("off".equals(m)) return;
             if ("beep".equals(m)) { beep(false); return; }
             if ("wake".equals(m)) { wakeSound(); return; }
+            if ("random".equals(m)) { m = lastBye = random(BYES, cfg.s("endSkip"), sounds.ids("bye"), lastBye); if (m.startsWith("lib:")) { playWav(sounds.file(m.substring(4))); return; } }
+            if ("lib".equals(m)) { File f = sounds.pick("bye"); if (f != null) { preview("", f); return; } }
+            short[] syn = Tones.make(m);
+            if (syn != null) { playPcm(syn, Tones.RATE); return; }
             playPcm(endPcm(22050), 22050);
         } catch (Exception e) { L.e("Không phát được âm kết thúc", e); }
     }
@@ -615,9 +677,13 @@ public final class Speaker {
     File alarmFile() { return new File(ctx.getFilesDir(), "alarm-custom"); }
 
     /** Phát âm báo thức theo cài đặt alarmSound: chime | digital | bell | soft | custom (tối đa 30 giây). */
-    public void alarmSound() {
-        String m = cfg.s("alarmSound");
+    public void alarmSound() { alarmSound(cfg.s("alarmSound"), null); }
+
+    void alarmSound(String m, Halt halt) {
         try {
+            if (m.startsWith("lib:") && sounds.file(m.substring(4)).exists()) { int[] r = new int[1]; playPcm(decodeToMono(sounds.file(m.substring(4)).getAbsolutePath(), r), r[0], halt); return; }
+            short[] syn = Tones.make(m);
+            if (syn != null) { playPcm(syn, Tones.RATE, halt); return; }
             if ("custom".equals(m) && alarmFile().exists()) {
                 stopFlag = false;
                 final Thread me = Thread.currentThread();
@@ -630,7 +696,7 @@ public final class Speaker {
             }
             int rate = 22050;
             short[] p = "digital".equals(m) ? digitalPcm(rate) : "bell".equals(m) ? bellPcm(rate) : "soft".equals(m) ? softPcm(rate) : chimePcm(rate);
-            playPcm(p, rate);
+            playPcm(p, rate, halt);
         } catch (Exception e) { L.e("Không phát được âm báo thức", e); chime(); }
     }
 

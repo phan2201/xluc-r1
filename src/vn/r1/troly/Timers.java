@@ -34,20 +34,30 @@ public final class Timers {
         public final String label;       // việc cần nhắc / tên hẹn giờ
         public final String action;      // báo thức: mở bài / đài này ("" = chỉ chuông)
         public final long dur;           // hẹn giờ đếm ngược: độ dài (ms)
+        final int days;                  // các thứ lặp lại (Days.MON…); 0 = một lần
+        boolean on = true;               // tắt tạm mà không xóa
+        JSONObject opt = new JSONObject();   // báo thức: sound, vol, snooze, light, brief, count (đã báo lại mấy lần)
 
-        Entry(int id, String kind, long at, boolean daily, String label, String action, long dur) {
+        Entry(int id, String kind, long at, boolean daily, String label, String action, long dur) { this(id, kind, at, daily ? Days.ALL : 0, label, action, dur); }
+
+        Entry(int id, String kind, long at, int days, String label, String action, long dur) {
+            this.days = days;
+            boolean daily = days == Days.ALL;
             this.id = id; this.kind = kind; this.at = at; this.daily = daily;
             this.label = label == null ? "" : label; this.action = action == null ? "" : action; this.dur = dur;
         }
 
         JSONObject json() throws Exception {
             return new JSONObject().put("id", id).put("kind", kind).put("at", at).put("daily", daily)
-                    .put("label", label).put("action", action).put("dur", dur);
+                    .put("label", label).put("action", action).put("dur", dur).put("days", days).put("on", on).put("opt", opt);
         }
 
         static Entry from(JSONObject o) {
-            return new Entry(o.optInt("id"), o.optString("kind"), o.optLong("at"), o.optBoolean("daily"),
+            Entry e = new Entry(o.optInt("id"), o.optString("kind"), o.optLong("at"), o.has("days") ? o.optInt("days") & Days.ALL : o.optBoolean("daily") ? Days.ALL : 0,
                     o.optString("label"), o.optString("action"), o.optLong("dur"));
+            e.on = o.optBoolean("on", true);
+            if (o.optJSONObject("opt") != null) e.opt = o.optJSONObject("opt");
+            return e;
         }
     }
 
@@ -58,14 +68,16 @@ public final class Timers {
         public final long at, dur;
         public final boolean daily;
         public final String label, action;
+        int days;
 
         Spec(String op, String kind, long at, long dur, boolean daily, String label, String action) {
+            days = daily ? Days.ALL : 0;
             this.op = op; this.kind = kind; this.at = at; this.dur = dur; this.daily = daily; this.label = label; this.action = action;
         }
 
         @Override public String toString() {
             return op + (kind != null ? " " + kind : "") + (dur > 0 ? " " + dur / 1000 + "s" : "")
-                    + (at > 0 && dur == 0 ? " @" + at : "") + (daily ? " hằng ngày" : "")
+                    + (at > 0 && dur == 0 ? " @" + at : "") + (daily ? " hằng ngày" : days != 0 ? " " + Days.maskText(days) : "")
                     + (label != null && !label.isEmpty() ? " [" + label + "]" : "") + (action != null && !action.isEmpty() ? " ->" + action : "");
         }
     }
@@ -223,6 +235,8 @@ public final class Timers {
     private static final String WHO = "(?:tôi|mình|em|con|cả nhà|nhà|bố|mẹ|anh|chị|ông|bà|bé)";
     private static final Pattern CANCEL = Pattern.compile("^" + POLITE + "(?:hủy|huỷ|tắt|xóa|xoá|bỏ|dừng|ngừng|thôi)(?: (?:hết|tất cả|các|cái|mọi))* "
             + "(hẹn giờ tắt nhạc|hẹn giờ ngủ|hẹn giờ|đếm ngược|báo thức|chuông báo thức|chuông|lời nhắc|nhắc nhở|nhắc việc|nhắc)(?: .*)?$");
+    private static final Pattern SKIP = Pattern.compile("^" + POLITE + "(?:(?:bỏ qua|hoãn|nghỉ) (?:cái )?báo thức(?: (?:sáng mai|ngày mai|mai|hôm nay|lần tới|tiếp theo|lần sau))+|bỏ qua báo thức|(?:sáng mai|ngày mai|mai) (?:không cần|không|đừng|khỏi) (?:báo thức|gọi " + "(?:tôi|mình|em|anh|chị|con)(?: dậy)?|đánh thức(?: (?:tôi|mình|em|anh|chị|con))?))" + "(?: (?:đi|nhé|nha|nữa|giúp tôi|giúp mình))*$");
+    private static final Pattern ON = Pattern.compile("^" + POLITE + "(?:bật|mở) (?:lại )?(?:hết |tất cả |các )*báo thức(?: (?:lại|lên|đi|nhé|nha))*$");
     private static final Pattern LIST = Pattern.compile("^" + POLITE + "(?:còn (?:bao lâu|bao nhiêu phút|mấy phút)(?: nữa)?(?: thì hết giờ| là hết giờ| hết giờ)?(?: (?:nữa|vậy|thế))*"
             + "|(?:có|đang có) (?:hẹn giờ|báo thức|lời nhắc|nhắc nhở)(?: nào)? không"
             + "|(?:xem|kiểm tra|liệt kê|đọc|nghe) (?:lại )?(?:các |danh sách )?(?:hẹn giờ|báo thức|lời nhắc)(?: .*)?"
@@ -236,6 +250,16 @@ public final class Timers {
     private static final Pattern ACTION = Pattern.compile("(?:^| )(?:rồi |và |thì |để )?(?:mở|bật|phát|cho nghe) (.+)$");
     private static final Pattern DAILY = Pattern.compile("(?:^| )(?:hằng ngày|hàng ngày|mỗi ngày|mỗi sáng|mọi ngày|hằng sáng|hàng sáng)(?: |$)");
 
+    /** "ngày mai lúc 3 giờ chiều đi đón con" → "3 giờ chiều mai đi đón con" (chỉ khi chưa nói mai sau giờ). */
+    private static String mai(String s) {
+        Matcher d = Pattern.compile("(?:^| )(?:vào )?(?:ngày mai|(sáng|trưa|chiều|tối|đêm) mai|^mai)(?= )").matcher(s);
+        if (!d.find()) return s;
+        String part = d.group(1), r = (s.substring(0, d.start()) + s.substring(d.end())).trim();
+        Matcher t = TOD.matcher(r);
+        if (!t.find() || t.group(6) != null) return s;
+        return r.substring(0, t.end()) + (t.group(5) == null && part != null ? " " + part : "") + " mai" + r.substring(t.end());
+    }
+
     /** Hiểu câu nói thành lệnh hẹn giờ; null nếu không phải. */
     public static Spec parse(String text, long now, TimeZone tz) {
         if (text == null) return null;
@@ -244,14 +268,17 @@ public final class Timers {
         String q = " " + n + " ";
         if (q.contains(" là gì ") || q.contains(" là sao ") || q.contains(" như thế nào ") || q.contains(" cách ") && !q.contains(" cách đây ")) return null;
 
+        if (SKIP.matcher(n).matches()) return new Spec("skip", ALARM, 0, 0, false, null, null);
         Matcher m = CANCEL.matcher(n);
         if (m.matches()) {
             String w = m.group(1);
             String kind = w.startsWith("hẹn giờ t") || w.equals("hẹn giờ ngủ") ? SLEEP
                     : w.startsWith("hẹn giờ") || w.equals("đếm ngược") ? TIMER
                     : w.contains("báo thức") || w.equals("chuông") ? ALARM : REMIND;
-            return new Spec("cancel", kind, 0, 0, false, null, null);
+            boolean off = ALARM.equals(kind) && !n.matches(".*(?:^| )(?:hủy|huỷ|xóa|xoá|bỏ)(?: .*|$)");      // "tắt báo thức" = tắt tạm; "hủy / xóa" = bỏ hẳn
+            return new Spec("cancel", kind, 0, 0, false, w.equals("chuông") && off ? "ring" : off ? "off" : null, null);
         }
+        if (ON.matcher(n).matches()) return new Spec("on", ALARM, 0, 0, false, null, null);
         if (LIST.matcher(n).matches()) return new Spec("list", null, 0, 0, false, null, null);
 
         // Hẹn giờ tắt nhạc: "tắt nhạc sau 30 phút", "hẹn giờ tắt nhạc 1 tiếng", "30 phút nữa tắt nhạc"
@@ -281,7 +308,7 @@ public final class Timers {
 
         m = REMIND_RE.matcher(n);
         if (m.matches()) {
-            String rest = m.group(1);
+            String rest = mai(m.group(1));
             long at = -1, dur = 0;
             String task = null;
             Matcher d = Pattern.compile("(?:^| )(?:sau|trong) (" + DUR.pattern() + ")(?: nữa)?|(?:^| )(" + DUR.pattern() + ") nữa").matcher(rest);
@@ -321,8 +348,28 @@ public final class Timers {
         return null;
     }
 
+    /** Câu có nói thứ / ngày cụ thể (không tính "mai", "hằng ngày" đã xử lý riêng). */
+    private static final Pattern DATED = Pattern.compile(" (?:thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy|[2-7])|chủ nhật|cuối tuần|ngày thường|ngày đi làm|ngày làm việc|ngày trong tuần|ngày đi học|(?:ngày|mùng|mồng) (?:\\d{1,2}|hai mươi|ba mươi|mười)|ngày kia|ngày mốt) ");
+
+    static int minutes(long at, TimeZone tz) { Calendar c = Calendar.getInstance(tz); c.setTimeInMillis(at); return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); }
+
+    /** Lần kêu tiếp theo sau `now` theo các thứ trong tuần. */
+    static long nextOn(int mask, int minutes, long now, TimeZone tz) {
+        int d = Days.today(now, tz);
+        for (int i = 0; i < 9; i++, d = Days.plus(d, 1, tz)) if ((mask >> Days.dow(Days.cal(d, tz)) & 1) != 0) { long at = Days.at(d, minutes, tz); if (at > now) return at; }
+        return -1;
+    }
+
+    private static long datedAt(int date, int minutes, long now, TimeZone tz) {
+        if (date == 0) return -1;
+        long at = Days.at(date, minutes, tz);
+        return at <= now && date == Days.today(now, tz) ? Days.at(Days.plus(date, 7, tz), minutes, tz) : at;
+    }
+
     private static Spec alarm(String rest, long now, TimeZone tz) {
         rest = rest.replaceFirst("^(?:vào lúc |lúc |vào )", "");
+        Days.Hit h = DATED.matcher(" " + rest + " ").find() ? Days.find(rest, now, tz) : null;
+        if (h != null) rest = h.rest.replaceFirst("^(?:vào lúc |lúc |vào )", "");
         boolean daily = DAILY.matcher(" " + rest + " ").find();
         String action = null;
         Matcher a = ACTION.matcher(rest);
@@ -337,7 +384,11 @@ public final class Timers {
         else if (t.find()) at = timeOfDay(t, now, tz, true);
         else return null;
         if (at <= 0) return null;
-        return new Spec("add", ALARM, at, 0, daily, null, action);
+        if (h == null) return new Spec("add", ALARM, at, 0, daily, null, action);
+        int mins = minutes(at, tz);
+        Spec s = new Spec("add", ALARM, h.mask != 0 ? nextOn(h.mask, mins, now, tz) : datedAt(h.date, mins, now, tz), 0, false, null, action);
+        s.days = h.mask;
+        return s.at > now ? s : null;
     }
 
     // ------------------------------------------------------------------ đọc thành lời
@@ -373,10 +424,10 @@ public final class Timers {
     /** Câu xác nhận khi đặt. */
     static String confirm(Spec s, long now, TimeZone tz) {
         switch (s.kind) {
-            case COUNTDOWN: return "Đã hẹn giờ " + speakDur(s.dur) + (s.label.isEmpty() ? "." : " để " + s.label + ".");
+            case COUNTDOWN: return "Đã hẹn giờ " + speakDur(s.dur) + (s.label == null || s.label.isEmpty() ? "." : " để " + s.label + ".");
             case SLEEP: return s.dur > 0 ? "Nhạc sẽ tắt sau " + speakDur(s.dur) + "." : "Nhạc sẽ tắt lúc " + speakTime(s.at, now, tz) + ".";
-            case ALARM: return "Đã đặt báo thức " + speakTime(s.at, now, tz) + (s.daily ? ", hằng ngày" : "")
-                    + (s.action.isEmpty() ? "." : ", sẽ mở " + s.action + ".");
+            case ALARM: return "Đã đặt báo thức " + speakTime(s.at, now, tz) + (s.days != 0 ? ", " + Days.maskText(s.days) : "")
+                    + (s.action == null || s.action.isEmpty() ? "." : ", sẽ mở " + s.action + ".");
             default: return "Được, mình sẽ nhắc " + s.label + " lúc " + speakTime(s.at, now, tz) + (s.daily ? " hằng ngày." : ".");
         }
     }
@@ -425,7 +476,7 @@ public final class Timers {
     public synchronized Entry add(Spec s) {
         if (SLEEP.equals(s.kind)) removeKind(SLEEP);             // chỉ giữ một hẹn giờ tắt nhạc
         if (list.size() >= 50) throw new IllegalStateException("Đã có quá nhiều hẹn giờ");
-        Entry e = new Entry(nextId++, s.kind, s.at, s.daily, s.label, s.action, s.dur);
+        Entry e = new Entry(nextId++, s.kind, s.at, s.days, s.label, s.action, s.dur);
         list.add(e);
         save();
         return e;
@@ -439,6 +490,66 @@ public final class Timers {
         }
         return n;
     }
+
+    /** Tạo / sửa báo thức từ trang điều khiển: {id?, hm: phút trong ngày, days, date?, label, action, on, opt}. */
+    synchronized Entry saveAlarm(JSONObject in, long now, TimeZone tz) throws Exception {
+        int hm = in.optInt("hm", -1), days = in.optInt("days") & Days.ALL, id = in.optInt("id"), date = in.optInt("date");
+        if (hm < 0 || hm > 1439) throw new Exception("Chưa chọn giờ báo thức");
+        long at = days != 0 ? nextOn(days, hm, now, tz) : date > 0 ? Days.at(date, hm, tz) : nextOn(Days.ALL, hm, now, tz);
+        if (at <= now) throw new Exception("Ngày giờ này đã qua");
+        int k = -1;
+        for (int i = 0; i < list.size(); i++) if (list.get(i).id == id) k = i;
+        if (k < 0 && list.size() >= 50) throw new Exception("Đã có quá nhiều báo thức");
+        Entry e = new Entry(k >= 0 ? id : nextId++, ALARM, at, days, in.optString("label").trim(), in.optString("action").trim(), 0);
+        e.on = in.optBoolean("on", true);
+        if (in.optJSONObject("opt") != null) e.opt = in.optJSONObject("opt");
+        if (k >= 0) list.set(k, e); else list.add(e);
+        save();
+        return e;
+    }
+
+    synchronized Entry toggle(int id, boolean on, long now, TimeZone tz) throws Exception {
+        for (Entry e : list) if (e.id == id) {
+            e.on = on;
+            if (on && e.at <= now) e.at = nextOn(e.days == 0 ? Days.ALL : e.days, minutes(e.at, tz), now, tz);
+            save();
+            return e;
+        }
+        throw new Exception("Không còn báo thức này");
+    }
+
+    /** Bỏ qua đúng một lần kêu sắp tới của báo thức lặp lại. */
+    synchronized void skip(int id, TimeZone tz) throws Exception {
+        for (Entry e : list) if (e.id == id && e.days != 0) { e.at = nextOn(e.days, minutes(e.at, tz), e.at, tz); save(); return; }
+        throw new Exception("Chỉ bỏ qua được báo thức lặp lại");
+    }
+
+    /** Tắt tạm / bật lại mọi báo thức; trả về số báo thức đã đổi. Lần báo lại đang chờ thì bỏ luôn. */
+    synchronized int alarmsOn(boolean on, long now, TimeZone tz) {
+        int n = 0;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Entry e = list.get(i);
+            if (!ALARM.equals(e.kind) || e.on == on) continue;
+            n++;
+            if (!on && e.opt.optBoolean("snoozed")) { list.remove(i); continue; }
+            e.on = on;
+            if (on && e.at <= now) e.at = nextOn(e.days == 0 ? Days.ALL : e.days, minutes(e.at, tz), now, tz);
+        }
+        if (n > 0) save();
+        return n;
+    }
+
+    /** Báo lại sau ít phút. */
+    synchronized Entry snooze(Entry e, int minutes, long now) throws Exception {
+        Entry n = new Entry(nextId++, e.kind, now + minutes * 60000L, 0, e.label, e.action, 0);
+        n.opt = new JSONObject(e.opt.toString()).put("count", e.opt.optInt("count") + 1).put("snoozed", true);
+        list.add(n);
+        save();
+        return n;
+    }
+
+    /** Báo thức đang bật gần nhất; null nếu không có. */
+    synchronized Entry nextAlarm() { Entry b = null; for (Entry e : list) if (e.on && ALARM.equals(e.kind) && (b == null || e.at < b.at)) b = e; return b; }
 
     /** Hủy theo loại (null = tất cả). Trả về số mục đã hủy. */
     public synchronized int cancel(String kind) {
@@ -458,10 +569,11 @@ public final class Timers {
         boolean changed = false;
         for (int i = list.size() - 1; i >= 0; i--) {
             Entry e = list.get(i);
-            if (e.at > now) continue;
+            if (e.at > now || !e.on) continue;
             changed = true;
             if (now - e.at < 15 * 60000L) out.add(0, e);        // loa tắt lâu quá thì bỏ qua lần đã lỡ
-            if (e.daily) { while (e.at <= now) e.at = addDays(e.at, 1, tz); }
+            if (e.days == Days.ALL) { while (e.at <= now) e.at = addDays(e.at, 1, tz); }
+            else if (e.days != 0) e.at = nextOn(e.days, minutes(e.at, tz), now, tz);
             else list.remove(i);
         }
         if (changed) save();
@@ -488,16 +600,17 @@ public final class Timers {
         StringBuilder b = new StringBuilder();
         int k = 0;
         for (Entry e : a) {
-            if (k++ == 4) { b.append(" Và ").append(a.size() - 4).append(" mục khác."); break; }
+            if (!e.on) continue;
+            if (k++ == 4) { { int on = 0; for (Entry x : a) if (x.on) on++; b.append(" Và ").append(on - 4).append(" mục khác."); }; break; }
             if (b.length() > 0) b.append(' ');
             switch (e.kind) {
                 case COUNTDOWN: b.append("Hẹn giờ").append(e.label.isEmpty() ? "" : " " + e.label).append(" còn ").append(speakDur(e.at - now)).append('.'); break;
                 case SLEEP: b.append("Nhạc sẽ tắt sau ").append(speakDur(e.at - now)).append('.'); break;
-                case ALARM: b.append("Báo thức ").append(speakTime(e.at, now, tz)).append(e.daily ? " hằng ngày." : "."); break;
+                case ALARM: b.append("Báo thức ").append(speakTime(e.at, now, tz)).append(e.days != 0 ? " " + Days.maskText(e.days) + "." : "."); break;
                 default: b.append("Nhắc ").append(e.label).append(" lúc ").append(speakTime(e.at, now, tz)).append('.'); break;
             }
         }
-        return b.toString();
+        return b.length() == 0 ? "Các báo thức đều đang tắt." : b.toString();
     }
 
     /** Câu đọc khi tới giờ. */
@@ -508,7 +621,7 @@ public final class Timers {
                 Calendar c = Calendar.getInstance(tz);
                 c.setTimeInMillis(now);
                 int h = c.get(Calendar.HOUR_OF_DAY);
-                return (h >= 4 && h < 11 ? "Chào buổi sáng! " : "") + "Báo thức: bây giờ là " + speakTime(now, now, tz) + ".";
+                return (h >= 4 && h < 11 ? "Chào buổi sáng! " : "") + (e.label.isEmpty() ? "Báo thức" : e.label) + ": bây giờ là " + speakTime(now, now, tz) + ".";
             }
             case REMIND: return "Nhắc bạn: " + e.label + ".";
             default: return "";
@@ -517,7 +630,7 @@ public final class Timers {
 
     public JSONArray json(long now, TimeZone tz) throws Exception {
         JSONArray a = new JSONArray();
-        for (Entry e : all()) a.put(e.json().put("left", Math.max(0, e.at - now)).put("when", speakTime(e.at, now, tz)));
+        for (Entry e : all()) a.put(e.json().put("left", Math.max(0, e.at - now)).put("when", speakTime(e.at, now, tz)).put("hm", minutes(e.at, tz)).put("date", Days.today(e.at, tz)));
         return a;
     }
 }

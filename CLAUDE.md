@@ -16,7 +16,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Java 8) → `tools/compat` (ASM) sửa lời gọi hàm Android 5.1 không có trong thư viện → D8/L8 desugaring (min-api 21)
   → **`tools/apicheck.py` dừng build nếu còn gọi hàm thiếu trên API 22** → aapt + .so armeabi-v7a → ký `keystore.jks`.
 - `TEST_X86=1 APK_OUT=... ./build.sh`: bản cài lên máy ảo Android 5.1 x86 (Conscrypt x86, không có Vosk).
-- `./test.sh`: ~499 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~27 kịch bản cả app (Robolectric SDK 34,
+- `./test.sh`: ~860 bài logic (JVM). `cd robotest && mvn -o test -Dtest=AppIT`: ~33 kịch bản cả app (Robolectric SDK 34,
   máy chủ giả MockWebServer, `r1.engine=mp` để dùng MediaPlayer giả lập). Lần đầu: `robotest/fetch-deps.sh`.
   Thử với Internet thật: `-Dtest=RealNetIT -Dr1.live=true` (chạy riêng).
 - `android-22.jar` / `android-34.jar` không nằm trong kho (giấy phép SDK): `tools/fetch-sdk.sh` tự tải.
@@ -92,6 +92,11 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `LedArt` có bản JS giữa `/*LED-ART-BEGIN*/…END` trong index.html để xem trước: sửa cả hai rồi chạy `node tools/led_golden.js`, Tests so khớp. `LedEar` = Visualizer phiên 0. Chốt an toàn: loa khởi động lại trong 2 phút sau lần mở đầu tiên → `ledPix=off`.
   Cài đặt cũ `rgbMode` chuyển sang `ledFx` trong `Cfg.migrate`. Nút: chờ hết nhịp 0,45 s rồi làm đúng một việc. Trạng thái gửi cho trang phải qua `stateNow()`.
   Thử trên máy ảo: `mount -t tmpfs tmpfs /sys/class/leds`, tạo file `multi_leds0/led_color` chủ `shell` quyền 660.
+- 2.18: `Ambient` (24 tiếng tổng hợp, `SOUNDS`/`PRESETS`, `Mix`) + `SleepMode` (chế độ ngủ: phát, nhường trợ lý qua `Env.busy`, `parse` câu nói; `hush` = im tiếng nhưng còn trong giờ ngủ, `stop` = thoát và trả âm lượng; `Commands.ambientOn` cho nói tắt "tắt mưa").
+  `Days` (ngày / thứ trong câu nói, `mask` MON=1…SUN=64), `Notes` (`notes.json`, lặp cả âm lịch, `due`), `Timers.Entry.days/on/opt` + `saveAlarm/toggle/skip/snooze/alarmsOn`. "tắt báo thức" = tắt tạm (Spec.label "off"), "hủy" = xóa, đang kêu thì chỉ tắt lần đó.
+  `TroLyService.ringAlarm` chạy ở luồng riêng, KHÔNG dùng `brain` (chiếm `brain` là gọi "loa ơi" lúc đang kêu không ai trả lời); việc khác tới giờ lúc đang kêu xếp vào `afterRing`. OTA đợi khi đang ngủ hoặc sắp báo thức 20 phút.
+  `Tones` (âm báo tự tổng hợp) + `Sounds` (kho người dùng `files/sounds`, vai trò wake/bye, `wakeSound`/`endSound` = `lib`, báo thức `lib:<mã>`). Các tiếng anime người dùng đưa KHÔNG được cho vào kho mã hay APK.
+  Giao diện: 5 thẻ (home, music, sleep, cal, set); cài đặt = `SETP` (danh sách) + `.pg` (`p-…`), mở bằng `go('set','grp-…')`/`setOpen`, `pageOn(id)` để biết trang đang mở; bảng nhập nổi `shOpen/shClose`; nút quay lại của điện thoại qua `navOpen/navDone`. Thêm cài đặt mới: ô trong `.pg` + `F` (+ `BOOL`) + `Cfg`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
