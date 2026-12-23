@@ -32,7 +32,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - Loa tự cài bằng `pm install -r` qua: cầu shell `ws://127.0.0.1:8080` → ADB nội bộ `127.0.0.1:5555` (`AdbLocal`) → su.
   APK tải về lưu ở bộ nhớ trong nếu thẻ nhớ không ghi được (R1: `/mnt/internal_sd` báo EACCES).
 
-- 22/12/2026: 2.11–2.13 từng bị rút; 2.14, 2.15 (42) rồi 2.17 (44, gồm cả 2.16) đã lên kênh ổn định theo yêu cầu người dùng. GitHub raw nhớ tạm 5 phút: vừa phát xong loa có thể chưa thấy bản mới. Bản sau: phát beta, thử trên loa thật rồi mới `tools/promote.sh`.
+- 22–23/12/2026: 2.11–2.13 từng bị rút; 2.14, 2.15 (42), 2.17 (44) rồi 2.20 (50) đã lên kênh ổn định theo yêu cầu người dùng (đưa bản cũ hơn beta: chép `update-beta.json` của commit tương ứng thành `update.json`). GitHub raw nhớ tạm 5 phút: vừa phát xong loa có thể chưa thấy bản mới. Bản sau: phát beta, thử trên loa thật rồi mới `tools/promote.sh`.
 
 ## Bản đồ mã (`src/vn/r1/troly`)
 
