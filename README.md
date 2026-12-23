@@ -5,12 +5,7 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
 
-### Bản 2.18.1 — kho âm thanh tiện hơn
-
-- Tải lên file zip có thư mục **Gọi** và **Tạm biệt**: loa tự gán vai trò cho từng tiếng, không phải bấm tay.
-- Tải lại tiếng trùng tên thì thay tiếng cũ (giữ vai trò đã gán), không nhân đôi. Thêm nút **Xóa hết** kho.
-
-### Bản 2.18 — đi ngủ, lịch, báo thức mới, cài đặt gọn lại
+### Bản 2.18.1 — đi ngủ, lịch, báo thức mới, cài đặt gọn lại
 
 - **Thẻ Đi ngủ**: 24 âm thanh thư giãn (mưa, mưa mái tôn, sấm, gió, gió bão, bếp củi, sóng biển, suối, dế, ếch, chim, ồn trắng / hồng / nâu, quạt, tàu hỏa, mèo gừ, nhịp tim, chuông xoay, hộp nhạc ru ngủ…),
   trộn nhiều tiếng cùng lúc và chỉnh to nhỏ riêng, 13 bộ có sẵn, lưu được bộ của mình. Mọi âm thanh do app tự tổng hợp ngay trên loa: không cần mạng, không lặp đoạn.
@@ -21,7 +16,6 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 - **Thẻ Lịch**: lịch tháng có âm lịch và ngày lễ, chạm vào ngày để thêm ghi chú (giờ, màu, lặp lại theo ngày / tuần / tháng / năm, cả theo âm lịch), chọn loa nhắc đúng giờ và nhắc trước.
   Nói: “ghi vào lịch họp phụ huynh 8 giờ sáng thứ bảy”, “ngày mai có lịch gì”.
 - **Cài đặt làm lại** như trên điện thoại: danh sách mục, bấm vào mở từng trang; thứ ít dùng nằm trong “Nâng cao”; tìm kiếm ra đúng ô cần chỉnh. Nhật ký chuyển vào Cài đặt.
-- **Kho âm thanh** (Cài đặt → Âm báo & giọng đọc): tải lên nhiều tiếng hoặc một file zip, gán từng tiếng cho lúc **gọi** hoặc lúc **tạm biệt**. Chọn “Ngẫu nhiên” thì mỗi lần gọi loa phát một tiếng khác nhau, tự chọn được tiếng nào tham gia. Thêm 6 tiếng gọi và 4 tiếng tạm biệt có sẵn.
 
 ### Bản 2.17 — đèn dải màu thật, từng bóng một
 
