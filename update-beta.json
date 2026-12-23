@@ -1,9 +1,9 @@
 {
- "versionCode": 51,
- "versionName": "2.21",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/a649404c8f751976fac45d58d1b8391093e510a4/XLUC-R1-2.21.apk",
- "sha256": "a7a6a2ec1df4a8adde6103821abf0283a0642116076a75dd9b391fc3cd11c7c3",
- "size": 10172487,
- "notes": "Loa tự phát WiFi để cài mạng (nhấn nhanh nút 4 lần), đọc hướng dẫn bằng giọng nói; cập nhật loa bằng điện thoại khi loa không có Internet",
- "source": "3196ee4ca004ee6fcdd45e92739fb04b17489d19"
+ "versionCode": 52,
+ "versionName": "2.21.1",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/cb3385b2d71fe54086039427a0efe47c3dc72332/XLUC-R1-2.21.1.apk",
+ "sha256": "ff631366827615869c2280eea067714cf2b137c9f142efe8c8d686e0f083c37f",
+ "size": 10164295,
+ "notes": "Sửa nhạc nền phát ra loa bị câm, sửa thẻ Lịch trống, WiFi do loa phát không cần mật khẩu",
+ "source": "9e7cdf3289edb5a77a4364724507ec0547bb7ed9"
 }
