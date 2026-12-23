@@ -107,6 +107,7 @@ public final class Cfg {
         {"newsRss", ""},                // để trống = VnExpress tin mới nhất
         {"dlnaOn", "true"},             // nhận nhạc từ điện thoại qua DLNA / UPnP
         {"dlnaName", "XLUC R1"},
+        {"dlnaAir", "true"},            // nhận nhạc AirPlay từ iPhone / iPad / Mac
         {"btOn", "false"},              // chế độ loa Bluetooth
         {"btName", "XLUC R1"},
         {"btAutoOff", "10"},            // phút không có thiết bị kết nối thì tự tắt Bluetooth (0 = không tắt)

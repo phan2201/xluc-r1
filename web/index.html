@@ -1043,9 +1043,11 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
   <div class="pg" id="p-cast" data-title="Bluetooth &amp; phát từ điện thoại">
   <div class="card" id="grp-cast">
     <h3>Phát từ điện thoại</h3>
-    <div class="sw"><span>Nhận nhạc qua DLNA<small id="dlnaSt"></small></span><label class="toggle"><input type="checkbox" id="dlnaOn"><i></i></label></div>
-    <small class="mute" style="display:block;margin-top:4px">Điện thoại cùng WiFi, dùng app có DLNA: BubbleUPnP, Hi-Fi Cast (Android), hoặc “Truyền đến thiết bị” của Windows, rồi chọn tên loa. YouTube, Spotify dùng Chromecast nên không thấy loa: nghe qua Bluetooth hoặc mục Nhạc ở đây.</small>
     <label class="f">Tên loa hiện trên điện thoại</label><input id="dlnaName" autocomplete="off">
+    <div class="sw" style="margin-top:12px"><span>AirPlay (iPhone, iPad, Mac)<small id="airSt"></small></span><label class="toggle"><input type="checkbox" id="dlnaAir"><i></i></label></div>
+    <small class="mute" style="display:block;margin-top:4px">Điện thoại cùng WiFi: mở Trung tâm điều khiển, giữ ô nhạc, bấm biểu tượng AirPlay rồi chọn tên loa. Nghe được mọi app: Apple Music, YouTube, Spotify, Zing…</small>
+    <div class="sw" style="margin-top:12px"><span>Nhận nhạc qua DLNA<small id="dlnaSt"></small></span><label class="toggle"><input type="checkbox" id="dlnaOn"><i></i></label></div>
+    <small class="mute" style="display:block;margin-top:4px">Điện thoại cùng WiFi, dùng app có DLNA: BubbleUPnP, Hi-Fi Cast (Android), hoặc “Truyền đến thiết bị” của Windows, rồi chọn tên loa. YouTube, Spotify dùng Chromecast nên không thấy loa: nghe qua Bluetooth hoặc mục Nhạc ở đây.</small>
     <div class="sw" style="margin-top:12px"><span>Loa Bluetooth<small id="btSt">Điện thoại kết nối Bluetooth để phát nhạc. Nói “bật bluetooth” / “tắt bluetooth”</small></span><label class="toggle"><input type="checkbox" id="btOn"><i></i></label></div>
     <label class="f">Tên Bluetooth</label><input id="btName" autocomplete="off">
     <label class="f">Tự tắt Bluetooth khi không có thiết bị kết nối</label>
@@ -1202,10 +1204,10 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaName','btOn','btName',
+'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaAir','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
 'btnGrab','remindSound','remindVol','alarmBtn','alarmSnooze','alarmMax','alarmRamp','alarmLight','alarmBrief','noteTime','sleepMin','sleepVol','sleepDuck','sleepLight'];
-var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaAir:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -1254,7 +1256,7 @@ var SETP=[
   ['p-info','M7 18a4 4 0 0 1-.4-8A6 6 0 0 1 18 9.500a4.300 4.300 0 0 1-.500 8.500zM9 21h.01M13 21h.01',function(){return CFG.weatherCity||'Hà Nội'}]]],
  ['Kết nối','#10b981',[
   ['p-wifi','M2.500 9a14 14 0 0 1 19 0M5.500 12.500a9.500 9.500 0 0 1 13 0M8.500 16a5 5 0 0 1 7 0M12 19.500h.01',function(){return S.ip||''}],
-  ['p-cast','M7 7l10 10-5 4V3l5 4L7 17',function(){return[CFG.btOn==='true'?'Bluetooth':'',CFG.dlnaOn==='true'?'DLNA':''].filter(Boolean).join(' · ')||'Tắt'}],
+  ['p-cast','M7 7l10 10-5 4V3l5 4L7 17',function(){return[CFG.btOn==='true'?'Bluetooth':'',CFG.dlnaAir==='true'?'AirPlay':'',CFG.dlnaOn==='true'?'DLNA':''].filter(Boolean).join(' · ')||'Tắt'}],
   ['p-ha','M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9.500 20.500V14h5v6.500',function(){return CFG.haUrl?'Đã nối':'Chưa cài'}]]],
  ['Giao diện','#ec4899',[
   ['p-look','M12 3s7 7.500 7 12a7 7 0 0 1-14 0c0-4.500 7-12 7-12zM9 15.500a3 3 0 0 0 3 3',function(){return{violet:'Tím',blue:'Xanh dương',teal:'Xanh ngọc',green:'Xanh lá',orange:'Cam',pink:'Hồng'}[CFG.uiAccent]||''}],
@@ -1408,7 +1410,7 @@ function drawMusic(){
   $('spdRow').classList.toggle('off',!!S.engine&&S.engine!=='ExoPlayer');
   $('modeTxt').textContent=[S.shuffle?'Ngẫu nhiên':'',['','Lặp cả danh sách','Lặp một bài'][S.repeat||0]].filter(Boolean).join(' · ');
   if(tab==='music'&&!$('mp-queue').classList.contains('hidden')&&drawMusic._q!==S.qIndex+'|'+t){drawMusic._q=S.qIndex+'|'+t;loadQueue()}
-  $('favBtn').classList.toggle('hidden',!t);$('favBtn').classList.toggle('on',!!S.fav);
+  $('favBtn').classList.toggle('hidden',!t||!!S.cast);$('favBtn').classList.toggle('on',!!S.fav);
   $('msHint').classList.toggle('hidden',!!S.musicServer)}
 
 /* ---------- danh sách phát / nghe dở ---------- */
@@ -2423,7 +2425,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('latSt').textContent=j.latency?'Lần trả lời gần nhất: '+j.latency+'.':'';
   $('grabSt').textContent=CFG.btnGrab!=='true'?'Trợ lý gốc và app khác không nhận được nút nữa':j.btnOwn?'Đang giữ riêng. Mất mạng 1 phút thì tự nhả để nhấn giữ cài WiFi được':'Chưa giữ được'+(j.btnRaw?', xem Nhật ký':': loa chưa đọc được nút từ phần cứng');
   $('frontSt').textContent=j.btnRaw?'Nút đọc thẳng từ phần cứng — luôn chạy, kể cả khi app khác che':j.keySvc?'Nút bấm nhận qua dịch vụ trợ năng — chạy cả khi app khác che':j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
-  if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
+  if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('airSt').textContent=j.airInfo||'';$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
   musDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})

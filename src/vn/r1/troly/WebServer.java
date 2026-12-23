@@ -167,6 +167,15 @@ public final class WebServer {
                 s.close();
                 return;
             }
+            if (target.startsWith("/airart")) {                       // ảnh bìa bài đang truyền qua AirPlay
+                OutputStream o = s.getOutputStream();
+                AirPlay a = svc.air;
+                byte[] b = a == null ? null : a.art();
+                if (b == null) write(o, 404, "text/plain", "Không có ảnh".getBytes("UTF-8")); else write(o, 200, a.artType(), b);
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/bg")) {                           // trả ảnh nền đã tải lên
                 OutputStream o = s.getOutputStream();
                 java.io.File f = bgFile();

@@ -1381,6 +1381,8 @@ public class Tests {
             so.clear(); eq("xóa hết", "0 0", so.json().length() + " " + new java.io.File(dir, "s2").listFiles(new java.io.FilenameFilter() { @Override public boolean accept(java.io.File d, String n) { return n.endsWith(".wav"); } }).length);
         } catch (Exception x) { x.printStackTrace(System.out); eq("2.18 không ném lỗi", "ổn", x.toString()); }
 
+        try { AirTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("AirPlay không ném lỗi", "ổn", x.toString()); }
+
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);
         System.exit(fail == 0 ? 0 : 1);
     }

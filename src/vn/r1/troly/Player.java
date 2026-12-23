@@ -33,6 +33,25 @@ public final class Player {
     private volatile StartAt startAt;
     void setStartAt(StartAt s) { startAt = s; }
 
+    /** Nhạc do máy khác phát thẳng ra loa (AirPlay): nút, giọng nói, trang web điều khiển nó như bài của loa. */
+    interface Cast {
+        boolean on();
+        boolean playing();
+        Music.Item item();
+        long position();
+        long duration();
+        void cmd(String c);                  // play | pause | nextitem | previtem
+        void drop();
+    }
+    volatile Cast cast;
+    private Cast air() { Cast c = cast; return c != null && c.on() ? c : null; }
+    boolean casting() { return air() != null; }
+    /** Loa tự mở nhạc: ngắt máy đang truyền tới. */
+    private void dropCast() { Cast c = air(); if (c != null) c.drop(); }
+    boolean ducked() { return ducked; }
+    /** Máy khác bắt đầu truyền tới: dừng nhạc của loa, xin quyền phát. */
+    synchronized void yieldTo() { boolean d = ducked; gen++; stopPlayer(); queue = new ArrayList<>(); idx = 0; title = ""; history.clear(); ducked = d; requestFocus(); }
+
     public Player(Music music) { this.music = music; engine.setCallbacks(callbacks); }
 
     void setAudioManager(AudioManager am) { this.am = am; }
@@ -82,7 +101,7 @@ public final class Player {
                 if (token != gen) return;
                 L.i("Lỗi phát nhạc " + msg + ": " + title);
                 playing = false;
-                next();
+                advance(false);
             }
         }
     };
@@ -90,6 +109,7 @@ public final class Player {
     /** Tìm và phát (chặn tới khi có link bài đầu). Trả về tên bài. */
     public String playInput(String input) throws Exception {
         List<Music.Item> items = music.resolve(input);
+        dropCast();
         synchronized (this) {
             queue = new ArrayList<>(items);
             idx = 0;
@@ -101,18 +121,20 @@ public final class Player {
     /** Phát danh sách đã có (từ kết quả tìm trên trang điều khiển), bắt đầu ở bài thứ `from`. */
     public void playList(List<Music.Item> items, int from) {
         if (items.isEmpty()) return;
+        dropCast();
         synchronized (this) {
             queue = new ArrayList<>(items);
             idx = Math.max(0, Math.min(from, items.size() - 1)) - 1;
         }
-        next();
+        advance(false);
     }
 
     /** Thêm vào cuối danh sách chờ; đang không phát gì thì phát luôn. */
     public synchronized int enqueue(Music.Item it) {
+        dropCast();
         boolean idle = queue.isEmpty() || (!playing && !paused && title.isEmpty());
         queue.add(it);
-        if (idle) { idx = queue.size() - 2; next(); }
+        if (idle) { idx = queue.size() - 2; advance(false); }
         return queue.size() - 1 - idx;
     }
 
@@ -122,11 +144,15 @@ public final class Player {
     }
 
     /** Bài sau (người dùng bấm): theo chế độ ngẫu nhiên / lặp cả danh sách. */
-    public synchronized void next() { advance(false); }
+    public void next() {
+        Cast c = air();
+        if (c != null) { c.cmd("nextitem"); return; }
+        advance(false);
+    }
 
     /** Chọn bài kế tiếp. auto = hết bài tự chuyển (khi đó lặp một bài thì phát lại bài này). */
     synchronized void advance(boolean auto) {
-        if (auto && idx >= 0 && idx < queue.size() && queue.get(idx).cast) { stop(); return; }
+        if (auto && idx >= 0 && idx < queue.size() && queue.get(idx).cast) { halt(); return; }
         if (auto && repeat == 2 && idx >= 0 && idx < queue.size()) { jumpTo(idx); return; }
         int n = queue.size();
         int to = nextIndex(idx, n, shuffle, repeat, rnd);
@@ -143,15 +169,22 @@ public final class Player {
     }
 
     /** Bài trước; đang phát quá 5 giây thì phát lại từ đầu bài hiện tại. */
-    public synchronized void prev() {
-        if (position() > 5000 || queue.isEmpty()) { jumpTo(Math.max(0, idx)); return; }
+    public void prev() {
+        Cast c = air();
+        if (c != null) { c.cmd("previtem"); return; }
+        back();
+    }
+
+    private synchronized void back() {
+        if ((playing || paused ? engine.position() : 0) > 5000 || queue.isEmpty()) { jumpTo(Math.max(0, idx)); return; }
         if (shuffle && !history.isEmpty()) { jumpTo(history.pop()); return; }
         if (idx <= 0) jumpTo(repeat == 1 && !queue.isEmpty() ? queue.size() - 1 : 0);
         else jumpTo(idx - 1);
     }
 
     public synchronized void jumpTo(int i) {
-        if (i >= queue.size() || i < 0) { L.i("Hết danh sách phát"); stop(); return; }
+        if (casting()) return;
+        if (i >= queue.size() || i < 0) { L.i("Hết danh sách phát"); halt(); return; }
         idx = i;
         final Music.Item it = queue.get(idx);
         final int myGen = ++gen;
@@ -164,14 +197,22 @@ public final class Player {
                     synchronized (Player.this) { if (myGen == gen) start(it); }
                 } catch (Throwable e) {
                     L.e("Không lấy được bài: " + it.title, e);
-                    synchronized (Player.this) { if (myGen == gen) next(); }
+                    synchronized (Player.this) { if (myGen == gen) advance(false); }
                 }
             }
         }, "music-next").start();
     }
 
     /** Tạm dừng / tiếp tục. Trả về true nếu đang phát sau khi bấm. */
-    public synchronized boolean togglePause() {
+    public boolean togglePause() {
+        Cast c = air();
+        if (c == null) return pauseOrResume();
+        boolean was = c.playing();
+        c.cmd(was ? "pause" : "play");
+        return !was;
+    }
+
+    private synchronized boolean pauseOrResume() {
         if (playing) { engine.pause(); playing = false; paused = true; }
         else if (paused) { requestFocus(); engine.resume(); playing = true; paused = false; }
         return playing;
@@ -207,7 +248,13 @@ public final class Player {
         WebServer.closeRelays();                // trình phát cũ có thể bỏ kết nối mà không đóng
     }
 
-    public synchronized void stop() {
+    public void stop() {
+        Cast c = air();
+        if (c != null && c.playing()) c.cmd("pause");
+        halt();
+    }
+
+    private synchronized void halt() {
         gen++;
         stopPlayer();
         queue = new ArrayList<>();
@@ -222,25 +269,27 @@ public final class Player {
         if (playing) engine.setVolume(on ? 0.15f : 1f);
     }
 
-    public boolean isPlaying() { return playing; }
-    public boolean isPaused() { return paused; }
-    public String title() { return title; }
+    public boolean isPlaying() { Cast c = air(); return c != null ? c.playing() : playing; }
+    public boolean isPaused() { Cast c = air(); return c != null ? !c.playing() : paused; }
+    public String title() { Cast c = air(); return c != null ? c.item().title : title; }
     public synchronized int remaining() { return Math.max(0, queue.size() - idx - 1); }
-    public String url() { return title; }
+    public String url() { return title(); }
     public synchronized int index() { return idx; }
 
     /** Bài đang phát (null nếu không có). */
-    public synchronized Music.Item current() { return title.isEmpty() || idx < 0 || idx >= queue.size() ? null : queue.get(idx); }
+    public Music.Item current() { Cast c = air(); return c != null ? c.item() : own(); }
+    private synchronized Music.Item own() { return title.isEmpty() || idx < 0 || idx >= queue.size() ? null : queue.get(idx); }
 
     public synchronized List<Music.Item> queue() { return new ArrayList<>(queue); }
 
     /** Vị trí đang phát (ms), 0 nếu không rõ. */
-    public int position() { return playing || paused ? (int) engine.position() : 0; }
+    public int position() { Cast c = air(); return c != null ? (int) c.position() : playing || paused ? (int) engine.position() : 0; }
 
     /** Thời lượng (ms): của bộ phát, hoặc theo thông tin bài; 0 nếu không rõ (radio trực tiếp). */
-    public synchronized int duration() {
+    public int duration() { Cast c = air(); return c != null ? (int) c.duration() : ownDuration(); }
+    private synchronized int ownDuration() {
         long d = playing || paused ? engine.duration() : 0;
-        if (d <= 0) { Music.Item c = current(); if (c != null) d = c.dur * 1000L; }
+        if (d <= 0) { Music.Item c = own(); if (c != null) d = c.dur * 1000L; }
         return (int) Math.max(0, d);
     }
 }

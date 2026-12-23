@@ -1,9 +1,18 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.18.2.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.19.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.19 — nhận nhạc AirPlay từ iPhone, iPad, Mac
+
+- **AirPlay**: iPhone cùng WiFi mở Trung tâm điều khiển, giữ ô nhạc, bấm biểu tượng AirPlay rồi chọn “XLUC R1”. Nghe được mọi app: Apple Music, YouTube, Spotify, Zing MP3…
+- Trang điều khiển hiện tên bài, ca sĩ, ảnh bìa, thời gian. Thanh âm lượng trên điện thoại chỉnh loa; ngắt AirPlay thì loa trả lại âm lượng cũ.
+- Nói “dừng”, “bài tiếp theo” hoặc bấm trên trang thì loa bảo điện thoại dừng, chuyển bài. Gọi “loa ơi” thì nhạc nhỏ lại, trả lời xong to lên. Mở nhạc trên loa thì điện thoại tự nhường.
+- **WiFi chập chờn không đứt tiếng**: gói bị mất được xin lại; thử với 25% gói mất vẫn đủ tiếng. Mới thử với máy phát giả lập và Android 5.1 giả lập, chưa thử với iPhone thật.
+- Bật / tắt và đổi tên loa: Cài đặt → Bluetooth & phát từ điện thoại.
+- Tên mạng `.local` tìm lại đúng card WiFi, tự vào lại khi đổi mạng.
 
 ### Bản 2.18.2 — gọi “loa ơi” nhạy hơn, sửa khóa trợ lý gốc
 
@@ -213,6 +222,7 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 - **Hỏi nhanh không cần AI**: “mấy giờ rồi”, “hôm nay thứ mấy”, “hôm nay ngày bao nhiêu âm lịch”, “còn bao nhiêu ngày nữa là Tết”,
   “đọc tin tức” (VnExpress, Tuổi Trẻ, Thanh Niên, Dân trí, VietNamNet).
 - **Ban đêm tự nhỏ tiếng** (chọn giờ và mức tối đa), **báo thức bằng nhạc to dần** trong 1 phút.
+- **AirPlay từ iPhone, iPad, Mac**: chọn “XLUC R1” trong danh sách loa AirPlay.
 - **Phát từ điện thoại qua DLNA**: trong app nhạc có nút truyền (BubbleUPnP, VLC, Windows “Cast to device”…) chọn “XLUC R1”.
 - **Loa Bluetooth**: “bật bluetooth” để điện thoại kết nối (chưa thử trên loa thật, tùy phần mềm gốc của R1).
 - **Home Assistant**: nói “bật đèn phòng khách”, “tắt quạt” (Assist của HA); qua MQTT, HA tự nhận loa: âm lượng, đèn, đọc câu, phát nhạc, dừng.

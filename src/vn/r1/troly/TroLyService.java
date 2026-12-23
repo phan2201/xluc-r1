@@ -40,6 +40,7 @@ public class TroLyService extends Service {
     Resume resume;
     private Resume.State resumeState;
     volatile Dlna dlna;
+    volatile AirPlay air;
     HomeAssistant ha;
     BtSpeaker bt;
     final Eq eq = new Eq();
@@ -207,6 +208,7 @@ public class TroLyService extends Service {
             mcLock.acquire();
         } catch (Exception e) { L.i("Không bật được multicast: " + e.getMessage()); }
         mdns = new Mdns(cfg.s("hostName"));
+        if (air != null) air.advertise();
         mdns.start();
         if (cfg.b("wakeMode") && useVosk()) vosk.prepareAsync();
         L.i("Đã khởi động (" + cfg.s("mode") + ")");
@@ -253,6 +255,7 @@ public class TroLyService extends Service {
         running = false;
         mic.abort = true;
         web.stop();
+        if (air != null) air.stop();
         if (mdns != null) mdns.stop();
         if (dlna != null) dlna.stop();
         ha.stop();
@@ -351,6 +354,7 @@ public class TroLyService extends Service {
         if (mdns != null && !mdns.host().equals(new Mdns(cfg.s("hostName")).host())) {
             mdns.stop();
             mdns = new Mdns(cfg.s("hostName"));
+            if (air != null) air.advertise();
             mdns.start();
         }
         synchronized (lock) { lock.notifyAll(); }
@@ -501,6 +505,13 @@ public class TroLyService extends Service {
         }
         else if (player.isPlaying()) { L.i("Nút trên loa: tắt nhạc"); player.stop(); }
         else { L.i("Nút trên loa: nghe"); requestListen(); }
+    }
+
+    /** Máy khác bắt đầu phát ra loa (AirPlay): nhường loa cho nó. */
+    void castBegin() {
+        player.yieldTo();
+        bgm.stop();
+        if (sleep.on()) { sleep.hush(1.5); Commands.ambientOn = false; }
     }
 
     /** Dừng nghe, dừng nói, kết thúc phiên Xiaozhi. */
@@ -1179,7 +1190,7 @@ public class TroLyService extends Service {
 
     // ------------------------------------------------------------------ dịch vụ phụ: DLNA, Home Assistant, Bluetooth
 
-    private String dlnaKey = "", mqttKey = "", btKey = "";
+    private String airKey = "", dlnaKey = "", mqttKey = "", btKey = "";
 
     synchronized void applyServices() {
         eq.apply(cfg);
@@ -1192,6 +1203,13 @@ public class TroLyService extends Service {
                 dlna = new Dlna(dlnaTarget(), cfg.s("dlnaName"), new java.io.File(getFilesDir(), "dlna-uuid"));
                 dlna.start();
             }
+        }
+        String ak = cfg.b("dlnaAir") + "|" + cfg.s("dlnaName");
+        if (!ak.equals(airKey)) {
+            airKey = ak;
+            if (air != null) air.stop();
+            air = null;
+            if (cfg.b("dlnaAir") && !"off".equals(System.getProperty("r1.airplay"))) { air = new AirPlay(this, cfg.s("dlnaName")); air.start(); }
         }
         String mk = cfg.s("mqttHost") + "|" + cfg.s("mqttPort") + "|" + cfg.s("mqttUser") + "|" + cfg.s("mqttPass") + "|" + cfg.s("mqttPrefix") + "|" + cfg.s("hostName");
         if (!mk.equals(mqttKey)) { mqttKey = mk; ha.apply(updater.currentName()); }
@@ -1267,7 +1285,7 @@ public class TroLyService extends Service {
     }
 
     private void saveResume() {
-        if (!cfg.b("resumeOnBoot")) return;
+        if (!cfg.b("resumeOnBoot") || player.casting()) return;
         boolean active = !player.title().isEmpty() && !player.isPaused();
         resume.save(player.queue(), player.index(), player.position(), getVolume(), active);
     }
@@ -1393,7 +1411,7 @@ public class TroLyService extends Service {
                 main.post(new Runnable() { @Override public void run() { mainBeat = System.currentTimeMillis(); } });
                 if (pingSelf()) webFails = 0;
                 else if (++webFails >= 3) { restartApp("trang điều khiển không trả lời"); return; }
-                if (player.isPlaying() && !player.isPaused()) {
+                if (player.isPlaying() && !player.casting()) {
                     long p = player.position();
                     if (p == lastPos) {
                         if (++stalls >= 2) {                                   // đứng yên 1 phút
@@ -1741,7 +1759,7 @@ public class TroLyService extends Service {
     private void markListening() {
         try {
             Music.Item cur = player.current();
-            if (player.isPlaying() && Playlists.isLong(cur)) playlists.mark(cur, player.position(), System.currentTimeMillis());
+            if (player.isPlaying() && cur != null && !player.casting() && Playlists.isLong(cur)) playlists.mark(cur, player.position(), System.currentTimeMillis());
         } catch (Throwable e) { L.e("Nghe dở", e); }
     }
 
@@ -1841,6 +1859,12 @@ public class TroLyService extends Service {
     }
 
     public void setVolume(int pct) {
+        rawVolume(pct);
+        AirPlay a = air;
+        if (a != null) a.speakerVolume(getVolume());
+    }
+
+    void rawVolume(int pct) {
         pct = Math.max(0, Math.min(100, pct));
         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
         am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(pct * max / 100f), 0);
@@ -1907,6 +1931,7 @@ public class TroLyService extends Service {
                 .put("timers", timers.json(System.currentTimeMillis(), tz()))
                 .put("ringing", ringing)
                 .put("errors", L.errorCount())
+                .put("airInfo", air == null ? "Đang tắt" : air.info()).put("cast", player.casting())
                 .put("dlna", dlna != null && dlna.running())
                 .put("bt", bt.status + (bt.connected.isEmpty() ? "" : " · đang kết nối " + bt.connected)
                         + (Boolean.FALSE.equals(bt.sink) ? " · có thể loa không nhận nhạc Bluetooth" : ""))

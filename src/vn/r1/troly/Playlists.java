@@ -135,6 +135,7 @@ public final class Playlists {
 
     /** Thêm một bài vào danh sách (chưa có thì tạo). Trả về số bài. */
     public synchronized int add(String name, Music.Item it) {
+        if (!Favorites.savable(it)) throw new IllegalArgumentException("Bài này không lưu được");
         String n = find(name);
         if (n == null || !key(n).equals(key(cleanName(name)))) {
             List<Music.Item> one = new ArrayList<>();

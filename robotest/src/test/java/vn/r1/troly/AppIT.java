@@ -78,6 +78,7 @@ public class AppIT {
         System.setProperty("r1.nctApi", base + "/nct");
         System.setProperty("r1.watchdog", "off");
         System.setProperty("r1.keysvc", "off");                  // không bật trợ năng qua ADB khi kiểm thử
+        System.setProperty("r1.airplay", "off");                 // bài riêng về AirPlay tự bật
         System.setProperty("r1.ddg", base + "/ddg");                // tự phục hồi sẽ tắt tiến trình kiểm thử
     }
 
@@ -1489,5 +1490,50 @@ public class AppIT {
         assertEquals("Chuyển bài.", post("/api/ask", "{\"text\":\"Bài tiếp theo\"}").getString("answer"));
         assertEquals("Đã dừng.", post("/api/ask", "{\"text\":\"Dừng\"}").getString("answer"));
         assertFalse(svc.player.isPlaying());
+    }
+
+    private static String rtsp(java.net.Socket s, String m, String head, byte[] body) throws Exception {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        o.write((m + " * RTSP/1.0\r\nCSeq: 1\r\n" + head + "Content-Length: " + body.length + "\r\n\r\n").getBytes("UTF-8")); o.write(body);
+        s.getOutputStream().write(o.toByteArray());
+        StringBuilder h = new StringBuilder();
+        while (h.indexOf("\r\n\r\n") < 0) { int c = s.getInputStream().read(); if (c < 0) return "đóng"; h.append((char) c); }
+        return h.toString();
+    }
+
+    /** iPhone truyền tới bằng AirPlay: loa nhường, hiện tên bài / ảnh bìa, âm lượng theo điện thoại; loa mở nhạc thì ngắt điện thoại. */
+    @Test public void airPlayTakesOverAndGivesBack() throws Exception {
+        System.setProperty("r1.airplay", "on");
+        try {
+            start("mode", "claude", "claudeKey", "k", "musicPiped", "true", "dlnaName", "Loa thử");
+            route = withPiped(null);
+            assertTrue(get("/api/status").getString("airInfo").contains("Loa thử"));
+            post("/api/ask", "{\"text\":\"Mở bài Lạc trôi\"}");
+            waitFor("nhạc của loa", () -> svc.player.isPlaying(), 8000);
+            svc.setVolume(80);
+            int port = Integer.parseInt(L.dump().replaceAll("(?s).*AirPlay: iPhone[^\n]*cổng (\\d+).*", "$1"));
+            java.net.Socket s = new java.net.Socket("127.0.0.1", port); s.setSoTimeout(5000);
+            assertTrue(rtsp(s, "ANNOUNCE", "X-Apple-Client-Name: iPhone của Lan\r\n", "a=rtpmap:96 L16/44100/2\r\n".getBytes()).contains("200 OK"));
+            assertTrue(svc.player.isPlaying());                                       // mới chào hỏi: chưa ngắt nhạc đang phát
+            assertTrue(rtsp(s, "SETUP", "Transport: RTP/AVP/UDP;control_port=6001;timing_port=6002\r\n", new byte[0]).contains("server_port="));
+            assertTrue(rtsp(s, "RECORD", "", new byte[0]).contains("200 OK"));
+            waitFor("AirPlay giữ loa", () -> svc.player.casting() && svc.player.queue().isEmpty(), 3000);
+            rtsp(s, "SET_PARAMETER", "Content-Type: text/parameters\r\n", "volume: -18.0\r\n".getBytes());
+            assertTrue("âm lượng theo điện thoại: " + svc.getVolume(), Math.abs(svc.getVolume() - 40) <= 4);
+            byte[] t = "Bài của Lan".getBytes("UTF-8"); java.io.ByteArrayOutputStream d = new java.io.ByteArrayOutputStream(); d.write("minm".getBytes()); d.write(new byte[]{0, 0, 0, (byte) t.length}); d.write(t);
+            rtsp(s, "SET_PARAMETER", "Content-Type: application/x-dmap-tagged\r\n", d.toByteArray());
+            byte[] art = new byte[500]; art[0] = (byte) 0xff; art[499] = 7;
+            rtsp(s, "SET_PARAMETER", "Content-Type: image/jpeg\r\n", art);
+            JSONObject st = get("/api/status");
+            assertEquals("Bài của Lan", st.getString("musicUrl")); assertTrue(st.getBoolean("cast")); assertTrue(st.getString("airInfo").contains("iPhone của Lan"));
+            try (Response r = http.newCall(new Request.Builder().url(url(st.getString("musicThumb"))).build()).execute()) { assertEquals("image/jpeg", r.header("Content-Type")); assertEquals(500, r.body().bytes().length); }
+            assertEquals("Bài này không lưu được.", post("/api/ask", "{\"text\":\"thích bài này\"}").getString("answer"));
+            post("/api/ask", "{\"text\":\"Mở bài Lạc trôi\"}");                       // loa mở nhạc: điện thoại nhường lại
+            waitFor("loa phát lại nhạc của mình", () -> !svc.player.casting() && svc.player.isPlaying(), 8000);
+            waitFor("trả âm lượng cũ", () -> Math.abs(svc.getVolume() - 80) <= 4, 6000);
+            post("/api/config", "{\"dlnaAir\":\"false\"}");
+            assertEquals("Đang tắt", get("/api/status").getString("airInfo"));
+            try { new java.net.Socket("127.0.0.1", port).close(); fail("cổng AirPlay phải đóng"); } catch (java.net.ConnectException ok) { }
+        } finally { System.setProperty("r1.airplay", "off"); }
     }
 }

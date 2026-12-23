@@ -21,7 +21,7 @@ public final class Favorites {
 
     /** Bài có thể lưu: có mã nguồn để lấy lại link sau này (link phát tạm thời thì không). */
     static boolean savable(Music.Item it) {
-        return it != null && it.q != null && !it.q.isEmpty() && it.q.length() < 500;
+        return it != null && it.q != null && !it.q.isEmpty() && it.q.length() < 500 && !it.q.equals("airplay");   // điện thoại đang truyền: loa không có link
     }
 
     private static Music.Item fromJson(JSONObject o) {

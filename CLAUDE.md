@@ -104,6 +104,10 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `Denoise` (trừ phổ) chỉ dùng cho vòng chờ từ đánh thức khi `sleep.on()`: lúc yên tĩnh nó làm nhận kém đi. Khử vọng bằng tín hiệu tham chiếu (AEC) chưa làm.
   Đo lại: giọng piper VIVOS (sherpa-onnx 1.10.46, tts-models trên GitHub) + điều kiện gần / vang / ồn, chạy mã Java thật với `com.alphacephei:vosk:0.3.45` + JNA (`-Djna.encoding=UTF-8`).
   `Timers.saveAlarm` nhận `kind: remind`; `remindSound`/`remindVol` cho nhắc việc và nhắc lịch (hết giờ đếm ngược vẫn dùng `alarm*`).
+- 2.19 (AirPlay đời 1): `Raop` (RTSP cổng 5000+, UDP tiếng / điều khiển / giờ, xin lại gói, canh giờ phát, chỉnh lệch đồng hồ từng mẫu; không đụng Android nên thử được trên JVM), `Alac` (giải mã ALAC), `AirPlay` (AudioTrack, âm lượng, nối với app).
+  `Player.Cast`: khi điện thoại đang phát thì `isPlaying/title/next/togglePause…` của `Player` chuyển sang nó, loa tự mở nhạc thì `dropCast`. Bên trong `Player` gọi `advance/halt`, đừng gọi `next/stop`. Điều khiển ngược về điện thoại qua DACP (`Mdns.dacpPort`).
+  `Mdns.publish(loại, Service)` thêm dịch vụ. Khóa RSA trong `Raop` là khóa AirPort Express mà mọi máy nhận mã nguồn mở dùng chung, không phải bí mật của app.
+  Thử: `AirTests` (máy phát giả); `pyatv` và PulseAudio `module-raop-sink` làm máy phát thật, `iptables -m statistic` để làm mất gói. Âm lượng gọi `rawVolume` khi lệnh tới từ điện thoại, `setVolume` khi từ loa.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
