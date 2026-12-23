@@ -97,7 +97,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `TroLyService.ringAlarm` chạy ở luồng riêng, KHÔNG dùng `brain` (chiếm `brain` là gọi "loa ơi" lúc đang kêu không ai trả lời); việc khác tới giờ lúc đang kêu xếp vào `afterRing`. OTA đợi khi đang ngủ hoặc sắp báo thức 20 phút.
   `Tones` (âm báo tự tổng hợp) + `Sounds` (kho người dùng `files/sounds`, vai trò wake/bye, `wakeSound`/`endSound` = `lib` hoặc `random` (bỏ chọn ở `wakeSkip`/`endSkip`); 2.18.1: `Sounds.role` gán vai trò theo thư mục trong zip, trùng tên thì thay; báo thức `lib:<mã>`). Các tiếng anime người dùng đưa KHÔNG được cho vào kho mã hay APK.
   Giao diện: 5 thẻ (home, music, sleep, cal, set); cài đặt = `SETP` (danh sách) + `.pg` (`p-…`), mở bằng `go('set','grp-…')`/`setOpen`, `pageOn(id)` để biết trang đang mở; bảng nhập nổi `shOpen/shClose`; nút quay lại của điện thoại qua `navOpen/navDone`. Thêm cài đặt mới: ô trong `.pg` + `F` (+ `BOOL`) + `Cfg`.
-  Kho âm thanh (`Sounds`, tiếng gọi / tạm biệt) là tính năng ẩn theo yêu cầu người dùng: đừng nhắc trong README hay ghi chú phát hành.
+  Kho âm thanh (`Sounds`, tiếng gọi / tạm biệt) là tính năng ẩn theo yêu cầu người dùng: đừng nhắc trong README hay ghi chú phát hành; trên trang chỉ hiện khi `uiLab=true` (chạm 5 lần vào số phiên bản, phần tử `.labo`).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

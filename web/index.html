@@ -320,6 +320,7 @@ input[type=time],input[type=date]{width:100%;padding:11px 13px;border:1px solid 
 .slps .mi{display:inline-flex}.slps .mi button:first-child{border-radius:999px 0 0 999px;border-right:0}.slps .mi .x{border-radius:0 999px 999px 0;padding:10px 12px;color:var(--mute)}
 .mxs{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:8px}.mx{border:1.5px solid var(--line);border-radius:16px;background:var(--in,var(--bg));overflow:hidden}.mx button{display:flex;align-items:center;gap:9px;width:100%;min-height:52px;padding:8px 11px;border:0;background:none;color:var(--fg);font-weight:600;font-size:13.5px;line-height:1.25;text-align:left;cursor:pointer}
 .mx button span{font-size:21px;line-height:1}.mx input{display:none;width:calc(100% - 22px);margin:0 11px 8px}.mx.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}.mx.on input{display:block}
+html:not(.lab) .labo{display:none!important}#otaCur,#ver{-webkit-user-select:none;user-select:none;touch-action:manipulation}#otaCur{padding:8px 4px}
 /* ---------- kho âm thanh ---------- */
 .sd{display:flex;align-items:center;gap:7px;padding:8px 0;border-top:1px solid var(--line)}.sd:first-child{border-top:0}.sd .m{flex:1;min-width:0}.sd .m b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sd .m small{color:var(--mute)}
 .tg{flex:none;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mute);font-size:13px;font-weight:600;cursor:pointer}.tg.on{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -809,9 +810,9 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
     <label class="f">Tiếng khi tạm biệt (hết cuộc trò chuyện)</label>
     <div class="row" style="flex-wrap:nowrap"><select id="endSound" style="flex:1;min-width:0"></select><button class="btn ghost" onclick="endTest()">Nghe thử</button></div>
     <div id="rdB" class="hidden" style="margin-top:8px"></div>
-    <small class="mute" id="wakeSndSt" style="display:block;margin-top:8px">“Ngẫu nhiên”: bốc trong mọi tiếng đang chọn. “Kho âm thanh”: chỉ bốc trong các tiếng bạn đã gán bên dưới.</small>
+    <small class="mute" id="wakeSndSt" style="display:block;margin-top:8px">“Ngẫu nhiên”: mỗi lần phát một tiếng khác nhau trong các tiếng đang chọn.<span id="labNote"></span></small>
   </div>
-  <div class="card" id="grp-lib">
+  <div class="card labo" id="grp-lib">
     <h3>Kho âm thanh <span class="small mute" id="sdN"></span></h3>
     <small class="mute">Tải lên nhiều tiếng, rồi bấm <b>Gọi</b> hoặc <b>Tạm biệt</b> để chọn tiếng đó dùng lúc nào. Một tiếng dùng được cho cả hai.</small>
     <div class="row" style="margin-top:10px"><label class="btn" style="cursor:pointer">Thêm âm thanh…<input type="file" multiple accept="audio/*,video/*,.zip,.mp3,.mp4,.wav,.m4a,.ogg" style="display:none" onchange="sdUp(this)"></label><button class="btn ghost hidden" id="sdClr" onclick="sdClear()">Xóa hết</button></div>
@@ -1466,7 +1467,7 @@ function unymd(x){return+String(x||'').replace(/-/g,'')||0}
 /* báo thức */
 var AL=null;
 function alEdit(id){var t=alarms().filter(function(x){return x.id===id})[0],o=t&&t.opt||{};AL={id:id,days:t?t.days:0,on:t?t.on!==false:true,opt:o,date:0};
-  var hm=t?t.hm:390,sn=[['','Theo cài đặt chung']].concat(ALSND).concat(SD.map(function(x){return['lib:'+x.id,'Kho: '+x.name]}));
+  var hm=t?t.hm:390,sn=[['','Theo cài đặt chung']].concat(ALSND).concat(libOpts());if(/^lib:/.test(o.sound||'')&&!sn.some(function(x){return x[0]===o.sound}))sn.push([o.sound,'Tiếng của bạn']);
   shOpen('<h3>'+(t?'Sửa báo thức':'Báo thức mới')+'</h3><input type="time" id="alT" class="bigt" value="'+hmTxt(hm)+'">'+
    '<label class="f">Lặp lại</label><div class="dch" id="alD">'+DN.map(function(d,i){return'<button type="button" onclick="alDay('+(1<<i)+')" aria-label="'+DNF[i]+'">'+d+'</button>'}).join('')+'</div>'+
    '<div class="row dq"><button type="button" class="btn ghost sm" onclick="alDay(0)">Một lần</button><button type="button" class="btn ghost sm" onclick="alDay(-127)">Hằng ngày</button><button type="button" class="btn ghost sm" onclick="alDay(-31)">T2 đến T6</button><button type="button" class="btn ghost sm" onclick="alDay(-96)">Cuối tuần</button></div>'+
@@ -1579,17 +1580,22 @@ function slOpt(){var a=+$('sleepVol').value;$('sleepVolV').textContent=a?'tối 
 /* ---------- kho âm thanh ---------- */
 var SD=[],TNW=[['ding','Leng keng'],['rise','Đi lên'],['water','Giọt nước'],['scifi','Khoa học viễn tưởng'],['harp','Đàn hạc'],['marimba','Mộc cầm']],TNB=[['harpdown','Đàn hạc đi xuống'],['fall','Đi xuống'],['drop','Giọt nước rơi'],['bow','Chuông chào']],
  ALSND=[['chime','Ting-tong'],['morning','Bình minh (giai điệu)'],['birdsong','Chim hót buổi sáng'],['soft','Nhẹ nhàng (đàn hạc)'],['marimbas','Mộc cầm vui'],['bell','Chuông đồng ngân'],['rooster','Gà gáy'],['radar','Radar'],['digital','Đồng hồ điện tử'],['custom','File tự tải lên']];
-function sdOpts(){function f(id,a){var e=$(id),c=CFG[id]||e.value;e.innerHTML=a.map(function(o){return'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('');
-    if(c&&!a.some(function(o){return o[0]===c}))e.insertAdjacentHTML('beforeend','<option value="'+esc(c)+'">'+(/^lib:/.test(c)?'Từ kho âm thanh':esc(c))+'</option>');if(c)e.value=c}
+function lab(){return CFG.uiLab==='true'}
+function libOpts(){return lab()?SD.map(function(x){return['lib:'+x.id,'Kho: '+x.name]}):[]}
+function sdOpts(){document.documentElement.classList.toggle('lab',lab());$('labNote').textContent=lab()?' “Kho âm thanh”: chỉ lấy các tiếng bạn đã gán bên dưới.':'';function f(id,a){var e=$(id),c=CFG[id]||e.value;e.innerHTML=a.map(function(o){return'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('');
+    if(c&&!a.some(function(o){return o[0]===c}))e.insertAdjacentHTML('beforeend','<option value="'+esc(c)+'">'+(/^lib(:|$)/.test(c)?'Tiếng của bạn':esc(c))+'</option>');if(c)e.value=c}
   var w=SD.filter(function(x){return x.wake}).length,b=SD.filter(function(x){return x.bye}).length;
-  f('wakeSound',[['random','Ngẫu nhiên'],['bakayaro','“Bakayaro!”'],['lib','Kho âm thanh ('+w+' tiếng đã gán)']].concat(TNW).concat([['beep','Tiếng bíp'],['custom','File tải lên trước đây']]));
-  f('endSound',[['random','Ngẫu nhiên'],['chime','Hai nốt nhẹ'],['lib','Kho âm thanh ('+b+' tiếng đã gán)']].concat(TNB).concat([['beep','Tiếng bíp'],['wake','Giống tiếng khi gọi'],['off','Không phát gì']]));
-  rdDraw();f('alarmSound',ALSND.concat(SD.map(function(x){return['lib:'+x.id,'Kho: '+x.name]})))}
+  f('wakeSound',[['random','Ngẫu nhiên'],['bakayaro','“Bakayaro!”'],['lib','Kho âm thanh ('+w+' tiếng đã gán)']].filter(function(o){return lab()||o[0]!=='lib'}).concat(TNW).concat([['beep','Tiếng bíp'],['custom','File tải lên trước đây']]));
+  f('endSound',[['random','Ngẫu nhiên'],['chime','Hai nốt nhẹ'],['lib','Kho âm thanh ('+b+' tiếng đã gán)']].filter(function(o){return lab()||o[0]!=='lib'}).concat(TNB).concat([['beep','Tiếng bíp'],['wake','Giống tiếng khi gọi'],['off','Không phát gì']]));
+  rdDraw();f('alarmSound',ALSND.concat(libOpts()))}
+/* mục ẩn: chạm 5 lần liền vào số phiên bản để hiện / giấu */
+(function(){var n=0,t=0;['otaCur','ver'].forEach(function(i){$(i).addEventListener('click',function(){var k=Date.now();n=k-t<900?n+1:1;t=k;if(n<5)return;n=0;var on=!lab();
+  api('config',{uiLab:String(on)}).then(function(j){if(j.ok===false)return;CFG.uiLab=String(on);sdOpts();toast(on?'Đã mở mục ẩn':'Đã giấu mục ẩn');if(on)go('set','grp-lib')})})})})();
 /* ngẫu nhiên: chọn các tiếng tham gia (tiếng trong kho đã gán thì luôn tham gia) */
 function rdDraw(){[['wakeSound','wakeSkip','rdW',[['bakayaro','Bakayaro!']].concat(TNW),'wake','Gọi'],['endSound','endSkip','rdB',[['chime','Hai nốt nhẹ']].concat(TNB),'bye','Tạm biệt']].forEach(function(a){
   var on=$(a[0]).value==='random',b=$(a[2]),k=SD.filter(function(x){return x[a[4]]});b.classList.toggle('hidden',!on);if(!on)return;var off=(CFG[a[1]]||'').split(',');
-  b.innerHTML='<small class="mute">Chạm để bỏ hoặc thêm vào lượt ngẫu nhiên:</small><div class="dq">'+a[3].map(function(t){return'<button type="button" class="btn ghost sm'+(off.indexOf(t[0])<0?' sel':'')+'" aria-pressed="'+(off.indexOf(t[0])<0)+'" onclick="rdSet(\''+a[1]+'\',\''+t[0]+'\')">'+esc(t[1])+'</button>'}).join('')+'</div>'+
-    '<small class="mute" style="display:block;margin-top:7px">'+(k.length?'Cộng với '+k.length+' tiếng trong kho đã gán “'+a[5]+'”: '+esc(k.map(function(x){return x.name}).join(', '))+'.':'Tiếng trong kho gán “'+a[5]+'” cũng tự vào lượt ngẫu nhiên.')+'</small>'})}
+  b.innerHTML='<small class="mute">Chạm để bỏ hoặc thêm vào lượt ngẫu nhiên:</small><div class="dq">'+a[3].map(function(t){return'<button type="button" class="btn ghost sm'+(off.indexOf(t[0])<0?' sel':'')+'" aria-pressed="'+(off.indexOf(t[0])<0)+'" onclick="rdSet(\''+a[1]+'\',\''+t[0]+'\')">'+esc(t[1])+'</button>'}).join('')+'</div>'+(!lab()?'':
+    '<small class="mute labo" style="display:block;margin-top:7px">'+(k.length?'Cộng với '+k.length+' tiếng trong kho đã gán “'+a[5]+'”: '+esc(k.map(function(x){return x.name}).join(', '))+'.':'Tiếng trong kho gán “'+a[5]+'” cũng tự vào lượt ngẫu nhiên.')+'</small>')})}
 function rdSet(k,id){var o=(CFG[k]||'').split(',').filter(Boolean),i=o.indexOf(id),d={};if(i<0)o.push(id);else o.splice(i,1);d[k]=o.join(',');CFG[k]=d[k];rdDraw();api('config',d)}
 document.addEventListener('change',function(e){if(e.target.id==='wakeSound'||e.target.id==='endSound')rdDraw()});
 sdOpts();
@@ -1636,7 +1642,7 @@ function sfind(){var raw=v('sq').toLowerCase().normalize('NFC'),q=plainVi(raw).t
   $('setList').classList.toggle('hidden',!!q);o.classList.toggle('hidden',!q);if(!q)return;
   document.querySelectorAll('#setP .pg').forEach(function(p){var pt=setTitle(p.id);
     if(V(pt)){R.push([0,pt,'Mở mục này',p.id]);seen[p.id+'|'+pt]=1}
-    p.querySelectorAll('.card').forEach(function(c){if(c.classList.contains('hidden'))return;if(!c.id)c.id='c'+(sfind.n=(sfind.n||0)+1);
+    p.querySelectorAll('.card').forEach(function(c){if(c.classList.contains('hidden')||c.classList.contains('labo')&&!lab())return;if(!c.id)c.id='c'+(sfind.n=(sfind.n||0)+1);
       var h=c.querySelector('h3'),ht=h?h.childNodes[0].textContent.trim():pt;
       c.querySelectorAll('h3,label.f,.sw>span,summary,option,button,small').forEach(function(e){
         if(!V(e.textContent))return;

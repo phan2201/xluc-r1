@@ -90,6 +90,7 @@ public final class Cfg {
         {"eqBands", ""},                // mức từng dải (millibel), cách nhau dấu phẩy — khi eqPreset = custom
         {"eqBass", "0"},                // tăng bass 0..1000
         {"uiGlass", "liquid"},          // kính mờ trang điều khiển: off | medium | strong | liquid
+        {"uiLab", "false"},             // hiện mục ẩn (kho âm thanh): chạm 5 lần vào số phiên bản
         {"uiAccent", "violet"},         // màu chủ đạo trang điều khiển: violet | blue | teal | green | orange | pink
         {"bgTheme", "auto"},            // trang trí theo mùa: auto | rotate (tự đổi) | tên mẫu trong THM (index.html) | none
         {"bgEvery", "30"},              // rotate: đổi mẫu mỗi bao nhiêu phút
