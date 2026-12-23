@@ -1,9 +1,9 @@
 {
- "versionCode": 47,
- "versionName": "2.18.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/c522f720136df5a15cef856b5aa58c1f2795544a/XLUC-R1-2.18.1.apk",
- "sha256": "718f9e722f089ee5af75bf7e7c5b5ff30161d725f82014ed3e8b0d56d2b30551",
- "size": 9975277,
- "notes": "Đi ngủ với 24 âm thanh thư giãn, lịch và ghi chú có nhắc, báo thức mới, cài đặt gọn lại",
- "source": "3ef4b596db11b7fceac43180f0b87d25b7d59932"
+ "versionCode": 48,
+ "versionName": "2.18.2",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/acfd6d815e135f525ed0e5f26bd802fd17cea8e2/XLUC-R1-2.18.2.apk",
+ "sha256": "3d71fa06f5e7dbbddefce68114d2c8857b538e255e76ee2fd0005885a781546a",
+ "size": 9987565,
+ "notes": "Gọi “loa ơi” nhạy hơn, dạy loa nhận giọng bạn, nghe được cả lúc đang phát âm thanh ngủ, sửa khóa trợ lý gốc, giành riêng nút trên loa, tách báo thức / nhắc việc / hẹn giờ",
+ "source": "728982b6c43afa8a4a4d67bfaf1b3bfa827073cd"
 }
