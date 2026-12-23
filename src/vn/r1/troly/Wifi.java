@@ -20,6 +20,8 @@ public final class Wifi {
     private final WifiManager wm;
     volatile String status = "";
     private volatile boolean busy = false;
+    static volatile long waitMs = 40000;
+    volatile boolean joined = false;                       // lần kết nối gần nhất có vào được mạng không
 
     public Wifi(Context ctx) { wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE); }
 
@@ -71,18 +73,39 @@ public final class Wifi {
 
     public JSONObject info() throws Exception {
         JSONObject o = new JSONObject().put("enabled", wm.isWifiEnabled()).put("ssid", currentSsid()).put("ip", Net.ip())
-                .put("status", status).put("busy", busy);
+                .put("status", status).put("busy", busy).put("ap", Net.hotspot);
         try { WifiInfo i = wm.getConnectionInfo(); if (i != null) o.put("rssi", i.getRssi()).put("bars", bars(i.getRssi())); } catch (Throwable ignored) { }
         return o;
     }
 
-    /** Quét mạng xung quanh (đợi tối đa ~4 giây cho kết quả mới). */
-    public JSONArray scan() throws Exception {
+    private volatile List<String[]> seen = new ArrayList<>();      // lần quét cuối: loa đang phát WiFi thì không quét được
+    boolean busy() { return busy; }
+
+    List<String[]> remember() throws Exception {
         try { wm.startScan(); } catch (Throwable ignored) { }
         Thread.sleep(3500);
         List<String[]> raw = new ArrayList<>();
         List<ScanResult> rs = wm.getScanResults();
         if (rs != null) for (ScanResult r : rs) raw.add(new String[]{r.SSID, r.capabilities, String.valueOf(r.level)});
+        if (!raw.isEmpty()) seen = raw;
+        return raw;
+    }
+
+    /** Mọi mạng đã lưu đều được tự nối (enableNetwork(…, true) tắt các mạng khác). */
+    void enableAll() {
+        try { for (WifiConfiguration c : wm.getConfiguredNetworks()) wm.enableNetwork(c.networkId, false); wm.saveConfiguration(); } catch (Throwable ignored) { }
+    }
+
+    static void check(String ssid, String password, String sec) throws Exception {
+        if (ssid == null || ssid.trim().isEmpty()) throw new Exception("Chưa chọn mạng");
+        if ("eap".equals(sec)) throw new Exception("Mạng doanh nghiệp (EAP) chưa hỗ trợ");
+        if ("psk".equals(sec) && !password.isEmpty() && (password.length() < 8 || password.length() > 63))
+            throw new Exception("Mật khẩu WiFi phải từ 8 đến 63 ký tự");
+    }
+
+    /** Quét mạng xung quanh (đợi tối đa ~4 giây cho kết quả mới). */
+    public JSONArray scan() throws Exception {
+        List<String[]> raw = Net.hotspot ? seen : remember();
         String cur = currentSsid();
         java.util.Set<String> saved = new java.util.HashSet<>();
         try { for (WifiConfiguration c : wm.getConfiguredNetworks()) saved.add(unquote(c.SSID)); } catch (Throwable ignored) { }
@@ -108,11 +131,9 @@ public final class Wifi {
      */
     public void connect(final String ssid, final String password, final String sec) throws Exception {
         if (busy) throw new Exception("Đang kết nối, đợi chút");
-        if (ssid == null || ssid.trim().isEmpty()) throw new Exception("Chưa chọn mạng");
-        if ("eap".equals(sec)) throw new Exception("Mạng doanh nghiệp (EAP) chưa hỗ trợ");
-        if ("psk".equals(sec) && !password.isEmpty() && (password.length() < 8 || password.length() > 63))
-            throw new Exception("Mật khẩu WiFi phải từ 8 đến 63 ký tự");
+        check(ssid, password, sec);
         busy = true;
+        joined = false;
         final String prevSsid = currentSsid();
         final int prevId = wm.getConnectionInfo() != null ? wm.getConnectionInfo().getNetworkId() : -1;
         new Thread(new Runnable() { @Override public void run() {
@@ -126,6 +147,9 @@ public final class Wifi {
                     if (old != null) wm.removeNetwork(old.networkId);
                     WifiConfiguration c = new WifiConfiguration();
                     c.SSID = quote(ssid);
+                    boolean shown = false;
+                    for (String[] r : seen) shown |= ssid.equals(r[0]);
+                    c.hiddenSSID = !shown;                                  // mạng ẩn / gõ tay: phải gọi đích danh
                     if ("psk".equals(sec)) c.preSharedKey = quote(password);
                     else if ("wep".equals(sec)) {
                         c.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE);
@@ -138,10 +162,11 @@ public final class Wifi {
                 wm.enableNetwork(id, true);
                 wm.saveConfiguration();
                 wm.reconnect();
-                long until = System.currentTimeMillis() + 40000;
+                long until = System.currentTimeMillis() + waitMs;
                 while (System.currentTimeMillis() < until) {
                     Thread.sleep(1000);
                     if (ssid.equals(currentSsid()) && Net.online() && wm.getConnectionInfo().getIpAddress() != 0) {
+                        joined = true;
                         status = "Đã kết nối “" + ssid + "” — IP " + Net.ip();
                         L.i("WiFi: " + status);
                         if (prevId >= 0) try { wm.enableNetwork(prevId, false); } catch (Throwable ignored) { }   // mạng cũ vẫn được tự nối khi cần

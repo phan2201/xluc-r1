@@ -128,6 +128,7 @@ public final class WebServer {
             String range = null;
             String h;
             Map<String, String> heads = new HashMap<>();
+            if (Net.hotspot && !s.getInetAddress().isLoopbackAddress()) svc.hotspot.used = System.currentTimeMillis();
             while (!(h = readLine(in)).isEmpty()) {
                 int i = h.indexOf(':');
                 if (i <= 0) continue;
@@ -344,7 +345,7 @@ public final class WebServer {
             String k = it.next();
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
-                    || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
+                    || k.startsWith("night") || k.startsWith("dlna") || k.equals("apAuto") || k.equals("apName") || k.equals("apPass") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
                     || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui"))) return false;
         }
         return true;
@@ -685,7 +686,9 @@ public final class WebServer {
                 JSONObject r = ok();
                 switch (act) {
                     case "scan": r.put("list", svc.wifi.scan()); break;
-                    case "connect": svc.wifi.connect(in.optString("ssid").trim(), in.optString("password"), in.optString("sec", "psk")); break;
+                    case "ap": svc.hotspot.toggle(); break;             // bật / tắt loa phát WiFi
+                    case "connect": if (Net.hotspot) { svc.hotspot.join(in.optString("ssid").trim(), in.optString("password"), in.optString("sec", "psk")); break; }
+                        svc.wifi.connect(in.optString("ssid").trim(), in.optString("password"), in.optString("sec", "psk")); break;
                     case "forget": if (!svc.wifi.forget(in.optString("ssid"))) throw new Exception("Không quên được mạng này (mạng đang dùng thì không quên)"); break;
                     default: break;
                 }

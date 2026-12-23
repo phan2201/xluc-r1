@@ -1391,6 +1391,35 @@ public class Tests {
             eq("mã lạ", false, Bgm.valid("../x") || Bgm.valid(null));
         } catch (Exception x) { eq("nhạc nền không ném lỗi", "ổn", x.toString()); }
 
+        // ---- loa phát WiFi khi mất mạng
+        {
+            Hotspot.Plan q = new Hotspot.Plan(); long T0 = 1000000, m = 60000; StringBuilder w = new StringBuilder(); boolean on = false;
+            eq("có mạng thì không phát", Hotspot.Plan.Do.NONE, q.tick(T0, true, true, false, true, 0));
+            for (long x = 0; x < 15 * m; x += 5000) {                                                   // mất mạng 15 phút, không ai nối vào
+                Hotspot.Plan.Do d = q.tick(T0 + x, true, false, on, true, 0);
+                if (d == Hotspot.Plan.Do.START) { on = true; q.started(T0 + x); w.append("+").append(x / 1000); } else if (d == Hotspot.Plan.Do.STOP) { on = false; w.append("-").append(x / 1000); }
+            }
+            eq("phát 5 phút, nghỉ 80 giây thử WiFi cũ", "+180-480+560-860", w.toString());
+            eq("có mạng lại thì thôi", Hotspot.Plan.Do.NONE, q.tick(T0 + 16 * m, true, true, false, true, 0));
+            eq("mất lại thì đếm từ đầu", Hotspot.Plan.Do.NONE, q.tick(T0 + 17 * m, true, false, false, true, 0));
+            q = new Hotspot.Plan(); q.tick(0, true, false, false, true, 0); q.started(200000);
+            eq("đang có người dùng trang thì không tắt", Hotspot.Plan.Do.NONE, q.tick(200000 + 9 * m, true, false, true, true, 200000 + 8 * m));
+            eq("bỏ đi 3 phút thì nghỉ", Hotspot.Plan.Do.STOP, q.tick(200000 + 11 * m + 1, true, false, true, true, 200000 + 8 * m));
+            q = new Hotspot.Plan(); q.tick(0, true, false, false, false, 0);
+            eq("loa mới, chưa có WiFi nào: phát sau 45 giây", Hotspot.Plan.Do.START, q.tick(45000, true, false, false, false, 0)); q.started(45000);
+            eq("và phát hoài", Hotspot.Plan.Do.NONE, q.tick(45000 + 60 * m, true, false, true, false, 0));
+            q = new Hotspot.Plan(); q.tick(0, true, false, false, true, 0); q.failed(3 * m);
+            eq("chip không phát được: 10 phút sau mới thử lại", Hotspot.Plan.Do.NONE, q.tick(12 * m, true, false, false, true, 0));
+            eq("thử lại", Hotspot.Plan.Do.START, q.tick(13 * m, true, false, false, true, 0));
+            q = new Hotspot.Plan(); q.tick(0, false, false, false, true, 0); eq("tắt tự phát", Hotspot.Plan.Do.NONE, q.tick(60 * m, false, false, false, true, 0));
+            q.started(60 * m); eq("bấm tay rồi bỏ quên: 5 phút sau trả WiFi", Hotspot.Plan.Do.STOP, q.tick(65 * m, false, false, true, true, 0));
+            eq("tên và mật khẩu", "XLUC-R1 12345678 12345678 matkhau99", Hotspot.cleanName(" ") + " " + Hotspot.cleanPass("ngắn") + " " + Hotspot.cleanPass("mật khẩu dài") + " " + Hotspot.cleanPass("matkhau99"));
+            eq("mật khẩu riêng không bị gửi đi đọc", false, Hotspot.lines("Loa bếp", "matkhau99").toString().contains("matkhau99"));
+            eq("mật khẩu riêng thì đọc câu riêng", "ap-rieng", Hotspot.lines("Loa bếp", "matkhau99").keySet().iterator().next());
+            eq("câu nào cũng có bản dự phòng", true, new java.util.HashSet<>(java.util.Arrays.asList(new java.io.File("res-java/vn/r1/troly/giong").list())).containsAll(java.util.Arrays.asList("ap-duoc.mp3", "ap-khong.mp3", "ap-tat.mp3", "ap-dia-chi.mp3")));
+            for (String c : new String[]{"ap-mac-dinh", "ap-rieng", "ap-dia-chi", "ap-duoc", "ap-khong", "ap-tat"}) if (!new java.io.File("res-java/vn/r1/troly/giong/" + c + ".mp3").exists()) eq("câu thu sẵn " + c, "có", "không");
+        }
+
         try { AirTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("AirPlay không ném lỗi", "ổn", x.toString()); }
 
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);

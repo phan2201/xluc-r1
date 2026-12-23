@@ -5,7 +5,11 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
 
-### Bản 2.21 — cập nhật loa khi không có Internet
+### Bản 2.21 — loa tự phát WiFi để cài mạng, cập nhật khi không có Internet
+
+- **Loa tự phát WiFi khi mất mạng**: nối điện thoại vào WiFi `XLUC-R1` (mật khẩu `12345678`, đổi được), mở `http://192.168.43.1:8080`, chọn WiFi nhà và nhập mật khẩu. Sai mật khẩu thì loa báo và phát lại để nhập lại.
+- **Nhấn nhanh nút trên đầu loa 4 lần** để bật / tắt phát WiFi bất cứ lúc nào. Mất mạng 3 phút thì loa tự phát; cứ 5 phút nghỉ một lúc để thử nối lại WiFi cũ. Tắt được ở Cài đặt → WiFi.
+- **Loa đọc hướng dẫn bằng giọng nói** dù không có mạng (câu tải sẵn lúc còn mạng, chưa có thì dùng giọng kèm trong app). Tự phát ban đêm hoặc lúc đang ngủ thì không đọc.
 
 - **Loa không có Internet vẫn lên được bản mới** (Cài đặt → Cập nhật phần mềm → “Loa không có Internet?”): bấm **Tải bằng điện thoại này**, điện thoại tải file bằng 4G/5G rồi gửi sang loa qua WiFi. Đang tải mà rời WiFi của loa thì nối lại, trang tự gửi tiếp.
 - Hoặc **chọn file đã tải** (`XLUC-R1-….apk` ở nhánh [`ota`](https://github.com/phan2201/xluc-r1/tree/ota)).

@@ -111,6 +111,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.20 (nhạc nền): bỏ `MP`/`mseg`/`musWav`/`/api/bgmupload` và `Bgm` cũ. 24 bản MP3 nằm trên nhánh **`nhac`** (`v1/<chủ đề>.mp3`), `Bgm.SONGS` giữ số khung + SHA-256, loa tải khi cần vào `files/bgm`; soạn và xuất ở `tools/nhac` (README ở đó).
   `Bgm.Loop` giải mã bằng MediaCodec và nối đúng mẫu nhờ lề PRE; điện thoại dùng `loopStart/loopEnd` của WebAudio với file lấy từ `/api/bgmfile`. Thêm hình nền mới thì phải thêm bản nhạc (Tests kiểm tra). Thử: `-Dr1.nhac=<địa chỉ>`, `-Dr1.bgm=mp`.
 - 2.21: `/api/apkupload` → `Updater.receive` (nhận file, `genuine` kiểm tra gói / khóa / phiên bản, `apply` cài ở luồng riêng). Trang: `OFF`/`offGet` (điện thoại tự đọc `urls` từ GitHub, giữ blob, chờ có lại WiFi loa thì gửi). Thử máy ảo: bật adbd2, gửi bằng `curl --data-binary`.
+  `Hotspot` (phát WiFi khi mất mạng; `Plan` = lịch phát / nghỉ, thử được; `setWifiApEnabled` gọi qua phản chiếu, cần CHANGE_NETWORK_STATE; `join` = tắt phát → vào WiFi nhà → hỏng thì phát lại). Nút 4 lần = `hotspot.toggle`, 3 lần giờ cũng chờ hết nhịp nhấn. `Net.hotspot` làm `Net.online()` = false.
+  Câu đọc khi mất mạng: `Speaker.prepare` (giọng Google tải sẵn, `files/giong`) → `Speaker.clip` (dự phòng `res-java/…/giong`, piper vais1000, CC BY 4.0). Máy ảo không có chip WiFi: chỉ thử được tới bước gọi hàm; AppIT dùng `Hotspot.radio` giả. **Chưa thử trên loa thật.**
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

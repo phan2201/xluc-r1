@@ -45,6 +45,7 @@ public class TroLyService extends Service {
     BtSpeaker bt;
     final Eq eq = new Eq();
     Wifi wifi;
+    Hotspot hotspot;
     Playlists playlists;
     volatile String health = "";
     private volatile long mainBeat = System.currentTimeMillis();
@@ -60,7 +61,7 @@ public class TroLyService extends Service {
     private WebServer web;
     private final ExecutorService brain = Executors.newSingleThreadExecutor();
     private final Object lock = new Object();
-    private volatile boolean running = true;
+    volatile boolean running = true;
     private volatile boolean listenRequested = false;
     volatile boolean micPaused = false;
     volatile String state = "sẵn sàng";
@@ -161,6 +162,7 @@ public class TroLyService extends Service {
         ha = new HomeAssistant(cfg, haSpeaker());
         bt = new BtSpeaker(this);
         wifi = new Wifi(this);
+        hotspot = new Hotspot(this);
         bt.onConnect(new Runnable() { @Override public void run() {
             if (player.isPlaying()) player.stop();
             sayAsync("Đã kết nối Bluetooth.");
@@ -199,6 +201,8 @@ public class TroLyService extends Service {
         if (!"off".equals(System.getProperty("r1.keysvc")))
             new Thread(new Runnable() { @Override public void run() { btnReader.loop(); } }, "button-reader").start();
         applyServices();
+        if (!"off".equals(System.getProperty("r1.ap")))
+            new Thread(new Runnable() { @Override public void run() { hotspot.loop(); } }, "hotspot-loop").start();
         if (cfg.b("resumeOnBoot") && Resume.shouldResume(resumeState, System.currentTimeMillis())) {
             final Resume.State rs = resumeState;
             new Thread(new Runnable() { @Override public void run() { resumePlay(rs); } }, "resume").start();
@@ -416,11 +420,12 @@ public class TroLyService extends Service {
             sayAsync("Đã tắt báo thức.");
             return;
         }
-        if (count > 3) return;
+        if (count > 4) return;
         new Thread(new Runnable() { @Override public void run() {
-            if (count == 3) { toggleBluetooth(); return; }
             if (!lastPress(now)) return;                                // còn nhấn tiếp: lần nhấn sau lo
-            if (count == 2) toggleWake(); else buttonAction();
+            if (count == 4) { L.i("Nút trên loa: bật / tắt phát WiFi"); hotspot.toggle(); }
+            else if (count == 3) toggleBluetooth();
+            else if (count == 2) toggleWake(); else buttonAction();
         } }, "button").start();
     }
 
@@ -1932,6 +1937,7 @@ public class TroLyService extends Service {
                 .put("timers", timers.json(System.currentTimeMillis(), tz()))
                 .put("ringing", ringing)
                 .put("errors", L.errorCount())
+                .put("ap", Net.hotspot).put("apNote", hotspot.note)
                 .put("airInfo", air == null ? "Đang tắt" : air.info()).put("cast", player.casting())
                 .put("dlna", dlna != null && dlna.running())
                 .put("bt", bt.status + (bt.connected.isEmpty() ? "" : " · đang kết nối " + bt.connected)

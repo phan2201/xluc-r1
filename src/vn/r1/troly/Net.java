@@ -11,7 +11,9 @@ import java.util.Collections;
 
 public final class Net {
     /** Đã có mạng (có địa chỉ IP thật). */
-    public static boolean online() { return !NO_IP.equals(ip()); }
+    public static boolean online() { return !hotspot && !NO_IP.equals(ip()); }
+    /** Loa đang tự phát WiFi (có IP nhưng không ra được mạng nào). */
+    static volatile boolean hotspot = false;
 
     static final String NO_IP = "IP-cua-loa";
 

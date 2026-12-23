@@ -78,6 +78,7 @@ public class AppIT {
         System.setProperty("r1.nctApi", base + "/nct");
         System.setProperty("r1.watchdog", "off");
         System.setProperty("r1.keysvc", "off");                  // không bật trợ năng qua ADB khi kiểm thử
+        System.setProperty("r1.ap", "off");                      // Robolectric không có WiFi thật
         System.setProperty("r1.airplay", "off");                 // bài riêng về AirPlay tự bật
         System.setProperty("r1.ddg", base + "/ddg");                // tự phục hồi sẽ tắt tiến trình kiểm thử
     }
@@ -1567,5 +1568,32 @@ public class AppIT {
 
     private JSONObject apkUp(byte[] b) throws Exception {
         try (Response r = http.newCall(new Request.Builder().url(url("/api/apkupload")).post(RequestBody.create(MediaType.parse("application/octet-stream"), b)).build()).execute()) { return new JSONObject(r.body().string()); }
+    }
+
+    /** Loa phát WiFi để cài mạng: nhấn nút 4 lần, chọn WiFi trên trang, sai thì phát lại, đúng thì tắt hẳn. */
+    @Test public void hotspotToSetUpWifi() throws Exception {
+        final int[] st = {11}; final java.util.List<String> did = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+        Hotspot.radio = new Hotspot.Radio() {
+            @Override public int state() { return st[0]; }
+            @Override public boolean set(android.net.wifi.WifiConfiguration c, boolean on) { did.add(on ? "phát " + c.SSID + " " + c.preSharedKey : "tắt"); st[0] = on ? 13 : 11; return true; }
+        };
+        Wifi.waitMs = 2500;
+        try {
+            start("mode", "claude", "claudeKey", "k", "apPass", "matkhaurieng");
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) svc.getApplicationContext().getSystemService(android.content.Context.WIFI_SERVICE);
+            wm.setWifiEnabled(true);
+            for (int i = 0; i < 4; i++) { svc.buttonDown("nhân"); Thread.sleep(100); }
+            waitFor("loa phát WiFi", () -> svc.hotspot.on && svc.hotspot.note.contains("XLUC-R1"), 12000);
+            assertEquals("[phát XLUC-R1 matkhaurieng]", did.toString()); assertFalse(svc.cfg.b("btOn"));
+            assertTrue(get("/api/status").getBoolean("ap")); assertFalse("đang phát thì coi như chưa có mạng", Net.online());
+            assertTrue(get("/api/wifi").getJSONObject("info").getBoolean("ap"));
+            assertFalse(post("/api/wifi", "{\"action\":\"connect\",\"ssid\":\"Nhà\",\"password\":\"123\",\"sec\":\"psk\"}").getBoolean("ok"));
+            assertTrue(post("/api/wifi", "{\"action\":\"connect\",\"ssid\":\"Nhà\",\"password\":\"saimatkhau\",\"sec\":\"psk\"}").getBoolean("ok"));
+            waitFor("không vào được thì phát lại", () -> did.size() == 3 && svc.hotspot.on && svc.hotspot.note.contains("Chưa vào được “Nhà”"), 25000);
+            Thread.sleep(300);
+            post("/api/wifi", "{\"action\":\"ap\"}");
+            waitFor("tắt phát", () -> !svc.hotspot.on && !Net.hotspot && st[0] == 11, 12000);
+            assertTrue(wm.isWifiEnabled()); assertTrue(Net.online()); assertFalse(get("/api/status").getBoolean("ap"));
+        } finally { Hotspot.radio = null; Wifi.waitMs = 40000; Net.hotspot = false; }
     }
 }

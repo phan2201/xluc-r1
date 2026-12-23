@@ -477,6 +477,49 @@ public final class Speaker {
         playPcm(s, rate);
     }
 
+    /** File giọng Google tải sẵn cho một câu; tên file theo nội dung nên đổi câu là tải lại. */
+    private File ready(String name, String text) { return new File(new File(ctx.getFilesDir(), "giong"), name + "-" + Integer.toHexString(text.hashCode()) + ".mp3"); }
+
+    /** Lúc còn mạng: tải sẵn câu sẽ phải đọc khi mất mạng. */
+    void prepare(String name, String text) throws Exception {
+        File f = ready(name, text), dir = f.getParentFile();
+        if (f.exists()) return;
+        ByteArrayOutputStream all = new ByteArrayOutputStream();
+        int i = 700;
+        for (String p : split(text, 170)) {
+            File t = fetchGoogle(p, i++);
+            try (InputStream in = new java.io.FileInputStream(t)) { all.write(Net.readAll(in)); } finally { t.delete(); }
+        }
+        dir.mkdirs();
+        File[] old = dir.listFiles();
+        if (old != null) for (File o : old) if (o.getName().startsWith(name + "-")) o.delete();
+        File tmp = new File(dir, "tai.tmp");
+        try (OutputStream o = new FileOutputStream(tmp)) { o.write(all.toByteArray()); }
+        if (!tmp.renameTo(f)) throw new Exception("không lưu được");
+    }
+
+    /**
+     * Đọc câu không cần mạng: bản giọng Google tải sẵn (`prepare`), chưa có thì bản kèm trong app
+     * (giọng máy từ mô hình piper vais1000, dữ liệu VAIS-1000, CC BY 4.0).
+     */
+    void clip(String name, String text) {
+        try {
+            File g = ready(name, text);
+            if (g.exists()) try { int[] r = new int[1]; short[] pcm = decodeToMono(g.getAbsolutePath(), r); playPcm(pcm, r[0]); return; }
+            catch (Exception e) { g.delete(); }
+            File f = new File(ctx.getCacheDir(), "giong-" + name + ".mp3");
+            InputStream in = Speaker.class.getResourceAsStream("/vn/r1/troly/giong/" + name + ".mp3");
+            if (in == null) return;
+            OutputStream o = new FileOutputStream(f);
+            try { byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
+            finally { o.close(); in.close(); }
+            int[] r = new int[1];
+            short[] pcm = decodeToMono(f.getAbsolutePath(), r);
+            f.delete();
+            playPcm(pcm, r[0]);
+        } catch (Throwable e) { L.i("Không phát được câu “" + name + "”: " + e.getMessage()); }
+    }
+
     /** File âm báo đang chọn (null = tiếng bíp). */
     File wakeFile(String m) throws Exception {
         if (m.startsWith("lib:")) return sounds.file(m.substring(4));

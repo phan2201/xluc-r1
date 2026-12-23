@@ -514,6 +514,7 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
 <main>
 <!-- ================= TRỢ LÝ ================= -->
 <section id="tab-home" class="tab on">
+  <div id="apBan" class="card banner hidden"><span class="em">📶</span><span><b>Loa chưa có WiFi</b><small>Chọn WiFi nhà để loa dùng được trợ lý và nhạc</small></span><button class="btn sm" style="margin-left:auto;flex:none" onclick="go('set','p-wifi')">Chọn</button></div>
   <div id="thmBanner" class="card banner hidden"><span class="em" id="thmEm"></span><span><b id="thmTitle"></b><small id="thmSub"></small></span><button class="btn sm ghost" style="margin-left:auto;flex:none" onclick="playMode(true)">Chơi</button></div>
   <div id="actCard" class="card act hidden">
     <h3 style="color:#fff;justify-content:center;margin-bottom:2px">Kích hoạt trợ lý Xiaozhi</h3>
@@ -835,7 +836,7 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
   <div class="pg" id="p-mic" data-title="Mic &amp; nút trên loa">
   <div class="card">
     <h3>Nút trên đầu loa</h3>
-    <small class="mute">Nhấn 1 lần: nói / dừng / tắt nhạc · 2 lần: bật tắt từ đánh thức · 3 lần: Bluetooth.</small>
+    <small class="mute">Nhấn 1 lần: nói / dừng / tắt nhạc · 2 lần: bật tắt từ đánh thức · 3 lần: Bluetooth · 4 lần: loa phát WiFi để cài mạng.</small>
     <div class="sw" style="margin-top:6px"><span>Giữ app ở trên cùng<small id="frontSt">Cần bật để loa nhận được nút bấm</small></span><label class="toggle"><input type="checkbox" id="keepFront"><i></i></label></div>
     <div class="sw"><span>Giành riêng nút cho XLUC R1<small id="grabSt">Trợ lý gốc và app khác không nhận được nút nữa</small></span><label class="toggle"><input type="checkbox" id="btnGrab"><i></i></label></div>
     <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="api('button').then(function(j){if(j.ok)toast('Đã giả lập bấm nút')})">Thử như bấm nút</button>
@@ -1023,8 +1024,10 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
   <div class="card" id="grp-wifi">
     <h3>WiFi</h3>
     <div class="res" id="wfCur">…</div>
+    <div class="res hidden" id="wfAp" style="margin-top:8px"></div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" id="wfScanBtn" onclick="wfScan()">Tìm mạng WiFi</button></div>
     <div class="list" id="wfList"></div>
+    <button class="btn sm ghost" style="margin-top:8px" onclick="wfOther()">Mạng khác (gõ tên)…</button>
     <form class="hidden" id="wfForm" onsubmit="wfConnect();return false" style="margin-top:10px">
       <label class="f">Mật khẩu “<b id="wfName"></b>”</label>
       <div class="row"><input id="wfPass" type="password" autocomplete="off" placeholder="để trống nếu đã lưu / mạng mở"><button class="btn">Kết nối</button></div>
@@ -1032,6 +1035,14 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
     <small class="mute" style="display:block;margin-top:8px">Đổi sang mạng khác thì điện thoại cũng phải vào mạng đó mới mở được trang này (địa chỉ xluc-r1.local:8080).
       Không vào được mạng mới trong 40 giây thì loa tự quay lại mạng cũ.</small>
     <details class="adv"><summary>Mạng đã lưu</summary><div class="list" id="wfSaved"></div></details>
+  </div>
+  <div class="card" id="grp-ap">
+    <h3>Loa tự phát WiFi</h3>
+    <div class="sw" style="border-top:0;padding-top:0"><span>Phát WiFi khi loa mất mạng<small>Mất mạng 3 phút thì loa phát WiFi và đọc hướng dẫn (7 giờ sáng đến 10 giờ tối). Cứ 5 phút loa nghỉ một lúc để thử nối lại WiFi cũ</small></span><label class="toggle"><input type="checkbox" id="apAuto"><i></i></label></div>
+    <label class="f">Tên WiFi của loa</label><input id="apName" autocomplete="off" maxlength="32" placeholder="XLUC-R1">
+    <label class="f">Mật khẩu (8 ký tự trở lên, không dấu)</label><input id="apPass" autocomplete="off" maxlength="63" placeholder="12345678">
+    <div class="row" style="margin-top:8px"><button class="btn ghost" id="apBtn" onclick="apToggle()">Phát WiFi ngay</button></div>
+    <small class="mute" style="display:block;margin-top:6px">Cách dùng: điện thoại nối vào WiFi này (máy báo “không có Internet” thì chọn vẫn dùng), mở <b>http://192.168.43.1:8080</b>, chọn WiFi nhà và nhập mật khẩu. Nhấn nhanh nút trên đầu loa <b>4 lần</b> để bật / tắt bất cứ lúc nào. Trang này xem và sửa được mọi cài đặt của loa nên hãy đặt mật khẩu riêng.</small>
   </div>
   <div class="card">
     <h3>Tên mạng của loa</h3>
@@ -1208,10 +1219,10 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaAir','dlnaName','btOn','btName',
+'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaAir','apAuto','apName','apPass','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
 'btnGrab','remindSound','remindVol','alarmBtn','alarmSnooze','alarmMax','alarmRamp','alarmLight','alarmBrief','noteTime','sleepMin','sleepVol','sleepDuck','sleepLight'];
-var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaAir:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -1720,7 +1731,7 @@ function introDraw(){var b='',m=CFG.mode||'xiaozhi';
     '<p>Mở trang này lần sau bằng:<br><b>http://'+esc(S.host||'xluc-r1.local')+':'+(S.port||8080)+'</b><br><span class="mute">hoặc</span> <b>http://'+esc(S.ip||'')+':'+(S.port||8080)+'</b></p>'+
     '<p class="small mute">Lưu trang vào màn hình chính của điện thoại để mở nhanh. Đổi WiFi cho loa ở Cài đặt → WiFi &amp; tên mạng.</p>';
   else b='<h3>4. Xong rồi! Vài mẹo nhỏ</h3><div class="list">'+
-    [['🔘','Nút trên đầu loa','Bấm để nói · đang nói thì bấm để ngắt lời · nhấn nhanh 2 lần bật / tắt từ đánh thức · 3 lần bật / tắt Bluetooth'],
+    [['🔘','Nút trên đầu loa','Bấm để nói · đang nói thì bấm để ngắt lời · nhấn nhanh 2 lần bật / tắt từ đánh thức · 3 lần bật / tắt Bluetooth · 4 lần phát WiFi để cài mạng'],
      ['🎵','Nghe nhạc','“mở bài Lạc trôi”, “mở đài VOV giao thông”, “thích bài này”'],
      ['⏰','Báo thức, lịch','“báo thức 6 giờ sáng”, “ngày mai có lịch gì”'],
      ['🌙','Đi ngủ','“loa ơi, đi ngủ”, “bật tiếng mưa và tiếng sấm”'],
@@ -2197,11 +2208,11 @@ musDraw();funSound(0);
 var WF=[],WFSEL=null;
 function wfBars(b){return'<span style="letter-spacing:-2px;font-weight:700">'+'▂▄▆█'.split('').map(function(c,i){return'<span style="opacity:'+(i<b?1:.25)+'">'+c+'</span>'}).join('')+'</span>'}
 function wfDraw(j){if(!j||!j.ok)return;var i=j.info||{};
-  $('wfCur').innerHTML=i.ssid?'Đang dùng: <b>'+esc(i.ssid)+'</b> '+wfBars(i.bars||0)+' · IP '+esc(i.ip||'')+(i.status?'<br><span class="mute">'+esc(i.status)+'</span>':'')
+  if(i.ap){$('wfCur').innerHTML='Loa đang phát WiFi riêng. Chọn WiFi nhà bạn bên dưới rồi nhập mật khẩu.'}else $('wfCur').innerHTML=i.ssid?'Đang dùng: <b>'+esc(i.ssid)+'</b> '+wfBars(i.bars||0)+' · IP '+esc(i.ip||'')+(i.status?'<br><span class="mute">'+esc(i.status)+'</span>':'')
     :(i.enabled===false?'WiFi đang tắt':'Chưa kết nối WiFi')+(i.status?'<br><span class="mute">'+esc(i.status)+'</span>':'');
   $('wfSaved').innerHTML=(j.saved||[]).map(function(s){return'<div class="it"><div class="m"><b>'+esc(s.ssid)+'</b><small>'+(s.current?'đang dùng':'đã lưu')+'</small></div>'+
     (s.current?'':'<button class="btn sm ghost" onclick="wfForget(\''+esc(s.ssid).replace(/'/g,"\\'")+'\')">Quên</button>')+'</div>'}).join('')||'<div class="empty">Chưa có</div>';
-  if(i.busy){clearTimeout(wfDraw._t);wfDraw._t=setTimeout(wfLoad,2000)}}
+  apDraw();if(i.busy){clearTimeout(wfDraw._t);wfDraw._t=setTimeout(wfLoad,2000)}}
 function wfLoad(){api('wifi',{},true).then(wfDraw)}
 function wfScan(){$('wfScanBtn').disabled=true;$('wfList').innerHTML='<div class="empty">Đang tìm mạng…</div>';
   api('wifi',{action:'scan'}).then(function(j){$('wfScanBtn').disabled=false;if(!j.ok)return;WF=j.list||[];wfDraw(j);
@@ -2210,7 +2221,16 @@ function wfScan(){$('wfScanBtn').disabled=true;$('wfList').innerHTML='<div class
       :'<div class="empty">Không thấy mạng nào</div>'})}
 function wfPick(k){var n=WF[k];if(!n||n.current)return;WFSEL=n;$('wfName').textContent=n.ssid;$('wfPass').value='';
   $('wfForm').classList.remove('hidden');if(n.sec==='open'){wfConnect();return}$('wfPass').focus()}
-function wfConnect(){if(!WFSEL)return;if(!confirm('Chuyển loa sang mạng “'+WFSEL.ssid+'”? Điện thoại cần vào cùng mạng đó để mở lại trang này.'))return;
+function wfOther(){var n=prompt('Tên WiFi (gõ đúng chữ hoa, chữ thường):');if(!n||!n.trim())return;WFSEL={ssid:n.trim(),sec:'psk',hand:1};$('wfName').textContent=WFSEL.ssid;$('wfPass').value='';$('wfForm').classList.remove('hidden');$('wfPass').focus()}
+function apDraw(){var n=S.apNote||'',b=$('wfAp');b.classList.toggle('hidden',!n||WFGO);if(!WFGO)b.textContent=n;$('apBtn').textContent=S.ap?'Tắt WiFi của loa':'Phát WiFi ngay';$('apBan').classList.toggle('hidden',!S.ap);
+  if(S.ap&&!apDraw.done){apDraw.done=1;introAuto=function(){};try{introEnd()}catch(e){}go('set','p-wifi');wfScan()}}
+function apToggle(){if(!S.ap&&!confirm('Loa sẽ rời WiFi hiện tại để phát WiFi “'+(v('apName')||'XLUC-R1')+'”. Điện thoại phải nối vào WiFi đó mới mở lại được trang này. Tiếp tục?'))return;
+  api('wifi',{action:'ap'}).then(function(j){if(j.ok)toast(S.ap?'Loa đang tắt WiFi riêng và nối lại WiFi nhà':'Loa đang chuyển sang phát WiFi, khoảng 15 giây')})}
+var WFGO=0;
+function wfConnect(){if(!WFSEL)return;if(WFSEL.hand&&!$('wfPass').value)WFSEL.sec='open';
+  if(S.ap){api('wifi',{action:'connect',ssid:WFSEL.ssid,password:$('wfPass').value,sec:WFSEL.sec}).then(function(j){if(!j.ok)return;WFGO=1;$('wfForm').classList.add('hidden');var b=$('wfAp');b.classList.remove('hidden');
+    b.innerHTML='<b>Loa đang vào “'+esc(WFSEL.ssid)+'”</b> (tối đa 1 phút). WiFi của loa sẽ tắt.<br>Bạn nối điện thoại lại vào “'+esc(WFSEL.ssid)+'” rồi mở <b>http://'+esc(S.host||'xluc-r1.local')+':'+(S.port||8080)+'</b>. Không vào được thì loa báo bằng giọng nói và phát lại WiFi này để bạn nhập lại.';setTimeout(function(){WFGO=0},90000)});return}
+  if(!confirm('Chuyển loa sang mạng “'+WFSEL.ssid+'”? Điện thoại cần vào cùng mạng đó để mở lại trang này.'))return;
   api('wifi',{action:'connect',ssid:WFSEL.ssid,password:$('wfPass').value,sec:WFSEL.sec}).then(function(j){if(j.ok){$('wfForm').classList.add('hidden');toast('Đang kết nối '+WFSEL.ssid+'…');wfDraw(j)}})}
 function wfForget(s){if(!confirm('Quên mạng “'+s+'”?'))return;api('wifi',{action:'forget',ssid:s}).then(wfDraw)}
 
@@ -2421,7 +2441,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('airSt').textContent=j.airInfo||'';$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
-  musDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
+  musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
   .catch(function(){if(++failCount>1){$('conn').className='dot off';$('sub').textContent='Mất kết nối với loa — đang thử lại…'}})}
 fetch('/api/config').then(function(r){return r.json()}).then(fill);
 st();setInterval(st,1500);setInterval(function(){if(pageOn('p-log')&&$('autoLog').checked)log()},3000);
