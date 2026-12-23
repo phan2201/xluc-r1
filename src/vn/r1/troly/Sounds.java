@@ -59,11 +59,26 @@ final class Sounds {
 
     private static boolean media(String n) { return n.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(mp3|wav|m4a|aac|ogg|opus|mp4|flac|3gp|webm)$"); }
 
-    /** Nhận một file âm thanh hoặc zip. Trả về số tiếng đã thêm. */
+    /** Thư mục trong zip nói luôn vai trò: "Gọi/…" → wake, "Tạm biệt/…" → bye, "Cả hai/…" → cả hai (không phân biệt dấu, hoa thường, gạch nối). */
+    static String role(String path) {
+        int i = path.lastIndexOf('/');
+        if (i < 0) return "";
+        String d = java.text.Normalizer.normalize(path.substring(0, i), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(java.util.Locale.ROOT).replace('đ', 'd').replaceAll("[^a-z/]+", " ");
+        String r = "";
+        for (String p : d.split("/")) {
+            p = " " + p.trim() + " ";
+            if (p.contains(" ca hai ")) r += "wake bye ";
+            if (p.contains(" goi ") || p.contains(" wake ")) r += "wake ";
+            if (p.contains(" tam biet ") || p.contains(" bye ")) r += "bye ";
+        }
+        return r;
+    }
+
+    /** Nhận một file âm thanh hoặc zip. Trả về số tiếng đã thêm. Trùng tên thì thay tiếng cũ, giữ vai trò đã gán. */
     int add(String name, File up) throws Exception {
         byte[] head = new byte[4];
         try (FileInputStream f = new FileInputStream(up)) { if (f.read(head) < 4) throw new Exception("File trống"); }
-        if (!(head[0] == 'P' && head[1] == 'K')) { one(name, up); return 1; }
+        if (!(head[0] == 'P' && head[1] == 'K')) { one(name, up, ""); return 1; }
         int n = 0;
         String err = null;
         try (ZipInputStream z = new ZipInputStream(new FileInputStream(up))) {
@@ -75,23 +90,29 @@ final class Sounds {
                 dir.mkdirs();
                 FileOutputStream o = new FileOutputStream(t);
                 try { o.write(read(z, 12 << 20)); } finally { o.close(); }
-                try { one(en, t); n++; } catch (Exception x) { err = title(en) + ": " + x.getMessage(); } finally { t.delete(); }
-                if (list.size() >= MAX) break;
+                try { one(en, t, role(en)); n++; } catch (Exception x) { err = title(en) + ": " + x.getMessage(); } finally { t.delete(); }
             }
         }
         if (n == 0) throw new Exception(err != null ? err : "Trong file zip không có âm thanh nào");
         return n;
     }
 
-    private synchronized void one(String name, File src) throws Exception {
-        if (list.size() >= MAX) throw new Exception("Kho đã đủ " + MAX + " tiếng, xóa bớt rồi thêm");
+    private synchronized void one(String name, File src, String role) throws Exception {
+        String nm = title(name);
+        JSONObject old = null;
+        for (JSONObject o : list) if (o.optString("name").equalsIgnoreCase(nm)) old = o;
+        if (old == null && list.size() >= MAX) throw new Exception("Kho đã đủ " + MAX + " tiếng, xóa bớt rồi thêm");
         byte[] wav = codec.clip(src);
-        String id = "s" + Long.toHexString(System.nanoTime() & 0xffffffffffL);
+        String id = old != null ? old.optString("id") : "s" + Long.toHexString(System.nanoTime() & 0xffffffffffL);
         dir.mkdirs();
         FileOutputStream o = new FileOutputStream(file(id));
         try { o.write(wav); } finally { o.close(); }
         int rate = (wav[24] & 255) | (wav[25] & 255) << 8 | (wav[26] & 255) << 16;
-        list.add(new JSONObject().put("id", id).put("name", title(name)).put("sec", Math.round((wav.length - 44) / 2.0 / Math.max(1, rate) * 10) / 10.0).put("wake", false).put("bye", false));
+        JSONObject n = old != null ? old : new JSONObject().put("id", id).put("wake", false).put("bye", false);
+        n.put("name", nm).put("sec", Math.round((wav.length - 44) / 2.0 / Math.max(1, rate) * 10) / 10.0);
+        if (role.contains("wake")) n.put("wake", true);
+        if (role.contains("bye")) n.put("bye", true);
+        if (old == null) list.add(n);
         save();
     }
 
@@ -104,6 +125,8 @@ final class Sounds {
     }
 
     synchronized void delete(String id) throws Exception { list.remove(find(id)); file(id).delete(); save(); }
+
+    synchronized void clear() throws Exception { for (JSONObject o : list) file(o.optString("id")).delete(); list.clear(); save(); }
 
     /** Chọn ngẫu nhiên một tiếng cho lúc gọi (wake) / tạm biệt (bye), tránh lặp tiếng vừa phát; null nếu chưa gán tiếng nào. */
     synchronized File pick(String role) {

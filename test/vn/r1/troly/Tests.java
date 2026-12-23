@@ -1295,6 +1295,18 @@ public class Tests {
             eq("chỉ còn một tiếng thì phát lại được", "ding", Speaker.random(new String[]{"ding"}, "", new java.util.ArrayList<String>(), "ding"));
             for (String k : Speaker.WAKES) if (!k.equals("bakayaro") && Tones.make(k) == null) eq("tiếng gọi " + k, "có", "không"); else pass++;
             so.delete(i0); eq("xóa", 2, so.json().length());
+            // zip chia thư mục: tự gán vai trò; trùng tên thì thay, giữ vai trò cũ
+            eq("vai trò theo thư mục", "wake |bye |wake bye |wake |||", Sounds.role("Gọi/a.mp3") + "|" + Sounds.role("bo/Tạm biệt/a.mp3") + "|" + Sounds.role("Ca hai/a.mp3") + "|" + Sounds.role("1_goi/x.mp3") + "|" + Sounds.role("Gọi.mp3") + "|" + Sounds.role("Ngọt/a.mp3") + "|");
+            so = new Sounds(new java.io.File(dir, "s2"), new Sounds.Codec() { @Override public byte[] clip(java.io.File f) throws Exception { return Mic.wav(new byte[22050], 22050); } });
+            z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(up));
+            for (String n : new String[]{"Gọi/Tuturu.mp3", "Gọi/Ara ara.mp3", "Tạm biệt/Sayonara.mp3"}) { z.putNextEntry(new java.util.zip.ZipEntry(n)); z.write(new byte[50]); z.closeEntry(); }
+            z.close();
+            so.add("x.zip", up);
+            eq("zip tự gán", "2 1", so.count("wake") + " " + so.count("bye"));
+            so.edit(so.json().getJSONObject(0).getString("id"), new org.json.JSONObject().put("bye", true));
+            eq("tải lại lần nữa", 3, so.add("x.zip", up));
+            eq("không nhân đôi, giữ vai trò", "3 2 2", so.json().length() + " " + so.count("wake") + " " + so.count("bye"));
+            so.clear(); eq("xóa hết", "0 0", so.json().length() + " " + new java.io.File(dir, "s2").listFiles(new java.io.FilenameFilter() { @Override public boolean accept(java.io.File d, String n) { return n.endsWith(".wav"); } }).length);
         } catch (Exception x) { x.printStackTrace(System.out); eq("2.18 không ném lỗi", "ổn", x.toString()); }
 
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);

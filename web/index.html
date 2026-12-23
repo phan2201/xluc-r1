@@ -814,8 +814,8 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
   <div class="card" id="grp-lib">
     <h3>Kho âm thanh <span class="small mute" id="sdN"></span></h3>
     <small class="mute">Tải lên nhiều tiếng, rồi bấm <b>Gọi</b> hoặc <b>Tạm biệt</b> để chọn tiếng đó dùng lúc nào. Một tiếng dùng được cho cả hai.</small>
-    <div class="row" style="margin-top:10px"><label class="btn" style="cursor:pointer">Thêm âm thanh…<input type="file" multiple accept="audio/*,video/*,.zip,.mp3,.mp4,.wav,.m4a,.ogg" style="display:none" onchange="sdUp(this)"></label></div>
-    <small class="mute" id="sdSt" style="display:block;margin-top:6px">Nhận mp3, wav, m4a, video, hoặc file .zip chứa nhiều tiếng. Mỗi tiếng giữ tối đa 4 giây.</small>
+    <div class="row" style="margin-top:10px"><label class="btn" style="cursor:pointer">Thêm âm thanh…<input type="file" multiple accept="audio/*,video/*,.zip,.mp3,.mp4,.wav,.m4a,.ogg" style="display:none" onchange="sdUp(this)"></label><button class="btn ghost hidden" id="sdClr" onclick="sdClear()">Xóa hết</button></div>
+    <small class="mute" id="sdSt" style="display:block;margin-top:6px">Nhận mp3, wav, m4a, video, hoặc file .zip chứa nhiều tiếng. Zip có thư mục “Gọi” và “Tạm biệt” thì loa tự gán. Mỗi tiếng giữ tối đa 4 giây.</small>
     <div class="list" id="sdList"></div>
   </div>
   <div class="card">
@@ -1594,7 +1594,7 @@ function rdSet(k,id){var o=(CFG[k]||'').split(',').filter(Boolean),i=o.indexOf(i
 document.addEventListener('change',function(e){if(e.target.id==='wakeSound'||e.target.id==='endSound')rdDraw()});
 sdOpts();
 function sdLoad(){return api('sounds',{action:'list'}).then(sdGot)}
-function sdGot(j){if(!j||!j.list)return;SD=j.list;if(j.wakeSound){CFG.wakeSound=j.wakeSound;CFG.endSound=j.endSound}sdOpts();$('sdN').textContent=SD.length?'('+SD.length+')':'';
+function sdGot(j){if(!j||!j.list)return;SD=j.list;if(j.wakeSound){CFG.wakeSound=j.wakeSound;CFG.endSound=j.endSound}sdOpts();$('sdN').textContent=SD.length?'('+SD.length+')':'';$('sdClr').classList.toggle('hidden',!SD.length);
   $('sdList').innerHTML=SD.length?SD.map(function(x){return'<div class="sd"><button class="btn sm ico ghost" onclick="sdHere(\''+x.id+'\',this)" title="Nghe trên máy này" aria-label="Nghe '+esc(x.name)+' trên máy này">▶</button><div class="m"><b onclick="sdName(\''+x.id+'\')">'+esc(x.name)+'</b><small>'+String(x.sec).replace('.',',')+' giây</small></div>'+
     '<button class="tg'+(x.wake?' on':'')+'" onclick="sdSet(\''+x.id+'\',\'wake\','+!x.wake+')">Gọi</button><button class="tg'+(x.bye?' on':'')+'" onclick="sdSet(\''+x.id+'\',\'bye\','+!x.bye+')">Tạm biệt</button><button class="btn sm ico ghost" onclick="sdMore(\''+x.id+'\')" aria-label="Thêm tùy chọn cho '+esc(x.name)+'">⋯</button></div>'}).join(''):'<div class="empty">Kho đang trống</div>'}
 function sdOf(id){return SD.filter(function(x){return x.id===id})[0]}
@@ -1604,10 +1604,11 @@ function sdMore(id){var x=sdOf(id);shOpen('<h3>'+esc(x.name)+'</h3><label class=
 function sdName(id){sdMore(id)}
 function sdRen(id){api('sounds',{action:'edit',id:id,name:v('sdNm')}).then(function(j){sdGot(j);shClose()})}
 function sdDel(id){api('sounds',{action:'delete',id:id}).then(function(j){sdGot(j);shClose();toast('Đã xóa')})}
-function sdUp(inp){var f=[].slice.call(inp.files),n=0,bad=0;inp.value='';if(!f.length)return;
-  (function next(){if(!f.length){$('sdSt').textContent=(n?'Đã thêm '+n+' tiếng. Bấm Gọi hoặc Tạm biệt để dùng.':'Chưa thêm được tiếng nào.')+(bad?' '+bad+' file không đọc được.':'');sdLoad();return}
+function sdClear(){if(!confirm('Xóa cả '+SD.length+' tiếng trong kho?'))return;api('sounds',{action:'clear'}).then(function(j){sdGot(j);if(j.ok!==false){$('sdSt').textContent='Kho đang trống, loa dùng tiếng có sẵn.';toast('Đã xóa hết')}})}
+function sdUp(inp){var f=[].slice.call(inp.files),n=0,bad=0;inp.value='';if(!f.length)return;var w=0,b=0;
+  (function next(){if(!f.length){$('sdSt').textContent=(n?'Đã thêm '+n+' tiếng'+(w||b?', tự gán: '+[w?w+' tiếng gọi':'',b?b+' tiếng tạm biệt':''].filter(Boolean).join(', ')+'.':'. Bấm Gọi hoặc Tạm biệt để dùng.'):'Chưa thêm được tiếng nào.')+(bad?' '+bad+' file không đọc được.':'');sdLoad();return}
     var x=f.shift();$('sdSt').textContent='Đang gửi '+x.name+'…';if(x.size>40<<20){bad++;toast(x.name+': quá lớn (tối đa 40 MB)',true);next();return}
-    fetch('/api/soundupload?name='+encodeURIComponent(x.name),{method:'POST',body:x}).then(function(r){return r.json()}).then(function(j){if(j.ok){n+=j.added||0;sdGot(j)}else{bad++;toast(j.error,true)}next()}).catch(function(){bad++;toast('Không gửi được '+x.name,true);next()})})()}
+    fetch('/api/soundupload?name='+encodeURIComponent(x.name),{method:'POST',body:x}).then(function(r){return r.json()}).then(function(j){if(j.ok){n+=j.added||0;w+=j.wake||0;b+=j.bye||0;sdGot(j)}else{bad++;toast(j.error,true)}next()}).catch(function(){bad++;toast('Không gửi được '+x.name,true);next()})})()}
 function endTest(){var w=v('endSound');api('config',{endSound:w}).then(function(j){if(j.ok===false)return;CFG.endSound=w;api('sounds',{action:'end'}).then(function(r){if(r.ok)toast('Đang phát trên loa')})})}
 function tmAdd(){var t=v('tmText');if(!t){$('tmText').focus();return}
   api('timers',{action:'add',text:t}).then(function(j){if(j.ok){toast(j.message||'Đã thêm');$('tmText').value='';st()}})}

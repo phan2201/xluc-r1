@@ -194,7 +194,10 @@ public final class WebServer {
                     try { byte[] b = new byte[16384]; int g = 0; while (g < len) { int n = in.read(b, 0, Math.min(b.length, len - g)); if (n < 0) break; fo.write(b, 0, n); g += n; } } finally { fo.close(); }
                     int q = target.indexOf("name=");
                     String name = q < 0 ? "Âm thanh" : java.net.URLDecoder.decode(target.substring(q + 5).replaceAll("&.*$", ""), "UTF-8");
-                    r = ok().put("added", svc.speaker.sounds.add(name, t)).put("list", svc.speaker.sounds.json());
+                    int w0 = svc.speaker.sounds.count("wake"), b0 = svc.speaker.sounds.count("bye"), n0 = svc.speaker.sounds.add(name, t);
+                    useLibrary(svc.speaker.sounds.count("wake") > w0, svc.speaker.sounds.count("bye") > b0);
+                    r = ok().put("added", n0).put("wake", svc.speaker.sounds.count("wake") - w0).put("bye", svc.speaker.sounds.count("bye") - b0)
+                            .put("list", svc.speaker.sounds.json()).put("wakeSound", svc.cfg.s("wakeSound")).put("endSound", svc.cfg.s("endSound"));
                 } catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", "Loa không nhận được file này: " + e.getMessage()); }
                 finally { t.delete(); }
                 write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
@@ -310,6 +313,14 @@ public final class WebServer {
     }
 
     /** Các cài đặt đổi nhanh (bấm là áp dụng): không cần nối lại máy chủ Xiaozhi hay khởi động lại vòng nghe. */
+    /** Vừa gán tiếng cho lúc gọi / tạm biệt thì chuyển luôn sang dùng kho (đang để "ngẫu nhiên" thì giữ nguyên). */
+    private void useLibrary(boolean wake, boolean bye) throws Exception {
+        JSONObject u = new JSONObject();
+        if (wake && !svc.cfg.s("wakeSound").matches("lib|random")) u.put("wakeSound", "lib");
+        if (bye && !svc.cfg.s("endSound").matches("lib|random")) u.put("endSound", "lib");
+        if (u.length() > 0) svc.cfg.update(u);
+    }
+
     static boolean quickOnly(JSONObject in) {
         java.util.Iterator<String> it = in.keys();
         while (it.hasNext()) {
@@ -624,13 +635,11 @@ public final class WebServer {
                 final Sounds so = svc.speaker.sounds;
                 if (act.equals("edit")) {
                     so.edit(id, in);
-                    JSONObject u = new JSONObject();                 // gán tiếng đầu tiên cho lúc gọi / tạm biệt thì chuyển luôn sang dùng kho
-                    if (in.optBoolean("wake") && !svc.cfg.s("wakeSound").matches("lib|random")) u.put("wakeSound", "lib");
-                    if (in.optBoolean("bye") && !svc.cfg.s("endSound").matches("lib|random")) u.put("endSound", "lib");
-                    if (u.length() > 0) svc.cfg.update(u);
+                    useLibrary(in.optBoolean("wake"), in.optBoolean("bye"));
                 } else if (act.equals("end")) new Thread(new Runnable() { @Override public void run() { svc.speaker.endSound(); } }, "end-test").start();
                 else if (act.equals("alarm")) { final String m = id.isEmpty() ? svc.cfg.s("alarmSound") : id; svc.speaker.stop(); new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(m, null); } }, "alarm-test").start(); }
                 else if (act.equals("delete")) so.delete(id);
+                else if (act.equals("clear")) so.clear();
                 else if (act.equals("play")) {
                     final String pid = id;
                     if (Tones.make(pid) == null && !so.file(pid).exists()) throw new Exception("Không còn âm thanh này");
