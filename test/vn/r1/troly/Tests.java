@@ -1420,6 +1420,7 @@ public class Tests {
             for (String c : new String[]{"ap-mac-dinh", "ap-rieng", "ap-dia-chi", "ap-duoc", "ap-khong", "ap-tat"}) if (!new java.io.File("res-java/vn/r1/troly/giong/" + c + ".mp3").exists()) eq("câu thu sẵn " + c, "có", "không");
         }
 
+        try { DeviceTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("dò thiết bị không ném lỗi", "ổn", x.toString()); }
         try { AirTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("AirPlay không ném lỗi", "ổn", x.toString()); }
 
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);

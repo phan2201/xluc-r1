@@ -1596,4 +1596,27 @@ public class AppIT {
             assertTrue(wm.isWifiEnabled()); assertTrue(Net.online()); assertFalse(get("/api/status").getBoolean("ap"));
         } finally { Hotspot.radio = null; Wifi.waitMs = 40000; Net.hotspot = false; }
     }
+
+    /** Trang Thiết bị trong nhà: danh sách, đặt tên, bỏ khỏi danh sách, đếm ở trang chính; dò thật không làm hỏng app. */
+    @Test public void homeDevicesPage() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        assertEquals(0, post("/api/devices", "{}").getJSONArray("list").length());
+        Devices.Round r = new Devices.Round();
+        r.dev("10.0.0.5").set("name", "Đèn bếp", 5).set("kind", "light", 5).set("brand", "Yeelight", 5).mac = "78:11:DC:00:00:01";
+        r.dev("10.0.0.1").set("kind", "router", 9);
+        svc.devices.done(r, System.currentTimeMillis() - 500);
+        assertEquals(1, get("/api/status").getInt("devs"));
+        JSONObject o = post("/api/devices", "{\"action\":\"rename\",\"key\":\"78:11:DC:00:00:01\",\"name\":\"Đèn trần\"}").getJSONArray("list").getJSONObject(0);
+        assertEquals("Đèn trần", o.getString("title")); assertTrue(o.getBoolean("on"));
+        assertFalse(post("/api/devices", "{\"action\":\"rename\",\"key\":\"la\",\"name\":\"x\"}").getBoolean("ok"));
+        Devices.listenMs = 1500;
+        try {
+            assertTrue(post("/api/devices", "{\"action\":\"scan\"}").getBoolean("scanning"));
+            waitFor("dò xong", () -> !post("/api/devices", "{}").getBoolean("scanning"), 25000);
+            JSONObject j = post("/api/devices", "{}"); assertEquals(j.toString(), "", j.getString("problem"));
+        } finally { Devices.listenMs = 9000; }
+        assertEquals("tắt máy rồi vẫn nhớ tên", "Đèn trần", new Devices(new java.io.File(svc.getFilesDir(), "devices.json")).json().getJSONArray("list").getJSONObject(0).getString("title"));
+        post("/api/devices", "{\"action\":\"forget\",\"key\":\"78:11:DC:00:00:01\"}");
+        assertFalse(post("/api/devices", "{}").toString().contains("Đèn trần"));
+    }
 }

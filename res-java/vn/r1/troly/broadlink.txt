@@ -1,0 +1,137 @@
+0:plug:SP1
+2717:plug:NEO
+2719:plug:SP2-compatible
+271A:plug:SP2-compatible
+2720:plug:SP mini
+2728:plug:SP2-compatible
+273E:plug:SP mini
+7530:plug:SP2
+7539:plug:SP2-IL
+753E:plug:SP mini 3
+7540:plug:MP2
+7544:plug:SP2-CL
+7546:plug:SP2-UK/BR/IN
+7547:plug:SC1
+7549:plug:SP mini 3
+7918:plug:SP2
+7919:plug:SP2-compatible
+791A:plug:SP2-compatible
+7D0D:plug:SP mini 3
+2711:plug:SP2
+2716:plug:NEO PRO
+271D:plug:Ego
+2736:plug:SP mini+
+2733:plug:SP3
+7D00:plug:SP3-EU
+9479:plug:SP3S-US
+947A:plug:SP3S-EU
+7568:plug:SP4L-CN
+756B:plug:SP4M-JP
+756C:plug:SP4M
+756F:plug:MCB1
+7579:plug:SP4L-EU
+757B:plug:SP4L-AU
+7583:plug:SP mini 3
+7587:plug:SP4L-UK
+7D11:plug:SP mini 3
+A4F9:plug:WS4
+A569:plug:SP4L-UK
+A56A:plug:MCB1
+A56B:plug:SCB1E
+A56C:plug:SP4L-EU
+A576:plug:SP4L-AU
+A589:plug:SP4L-UK
+A5D3:plug:SP4L-EU
+A6F4:plug:SP4D-US
+5115:plug:SCB1E
+51E2:plug:AHC/U-01
+6111:plug:MCB1
+6113:plug:SCB1E
+618B:plug:SP4L-EU
+6489:plug:SP4L-AU
+648B:plug:SP4M-US
+648C:plug:SP4L-US
+6494:plug:SCB2
+2737:remote:RM mini 3
+278F:remote:RM mini
+27B7:remote:RM mini 3
+27C2:remote:RM mini 3
+27C7:remote:RM mini 3
+27CC:remote:RM mini 3
+27CD:remote:RM mini 3
+27D0:remote:RM mini 3
+27D1:remote:RM mini 3
+27D3:remote:RM mini 3
+27DC:remote:RM mini 3
+27DE:remote:RM mini 3
+2712:remote:RM pro/pro+
+272A:remote:RM pro
+273D:remote:RM pro
+277C:remote:RM home
+2783:remote:RM home
+2787:remote:RM pro
+278B:remote:RM plus
+2797:remote:RM pro+
+279D:remote:RM pro+
+27A1:remote:RM plus
+27A6:remote:RM plus
+27A9:remote:RM pro+
+27C3:remote:RM pro+
+5F36:remote:RM mini 3
+6507:remote:RM mini 3
+6508:remote:RM mini 3
+51DA:remote:RM4 mini
+5209:remote:RM4 TV mate
+520C:remote:RM4 mini
+520D:remote:RM4C mini
+5211:remote:RM4C mate
+5212:remote:RM4 TV mate
+5216:remote:RM4 mini
+521C:remote:RM4 mini
+6070:remote:RM4C mini
+610E:remote:RM4 mini
+610F:remote:RM4C mini
+62BC:remote:RM4 mini
+62BE:remote:RM4C mini
+6364:remote:RM4S
+648D:remote:RM4 mini
+6539:remote:RM4C mini
+653A:remote:RM4 mini
+520B:remote:RM4 pro
+5213:remote:RM4 pro
+5218:remote:RM4C pro
+6026:remote:RM4 pro
+6184:remote:RM4C pro
+61A2:remote:RM4 pro
+649B:remote:RM4 pro
+653C:remote:RM4 pro
+2714:sensor:A1
+4F60:sensor:A2
+4EB5:plug:MP1-1K4S
+4F1B:plug:MP1-1K3S2U
+4F65:plug:MP1-1K3S2U
+4EF7:plug:MP1-1K4S
+5043:light:SB800TD
+504E:light:LB1
+606D:light:SLA22RGB9W81/SLA27RGB9W81
+606E:light:SB500TD
+60C7:light:LB1
+60C8:light:LB1
+6112:light:LB1
+644B:light:LB1
+644C:light:LB27 R1
+644E:light:LB26 R1
+6488:light:LB27 C1
+A4F4:light:LB27 R1
+A5F7:light:LB27 R1
+A6EF:light:EFCF60WSMT
+2722:sensor:S2KIT
+A59C:sensor:S3
+A64D:sensor:S3
+4E2A:climate:HVAC
+4EAD:climate:HY02/HY03
+4E4D:appliance:DT360E-45/20
+4F6E:appliance:DT360E-45/20
+4F6C:appliance:WSER
+51E3:plug:BG800/BG900
+6480:plug:EHC31

@@ -141,6 +141,32 @@ public final class Mdns {
         } catch (RuntimeException ignored) { }
     }
 
+    /** Một bản ghi trong gói trả lời: target có khi là PTR / SRV. */
+    static final class Rec { String name, target = ""; int type; byte[] data; }
+
+    /** Mọi bản ghi trong gói trả lời mDNS; gói hỏng thì trả phần đọc được. */
+    static List<Rec> records(byte[] p) {
+        List<Rec> out = new ArrayList<>();
+        try {
+            int[] pos = {12};
+            int qd = (p[4] & 255) << 8 | p[5] & 255, rr = 0;
+            for (int i = 6; i < 12; i += 2) rr += (p[i] & 255) << 8 | p[i + 1] & 255;
+            for (int i = 0; i < qd; i++) { readName(p, pos); pos[0] += 4; }
+            for (int i = 0; i < rr; i++) {
+                Rec r = new Rec();
+                r.name = readName(p, pos);
+                int at = pos[0], len = (p[at + 8] & 255) << 8 | p[at + 9] & 255;
+                r.type = (p[at] & 255) << 8 | p[at + 1] & 255;
+                r.data = java.util.Arrays.copyOfRange(p, at + 10, at + 10 + len);
+                if (r.type == 12) r.target = readName(p, new int[]{at + 10});
+                if (r.type == 33) r.target = readName(p, new int[]{at + 16});
+                pos[0] = at + 10 + len;
+                out.add(r);
+            }
+        } catch (RuntimeException ignored) { }
+        return out;
+    }
+
     /** "iTunes_Ctrl_0A1B…" → mã viết thường, bỏ số 0 ở đầu (máy phát có khi bỏ số 0 trong DACP-ID). */
     static String dacpKey(String n) { return n.toLowerCase(Locale.US).replaceFirst("^itunes_ctrl_", "").replaceFirst("^0+", ""); }
 

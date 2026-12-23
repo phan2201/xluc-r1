@@ -4,6 +4,10 @@ import os
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HTML=ROOT+'/web/index.html'; THEME=sys.argv[1]; PORT=int(sys.argv[2]); GLASS=sys.argv[3] if len(sys.argv)>3 else 'liquid'
 import re
+def dv(i,kind,name,brand,model,state='',local='',on=True,title='',via=()): return dict(key='AA:BB:CC:00:00:%02X'%i,ip='192.168.1.%d'%(20+i),mac='AA:BB:CC:00:00:%02X'%i,title=title or name,label='',name=name,kind=kind,brand=brand,model=model,state=state,local=local,on=on,smart=kind not in('router','phone','pc','other'),seen=int(time.time()*1000)-(0 if on else 9e6),via=list(via))
+DV={'t':time.time()}
+DVL=[dv(1,'light','Đèn phòng khách','Yeelight','color4','bật 80%','open',via=['Yeelight']),dv(2,'light','','WiZ','ESP01_SHRGB1C_31','tắt','open',title='Đèn WiZ',via=['WiZ']),dv(3,'plug','Ổ cắm quạt','TP-Link','HS100(EU)','bật','open',via=['TP-Link Kasa']),dv(4,'camera','HIKVISION DS-2CD1021G0E-I','HIKVISION','DS-2CD1021G0E-I','','key',via=['ONVIF']),
+ dv(5,'tv','TV Samsung phòng ngủ','Samsung','UA55AU7700','','',via=['AirPlay','UPnP']),dv(6,'smart','','Tuya','Tuya 3.3','','key',title='Thiết bị Tuya / Smart Life',via=['Tuya']),dv(7,'clean','','Xiaomi','rockrobo.vacuum.v1','','key',False,title='Robot hút bụi Xiaomi',via=['Xiaomi']),dv(8,'router','','Viettel','',title='Cục phát WiFi Viettel'),dv(9,'phone','iPhone của Lan','Apple','')]
 CUR=['2.17',44,'']; GOT=[]
 A=open(ROOT+'/src/vn/r1/troly/Ambient.java',encoding='utf-8').read()
 def arr(n): b=A[A.index(n+' = {'):]; b=b[:b.index('};')]; return re.findall(r'"([^"]*)"',b)
@@ -32,6 +36,12 @@ class H(http.server.BaseHTTPRequestHandler):
         except Exception: b={}
         a=b.get('action','')
         if p=='/api/config': cfg.update({k:str(v) for k,v in b.items()}); return self.send(cfg)
+        if p=='/api/devices':
+            if a=='scan': DV['t']=time.time()
+            if a=='rename': [d.update(label=b['name'],title=b['name'] or d['name'] or d['title']) for d in DVL if d['key']==b['key']]
+            if a=='forget': DVL[:]=[d for d in DVL if d['key']!=b['key']]
+            run=time.time()-DV['t']<4
+            return self.send(dict(ok=True,list=DVL,scanning=run,found=int((time.time()-DV['t'])*4) if run else 0,at=int(DV['t']*1000),problem=''))
         if p=='/api/ping': return self.send(dict(ok=True))
         if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
         if p=='/api/apkupload':
@@ -43,7 +53,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if a=='stop': return self.send(dict(ok=True,bgm=''))
             if a=='get': return self.send({'ok':True,'from':.25,'len':int(m[1])/44100})
             return self.send(dict(ok=True,bgm=b['id']))
-        if p=='/api/status': return self.send(dict(ok=True,ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
+        if p=='/api/status': return self.send(dict(ok=True,devs=6,ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
         if p=='/api/sleep':
             if a=='catalog': return self.send(dict(ok=True,sounds=arr('SOUNDS'),presets=arr('PRESETS')))
             if a in('start','play'): SL['mix']={x.split(':')[0]:int(x.split(':')[1]) for x in (b.get('mix') or 'rain:70,thunder:45,wind:20').split(',')}; SL['mode']=SL['mode'] or a=='start'; SL['on']=True; SL['left']=b.get('min',60)*60000

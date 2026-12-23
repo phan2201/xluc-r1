@@ -1,9 +1,15 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.21.1.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.22.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.22 — xem các thiết bị thông minh trong nhà
+
+- **Trang “Thiết bị trong nhà”** (trang chính → Nhà thông minh, hoặc Cài đặt → Kết nối): loa tự dò các thiết bị chung WiFi và xếp theo nhóm: đèn, ổ cắm, camera, TV, loa, robot hút bụi, điều hòa, điều khiển hồng ngoại, bộ trung tâm…
+- Không cần Home Assistant, không gửi gì ra Internet. Nhận được Yeelight, WiZ, TP-Link Kasa / Tapo, LIFX, Tuya / Smart Life, Xiaomi, Broadlink, Magic Home, Sonoff, Shelly, WLED, ESPHome, Tasmota, Philips Hue, camera ONVIF, thiết bị HomeKit, Google Cast, AirPlay, UPnP; loại khác đoán theo hãng.
+- Xem trạng thái bật / tắt (đèn và ổ cắm nào chịu báo), hãng, mẫu máy, địa chỉ; đặt tên riêng; thiết bị vắng vẫn nhớ 30 ngày. Bản này chỉ để xem, chưa bật tắt được.
 
 ### Bản 2.21.1 — sửa nhạc nền ra loa, sửa lịch, WiFi của loa không cần mật khẩu
 

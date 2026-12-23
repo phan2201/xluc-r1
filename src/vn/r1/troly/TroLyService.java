@@ -46,6 +46,7 @@ public class TroLyService extends Service {
     final Eq eq = new Eq();
     Wifi wifi;
     Hotspot hotspot;
+    Devices devices;
     Playlists playlists;
     volatile String health = "";
     private volatile long mainBeat = System.currentTimeMillis();
@@ -163,6 +164,7 @@ public class TroLyService extends Service {
         bt = new BtSpeaker(this);
         wifi = new Wifi(this);
         hotspot = new Hotspot(this);
+        devices = new Devices(new java.io.File(getFilesDir(), "devices.json"));
         bt.onConnect(new Runnable() { @Override public void run() {
             if (player.isPlaying()) player.stop();
             sayAsync("Đã kết nối Bluetooth.");
@@ -1937,6 +1939,7 @@ public class TroLyService extends Service {
                 .put("timers", timers.json(System.currentTimeMillis(), tz()))
                 .put("ringing", ringing)
                 .put("errors", L.errorCount())
+                .put("devs", devices.count())
                 .put("ap", Net.hotspot).put("apNote", hotspot.note)
                 .put("airInfo", air == null ? "Đang tắt" : air.info()).put("cast", player.casting())
                 .put("dlna", dlna != null && dlna.running())

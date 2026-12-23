@@ -681,6 +681,13 @@ public final class WebServer {
                 else if ("next".equals(in.optString("action"))) svc.lights.next();
                 else svc.lights.test();
                 return ok().put("info", svc.lights.info());
+            case "devices": {                                      // thiết bị thông minh trong nhà
+                String act = in.optString("action"), key = in.optString("key");
+                if (act.equals("scan")) svc.devices.scan();
+                else if (act.equals("rename")) { if (!svc.devices.rename(key, in.optString("name"))) throw new Exception("Không còn thiết bị này"); }
+                else if (act.equals("forget")) svc.devices.forget(key);
+                return svc.devices.json();
+            }
             case "wifi": {                                         // tìm và kết nối WiFi
                 String act = in.optString("action");
                 JSONObject r = ok();
