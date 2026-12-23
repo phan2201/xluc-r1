@@ -1,9 +1,9 @@
 {
- "versionCode": 46,
+ "versionCode": 47,
  "versionName": "2.18.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/3e700e007c1ef4a1cfa4e055fdc20e119224f17e/XLUC-R1-2.18.1.apk",
- "sha256": "c6bdf7cd9d2a6bc6e14d3a80f0f4248bdeda395b28faa5d4bb4491d88e84e144",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/c522f720136df5a15cef856b5aa58c1f2795544a/XLUC-R1-2.18.1.apk",
+ "sha256": "718f9e722f089ee5af75bf7e7c5b5ff30161d725f82014ed3e8b0d56d2b30551",
  "size": 9975277,
  "notes": "Đi ngủ với 24 âm thanh thư giãn, lịch và ghi chú có nhắc, báo thức mới, cài đặt gọn lại",
- "source": "bc5cfab1f7266f4d188d6b185ccb8877ab667d58"
+ "source": "3ef4b596db11b7fceac43180f0b87d25b7d59932"
 }
