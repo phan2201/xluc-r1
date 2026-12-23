@@ -1579,12 +1579,12 @@ public class AppIT {
         };
         Wifi.waitMs = 2500;
         try {
-            start("mode", "claude", "claudeKey", "k", "apPass", "matkhaurieng");
+            start("mode", "claude", "claudeKey", "k");
             android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) svc.getApplicationContext().getSystemService(android.content.Context.WIFI_SERVICE);
             wm.setWifiEnabled(true);
             for (int i = 0; i < 4; i++) { svc.buttonDown("nhân"); Thread.sleep(100); }
             waitFor("loa phát WiFi", () -> svc.hotspot.on && svc.hotspot.note.contains("XLUC-R1"), 12000);
-            assertEquals("[phát XLUC-R1 matkhaurieng]", did.toString()); assertFalse(svc.cfg.b("btOn"));
+            assertEquals("không mật khẩu", "[phát XLUC-R1 null]", did.toString()); assertFalse(svc.cfg.b("btOn"));
             assertTrue(get("/api/status").getBoolean("ap")); assertFalse("đang phát thì coi như chưa có mạng", Net.online());
             assertTrue(get("/api/wifi").getJSONObject("info").getBoolean("ap"));
             assertFalse(post("/api/wifi", "{\"action\":\"connect\",\"ssid\":\"Nhà\",\"password\":\"123\",\"sec\":\"psk\"}").getBoolean("ok"));

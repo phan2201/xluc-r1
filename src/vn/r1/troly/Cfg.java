@@ -109,7 +109,6 @@ public final class Cfg {
         {"dlnaName", "XLUC R1"},
         {"apAuto", "true"},             // mất mạng thì loa tự phát WiFi để cài lại
         {"apName", "XLUC-R1"},
-        {"apPass", "12345678"},
         {"dlnaAir", "true"},            // nhận nhạc AirPlay từ iPhone / iPad / Mac
         {"btOn", "false"},              // chế độ loa Bluetooth
         {"btName", "XLUC R1"},

@@ -1,0 +1,91 @@
+"""Loa giả để xem / thử giao diện: python3 tools/ui_mock.py <hình nền> <cổng>"""
+import http.server, json, sys, time, datetime
+import os
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HTML=ROOT+'/web/index.html'; THEME=sys.argv[1]; PORT=int(sys.argv[2]); GLASS=sys.argv[3] if len(sys.argv)>3 else 'liquid'
+import re
+CUR=['2.17',44,'']; GOT=[]
+A=open(ROOT+'/src/vn/r1/troly/Ambient.java',encoding='utf-8').read()
+def arr(n): b=A[A.index(n+' = {'):]; b=b[:b.index('};')]; return re.findall(r'"([^"]*)"',b)
+C=open(ROOT+'/src/vn/r1/troly/Cfg.java',encoding='utf-8').read()
+cfg=dict(re.findall(r'\{"(\w+)",\s*"([^"]*)"',C)); cfg.update(bgTheme=THEME,uiGlass=GLASS,uiAccent='violet',wakeMode='true',alarmBtn='stop',sleepMine='Mưa của tôi|rain:60,cat:30')
+now=int(time.time()*1000)
+T=[dict(id=1,kind='alarm',at=now+7*3600000,days=31,daily=False,on=True,label='Đi làm',action='',opt={},left=7*3600000,when='6 giờ 30 sáng mai',hm=390,date=20261224,dur=0),
+ dict(id=2,kind='alarm',at=now+80*3600000,days=96,daily=False,on=False,label='',action='VOV1',opt={},left=80*3600000,when='8 giờ sáng ngày 26 tháng 12',hm=480,date=20261226,dur=0),
+ dict(id=5,kind='remind',at=now+3600000*3,days=127,daily=True,on=True,label='uống thuốc',action='',opt={},left=3600000*3,when='8 giờ tối',hm=1200,date=20261223,dur=0),
+ dict(id=3,kind='countdown',at=now+300000,days=0,daily=False,on=True,label='luộc trứng',action='',opt={},left=300000,when='',hm=0,date=20261223,dur=600000)]
+SL=dict(on=False,mode=False,mix={},left=0)
+N=[dict(id=1,date=20261223,time=540,title='Họp phụ huynh',text='Mang sổ liên lạc',color='orange',repeat='',remind=True,before=[0,60]),dict(id=2,date=20261225,time=-1,title='Đi nhà thờ',text='',color='red',repeat='yearly',remind=True,before=[0]),dict(id=3,date=20261223,time=-1,title='Đóng tiền điện',text='',color='blue',repeat='monthly',remind=True,before=[0])]
+SD=[dict(id='a%d'%i,name=n,sec=1.2+i/10,wake=i in(0,2),bye=i==5) for i,n in enumerate(['Một','Hai','Ba'])]
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*a): pass
+    def send(self,b,t='application/json',code=200):
+        if not isinstance(b,bytes): b=json.dumps(b).encode()
+        self.send_response(code); self.send_header('Content-Type',t); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_POST(self):
+        n=int(self.headers.get('Content-Length') or 0); raw=self.rfile.read(n); self.go(raw)
+    def do_GET(self): self.go(b'')
+    def go(self,raw):
+        p=self.path.split('?')[0]
+        if p=='/': return self.send(open(HTML,'rb').read(),'text/html; charset=utf-8')
+        try: b=json.loads(raw or b'{}')
+        except Exception: b={}
+        a=b.get('action','')
+        if p=='/api/config': cfg.update({k:str(v) for k,v in b.items()}); return self.send(cfg)
+        if p=='/api/ping': return self.send(dict(ok=True))
+        if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
+        if p=='/api/apkupload':
+            if raw[:2]!=b'PK': return self.send(dict(ok=False,error='File này không phải bản cập nhật của XLUC R1'))
+            GOT.append(len(raw)); print('nhan',len(raw),flush=True); CUR[:]=['2.20',50,'đã cập nhật']; return self.send(dict(ok=True,version='2.20'))
+        if p=='/api/bgmfile': return self.send(b'','audio/mpeg')
+        if p=='/api/bgm':
+            J=open(ROOT+'/src/vn/r1/troly/Bgm.java').read(); m=re.search('"%s", new Song\\((\\d+)'%b.get('id'),J)
+            if a=='stop': return self.send(dict(ok=True,bgm=''))
+            if a=='get': return self.send({'ok':True,'from':.25,'len':int(m[1])/44100})
+            return self.send(dict(ok=True,bgm=b['id']))
+        if p=='/api/status': return self.send(dict(ok=True,ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
+        if p=='/api/sleep':
+            if a=='catalog': return self.send(dict(ok=True,sounds=arr('SOUNDS'),presets=arr('PRESETS')))
+            if a in('start','play'): SL['mix']={x.split(':')[0]:int(x.split(':')[1]) for x in (b.get('mix') or 'rain:70,thunder:45,wind:20').split(',')}; SL['mode']=SL['mode'] or a=='start'; SL['on']=True; SL['left']=b.get('min',60)*60000
+            if a=='set':
+                if b['vol']>0: SL['mix'][b['id']]=b['vol']
+                else: SL['mix'].pop(b['id'],None)
+            if a=='timer': SL['left']=b['min']*60000
+            if a in('stop','hush'): SL.update(mix={},left=0); SL['mode']=SL['mode'] and a=='hush'
+            return self.send(dict(SL,ok=True))
+        if p=='/api/notes':
+            if a=='save':
+                n=b['note']; 
+                if n['id']: N[:]=[x for x in N if x['id']!=n['id']]
+                else: n['id']=max(x['id'] for x in N)+1
+                N.append(n); return self.send(dict(ok=True,id=n['id'],message='Đã ghi'))
+            if a=='delete': N[:]=[x for x in N if x['id']!=b['id']]; return self.send(dict(ok=True))
+            y,m=b['y'],b['m']; f=datetime.date(y,m,1); s=f-datetime.timedelta(days=f.weekday()); d=[]
+            for i in range(42):
+                q=s+datetime.timedelta(days=i); k=q.year*10000+q.month*100+q.day; ld=(q-datetime.date(2026,12,9)).days%30+1
+                d.append([k,ld,11,0,[x['id'] for x in N if x['date']==k or x['repeat']=='monthly' and k%100==x['date']%100]])
+            return self.send(dict(ok=True,today=20261223,days=d,notes=N))
+        if p=='/api/timers':
+            if a=='toggle':
+                for t in T:
+                    if t['id']==b['id']: t['on']=b['on']
+            if a=='cancel': T[:]=[t for t in T if t['id']!=b['id']]
+            if a=='alarm': al=b['alarm']; print(al,flush=True); T.append(dict(al,id=al['id'] or 9,kind='alarm',at=now+3600000,left=3600000,when='sáng mai',daily=False,dur=0)); 
+            return self.send(dict(ok=True,message='Đã đặt'))
+        if p=='/api/sounds':
+            if a=='edit':
+                for x in SD:
+                    if x['id']==b['id']: x.update({k:v for k,v in b.items() if k in('wake','bye','name')})
+            return self.send(dict(ok=True,list=SD,wakeSound=cfg['wakeSound'],endSound=cfg['endSound']))
+        if p=='/api/ledfx':
+            L=open(ROOT+'/src/vn/r1/troly/LedArt.java',encoding='utf-8').read()
+            def ar(n): z=L[L.index(n+' = {'):]; z=z[:z.index('};')]; return re.findall(r'"([^"]*)"',z)
+            return self.send(dict(ok=True,fx=ar('EFFECTS'),pals=ar('PALETTES'),rims=ar('RIMS')))
+        if p=='/api/update': return self.send(dict(ok=True,current='2.18',latest='2.19',newer=True,notes='x',status=''))
+        if p=='/api/wakelearn': return self.send(dict(ok=True,samples=5,now=dict(got=2,total=5,msg='Nói “loa ơi” (3/5)',done=False)))
+        if p=='/api/errors': return self.send(dict(ok=True,text='Lỗi thử',count=2))
+        if p=='/api/device': return self.send(dict(ok=True,cpu=23,ramUsed=600,ramTotal=990))
+        if p=='/api/log': return self.send('08:00 ok\n08:01 LỖI: thử'.encode(),'text/plain')
+        if p=='/api/wifi': return self.send(dict(ok=True,info=dict(enabled=True,ssid='Nha Luc',ip='192.168.1.3',bars=3),saved=[],list=[]))
+        return self.send(dict(ok=True))
+http.server.ThreadingHTTPServer(('127.0.0.1',PORT),H).serve_forever()

@@ -1,13 +1,19 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.21.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.21.1.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
 
+### Bản 2.21.1 — sửa nhạc nền ra loa, sửa lịch, WiFi của loa không cần mật khẩu
+
+- **Sửa lỗi nhạc nền phát ra loa bị câm** (2.20, 2.21): bấm phát mà không nghe thấy gì. Nếu loa vẫn không ra tiếng thì app tự đổi trình phát.
+- **Sửa lỗi thẻ Lịch trống trơn** ở bản 2.21 (không hiện ngày, không mở được ghi chú).
+- **WiFi do loa phát không còn mật khẩu**: nối vào `XLUC-R1` là mở trang cài mạng được ngay.
+
 ### Bản 2.21 — loa tự phát WiFi để cài mạng, cập nhật khi không có Internet
 
-- **Loa tự phát WiFi khi mất mạng**: nối điện thoại vào WiFi `XLUC-R1` (mật khẩu `12345678`, đổi được), mở `http://192.168.43.1:8080`, chọn WiFi nhà và nhập mật khẩu. Sai mật khẩu thì loa báo và phát lại để nhập lại.
+- **Loa tự phát WiFi khi mất mạng**: nối điện thoại vào WiFi `XLUC-R1`, mở `http://192.168.43.1:8080`, chọn WiFi nhà và nhập mật khẩu. Sai mật khẩu thì loa báo và phát lại để nhập lại.
 - **Nhấn nhanh nút trên đầu loa 4 lần** để bật / tắt phát WiFi bất cứ lúc nào. Mất mạng 3 phút thì loa tự phát; cứ 5 phút nghỉ một lúc để thử nối lại WiFi cũ. Tắt được ở Cài đặt → WiFi.
 - **Loa đọc hướng dẫn bằng giọng nói** dù không có mạng (câu tải sẵn lúc còn mạng, chưa có thì dùng giọng kèm trong app). Tự phát ban đêm hoặc lúc đang ngủ thì không đọc.
 

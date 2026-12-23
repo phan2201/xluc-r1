@@ -1,0 +1,36 @@
+// Mở mọi thẻ, mọi trang cài đặt, mọi bảng nhập của giao diện với loa giả; có lỗi JavaScript là báo hỏng.
+// Dùng: node tools/ui_check.js   (cần Playwright; có acorn thì soát thêm tên biến / hàm khai báo trùng)
+const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
+const root = path.dirname(__dirname), port = 8791;
+let bad = 0; const fail = m => { bad++; console.log('SAI  ' + m) };
+try {
+  let acorn; try { acorn = require('acorn') } catch (e) { acorn = require('/opt/node-tools/node_modules/acorn') }
+  const js = [...fs.readFileSync(root + '/web/index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n;');
+  const seen = {};
+  for (const n of acorn.parse(js, { ecmaVersion: 2020 }).body) {
+    const names = n.type === 'FunctionDeclaration' ? [n.id.name] : n.type === 'VariableDeclaration' ? n.declarations.filter(d => d.init).map(d => d.id.name) : [];
+    for (const x of names) { if (seen[x]) fail('khai báo trùng tên: ' + x); seen[x] = 1 }
+  }
+  console.log(Object.keys(seen).length + ' tên cấp ngoài cùng');
+} catch (e) { if (e.code === 'MODULE_NOT_FOUND') console.log('(không có acorn, bỏ qua soát tên)'); else fail(e.message) }
+(async () => {
+  const srv = spawn('python3', [root + '/tools/ui_mock.py', 'none', String(port)], { stdio: 'ignore' });
+  try {
+    await new Promise(r => setTimeout(r, 1200));
+    const b = await require('playwright').chromium.launch(), p = await b.newPage({ viewport: { width: 390, height: 844 } });
+    let at = 'mở trang'; p.on('pageerror', e => fail(at + ': ' + e.message));
+    await p.goto('http://127.0.0.1:' + port + '/'); await p.waitForTimeout(900); await p.evaluate(() => introEnd());
+    const run = async (name, f, arg) => { at = name; try { await p.evaluate(f, arg) } catch (e) { fail(name + ': ' + e.message.split('\n')[0]) } await p.waitForTimeout(250) };
+    for (const t of ['home', 'music', 'sleep', 'cal', 'set']) await run('thẻ ' + t, t => go(t), t);
+    const pages = await p.evaluate(() => [].map.call(document.querySelectorAll('.pg'), e => e.id));
+    for (const g of pages) await run('trang ' + g, g => go('set', g), g);
+    await run('lịch', () => go('cal')); await p.waitForTimeout(500);
+    const cal = await p.evaluate(() => [document.querySelectorAll('#calG .cd').length, document.getElementById('dayT').textContent.length]);
+    if (cal[0] < 28 || !cal[1]) fail('lịch không hiện ngày nào: ' + cal);
+    for (const [n, f] of [['tháng sau', () => calGo(1)], ['tháng trước', () => calGo(-1)], ['hôm nay', () => calGo(0)], ['ghi chú mới', () => ntEdit(0)], ['đóng', () => shClose()], ['báo thức mới', () => alEdit(0)], ['đóng', () => shClose()], ['nhắc việc mới', () => rmEdit(0)], ['đóng', () => shClose()]]) await run(n, f);
+    for (const th of await p.evaluate(() => Object.keys(THM))) await run('hình nền ' + th, th => { thmSel = th; thmApply() }, th);
+    console.log('đã mở 5 thẻ, ' + pages.length + ' trang cài đặt, lịch ' + cal[0] + ' ngày');
+    await b.close();
+  } finally { srv.kill() }
+  console.log(bad ? bad + ' lỗi giao diện' : 'Giao diện: không có lỗi'); process.exit(bad ? 1 : 0);
+})();

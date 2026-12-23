@@ -43,21 +43,19 @@ final class Hotspot {
         void started(long now) { onAt = now; failAt = -1; }
     }
 
-    static final String NAME = "XLUC-R1", PASS = "12345678";
+    static final String NAME = "XLUC-R1";
 
     static String cleanName(String n) {
         n = n == null ? "" : n.trim();
         while (n.getBytes(java.nio.charset.Charset.forName("UTF-8")).length > 32) n = n.substring(0, n.length() - 1);
         return n.isEmpty() ? NAME : n;
     }
-    /** WPA2 đòi 8–63 ký tự ASCII; sai thì dùng mật khẩu mặc định. */
-    static String cleanPass(String p) { return p != null && p.matches("[\\x20-\\x7e]{8,63}") ? p : PASS; }
 
     /** Các câu loa phải đọc được khi không có mạng. */
-    static java.util.Map<String, String> lines(String name, String pass) {
+    static java.util.Map<String, String> lines(String name) {
         java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
-        boolean std = NAME.equals(name) && PASS.equals(pass);
-        m.put(std ? "ap-mac-dinh" : "ap-rieng", "Loa chưa có mạng. Trên điện thoại, bạn mở cài đặt WiFi, chọn mạng tên " + (NAME.equals(name) ? "X, L, U, C, gạch ngang, R, 1" : name) + (PASS.equals(pass) ? ". Mật khẩu là: 1, 2, 3, 4, 5, 6, 7, 8." : ", rồi nhập mật khẩu bạn đã đặt."));     // mật khẩu riêng không gửi cho Google đọc
+        boolean std = NAME.equals(name);
+        m.put(std ? "ap-mac-dinh" : "ap-rieng", "Loa chưa có mạng. Trên điện thoại, bạn mở cài đặt WiFi, chọn mạng tên " + (std ? "X, L, U, C, gạch ngang, R, 1" : name) + ", không cần mật khẩu.");
         m.put("ap-dia-chi", "Sau đó mở trình duyệt, vào địa chỉ: 1, 9, 2, chấm, 1, 6, 8, chấm, 4, 3, chấm, 1, hai chấm, 8, 0, 8, 0.");
         m.put("ap-duoc", "Loa đã vào được WiFi.");
         m.put("ap-khong", "Loa chưa vào được mạng đó. Bạn kiểm tra lại mật khẩu rồi thử lại nhé.");
@@ -66,7 +64,7 @@ final class Hotspot {
     }
 
     private void say(String key) {
-        String t = lines(cleanName(svc.cfg.s("apName")), cleanPass(svc.cfg.s("apPass"))).get(key);
+        String t = lines(cleanName(svc.cfg.s("apName"))).get(key);
         if (t != null) svc.speaker.clip(key, t);
     }
 
@@ -76,7 +74,7 @@ final class Hotspot {
         long now = System.currentTimeMillis();
         if (now < prepAt || !Net.online()) return;
         prepAt = now + 5 * 60000L;
-        try { for (java.util.Map.Entry<String, String> e : lines(cleanName(svc.cfg.s("apName")), cleanPass(svc.cfg.s("apPass"))).entrySet()) svc.speaker.prepare(e.getKey(), e.getValue()); }
+        try { for (java.util.Map.Entry<String, String> e : lines(cleanName(svc.cfg.s("apName"))).entrySet()) svc.speaker.prepare(e.getKey(), e.getValue()); }
         catch (Exception e) { prepAt = now + 60 * 60000L; }
     }
 
@@ -176,7 +174,7 @@ final class Hotspot {
         if (byHand || !plan.told && h >= 7 && h < 22 && !svc.isBusy() && !svc.ringing && !svc.sleep.on() && !svc.sleep.mode()) { plan.told = true; guide(); }
     }
 
-    /** Giọng thu sẵn (không cần mạng): tên WiFi, mật khẩu, địa chỉ trang. */
+    /** Giọng thu sẵn (không cần mạng): tên WiFi, địa chỉ trang. */
     private void guide() {
         say("ap-mac-dinh"); say("ap-rieng");                            // chỉ một trong hai câu có trong danh sách
         if (on && "192.168.43.1".equals(Net.ip()) && WebServer.port == 8080) say("ap-dia-chi");
@@ -192,9 +190,8 @@ final class Hotspot {
         for (int i = 0; i < 20 && wm.getWifiState() != WifiManager.WIFI_STATE_DISABLED; i++) Thread.sleep(500);
         WifiConfiguration c = new WifiConfiguration();
         c.SSID = cleanName(svc.cfg.s("apName"));                                                     // phát WiFi thì tên không có ngoặc kép
-        c.preSharedKey = cleanPass(svc.cfg.s("apPass"));
         c.allowedAuthAlgorithms.set(WifiConfiguration.AuthAlgorithm.OPEN);
-        c.allowedKeyManagement.set(4);                                                               // WPA2_PSK (hằng số ẩn)
+        c.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE);                                  // không mật khẩu, theo ý người dùng
         if (!set(c, true)) throw new Exception("Android từ chối");
         for (int i = 0; i < 40 && state() != 13; i++) { if (state() == 14) throw new Exception("chip WiFi báo lỗi"); Thread.sleep(500); }
         if (state() != 13) throw new Exception("chờ quá lâu");

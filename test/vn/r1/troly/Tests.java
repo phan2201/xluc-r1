@@ -1413,9 +1413,9 @@ public class Tests {
             eq("thử lại", Hotspot.Plan.Do.START, q.tick(13 * m, true, false, false, true, 0));
             q = new Hotspot.Plan(); q.tick(0, false, false, false, true, 0); eq("tắt tự phát", Hotspot.Plan.Do.NONE, q.tick(60 * m, false, false, false, true, 0));
             q.started(60 * m); eq("bấm tay rồi bỏ quên: 5 phút sau trả WiFi", Hotspot.Plan.Do.STOP, q.tick(65 * m, false, false, true, true, 0));
-            eq("tên và mật khẩu", "XLUC-R1 12345678 12345678 matkhau99", Hotspot.cleanName(" ") + " " + Hotspot.cleanPass("ngắn") + " " + Hotspot.cleanPass("mật khẩu dài") + " " + Hotspot.cleanPass("matkhau99"));
-            eq("mật khẩu riêng không bị gửi đi đọc", false, Hotspot.lines("Loa bếp", "matkhau99").toString().contains("matkhau99"));
-            eq("mật khẩu riêng thì đọc câu riêng", "ap-rieng", Hotspot.lines("Loa bếp", "matkhau99").keySet().iterator().next());
+            eq("tên WiFi trống thì dùng tên mặc định", "XLUC-R1", Hotspot.cleanName(" "));
+            eq("đọc đúng tên, báo không cần mật khẩu", true, Hotspot.lines("Loa bếp").get("ap-rieng").contains("Loa bếp, không cần mật khẩu"));
+            eq("tên riêng thì đọc câu riêng", "ap-rieng", Hotspot.lines("Loa bếp").keySet().iterator().next());
             eq("câu nào cũng có bản dự phòng", true, new java.util.HashSet<>(java.util.Arrays.asList(new java.io.File("res-java/vn/r1/troly/giong").list())).containsAll(java.util.Arrays.asList("ap-duoc.mp3", "ap-khong.mp3", "ap-tat.mp3", "ap-dia-chi.mp3")));
             for (String c : new String[]{"ap-mac-dinh", "ap-rieng", "ap-dia-chi", "ap-duoc", "ap-khong", "ap-tat"}) if (!new java.io.File("res-java/vn/r1/troly/giong/" + c + ".mp3").exists()) eq("câu thu sẵn " + c, "có", "không");
         }

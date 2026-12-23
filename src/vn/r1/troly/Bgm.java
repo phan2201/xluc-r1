@@ -143,6 +143,7 @@ final class Bgm {
 
     private void watch(Out o) {
         o.hold(env.busy());
+        long since = System.currentTimeMillis();                       // từ lúc được phép phát mà chưa nghe thấy gì
         while (true) {
             try { Thread.sleep(100); } catch (InterruptedException e) { return; }
             boolean busy = env.busy(), music = env.musicOn();
@@ -150,6 +151,14 @@ final class Bgm {
                 if (out != o) return;
                 if (music) { L.i("Nhạc nền: nhường cho bài hát"); stop(); return; }
                 if (o.dead()) { L.i("Nhạc nền: phát lỗi, đã tắt"); stop(); return; }
+                if (busy) since = System.currentTimeMillis();
+                else if (o.heard() == 0 && System.currentTimeMillis() - since > 6000) {
+                    // loa nhận dữ liệu mà không ra tiếng: đổi sang trình phát của Android thay vì im lặng
+                    L.i("Nhạc nền: loa không ra tiếng, đổi trình phát");
+                    String song = id;
+                    try { Out s = new Simple(file(song)); o.close(); out = o = s; o.hold(false); since = Long.MAX_VALUE / 2; continue; }
+                    catch (Exception e) { L.i("Nhạc nền: " + e.getMessage()); stop(); return; }
+                }
                 try { o.hold(busy); } catch (IllegalStateException e) { stop(); return; }
             }
         }
@@ -157,7 +166,7 @@ final class Bgm {
 
     // ------------------------------------------------------------------ nơi phát
 
-    private interface Out { void hold(boolean on); boolean dead(); void close(); }
+    interface Out { void hold(boolean on); boolean dead(); void close(); /** Số khung đã thật sự ra loa; -1 nếu không biết. */ long heard(); }
 
     /** Dự phòng: MediaPlayer lặp cả file (chỗ nối nghe hơi khựng). */
     private static final class Simple implements Out {
@@ -176,13 +185,14 @@ final class Bgm {
         private Boolean held;
         @Override public void hold(boolean on) { if (held != null && held == on) return; held = on; if (on) m.pause(); else m.start(); }
         @Override public boolean dead() { return dead; }
+        @Override public long heard() { return -1; }
         @Override public void close() { try { m.stop(); } catch (Exception ignored) { } m.release(); }
     }
 
     private static final float VOL = 0.6f;
 
     /** Giải mã từng đoạn, đưa vào AudioTrack, hết vòng thì mở bộ giải mã mới và nối đúng mẫu. */
-    private static final class Loop implements Out, Runnable {
+    static final class Loop implements Out, Runnable {
         private final File f;
         private final int frames;
         private final AudioTrack t;
@@ -208,6 +218,7 @@ final class Bgm {
 
         @Override public void hold(boolean on) { held = on; }
         @Override public boolean dead() { return dead; }
+        @Override public long heard() { try { return t.getPlaybackHeadPosition() & 0xffffffffL; } catch (Exception e) { return -1; } }
         @Override public void close() { stop = true; }
 
         /** To nhỏ dần ~0,3 giây; im hẳn thì dừng loa để nhạc nghe tiếp đúng chỗ cũ. */
@@ -245,11 +256,12 @@ final class Bgm {
 
         private void put(byte[] b, int off, int len) throws Exception {
             while (len > 0 && !stop) {
-                if (!breathe() && written > 0) continue;
-                long room = RATE - (written - (t.getPlaybackHeadPosition() & 0xffffffffL));
-                if (room < 1024) { Thread.sleep(gain == VOL ? 60 : 5); continue; }
-                int n = t.write(b, off, (int) Math.min(len, room * 4));
+                if (!breathe()) continue;
+                // Android chỉ bắt đầu ra tiếng khi bộ đệm đã ĐẦY: phải ghi kiểu chờ, đừng tự chừa chỗ trống (lỗi 2.20: câm hẳn).
+                // Tạm dừng cũng do chính luồng này làm nên không bao giờ kẹt trong write().
+                int n = t.write(b, off, len);
                 if (n < 0) throw new Exception("AudioTrack " + n);
+                if (n == 0) Thread.sleep(10);
                 off += n; len -= n; written += n / 4;
             }
         }

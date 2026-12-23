@@ -6,7 +6,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 
 ## Mức kiểm tra mặc định (tiết kiệm token)
 
-- Mặc định: `./build.sh` + `./test.sh` + AppIT. Chỉ chạy máy ảo khi đụng tới trình phát, TLS, mã native, cập nhật OTA,
+- Mặc định: `./build.sh` + `./test.sh` + AppIT; đụng tới `web/index.html` thì chạy thêm `node tools/ui_check.js` (mở mọi thẻ / trang với loa giả `tools/ui_mock.py`, soát tên biến trùng: 2.21 từng khai báo trùng `OFF` làm lịch trống). Chỉ chạy máy ảo khi đụng tới trình phát, TLS, mã native, cập nhật OTA,
   hoặc người dùng ghi "thử kỹ". Không làm lại file Word / zip / ảnh demo trừ khi được nhờ.
 - Gom thay đổi, phát hành OTA một lần ở cuối. Đọc phần mã cần sửa, không đọc cả dự án.
 
@@ -110,8 +110,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Thử: `AirTests` (máy phát giả); `pyatv` và PulseAudio `module-raop-sink` làm máy phát thật, `iptables -m statistic` để làm mất gói. Âm lượng gọi `rawVolume` khi lệnh tới từ điện thoại, `setVolume` khi từ loa.
 - 2.20 (nhạc nền): bỏ `MP`/`mseg`/`musWav`/`/api/bgmupload` và `Bgm` cũ. 24 bản MP3 nằm trên nhánh **`nhac`** (`v1/<chủ đề>.mp3`), `Bgm.SONGS` giữ số khung + SHA-256, loa tải khi cần vào `files/bgm`; soạn và xuất ở `tools/nhac` (README ở đó).
   `Bgm.Loop` giải mã bằng MediaCodec và nối đúng mẫu nhờ lề PRE; điện thoại dùng `loopStart/loopEnd` của WebAudio với file lấy từ `/api/bgmfile`. Thêm hình nền mới thì phải thêm bản nhạc (Tests kiểm tra). Thử: `-Dr1.nhac=<địa chỉ>`, `-Dr1.bgm=mp`.
-- 2.21: `/api/apkupload` → `Updater.receive` (nhận file, `genuine` kiểm tra gói / khóa / phiên bản, `apply` cài ở luồng riêng). Trang: `OFF`/`offGet` (điện thoại tự đọc `urls` từ GitHub, giữ blob, chờ có lại WiFi loa thì gửi). Thử máy ảo: bật adbd2, gửi bằng `curl --data-binary`.
-  `Hotspot` (phát WiFi khi mất mạng; `Plan` = lịch phát / nghỉ, thử được; `setWifiApEnabled` gọi qua phản chiếu, cần CHANGE_NETWORK_STATE; `join` = tắt phát → vào WiFi nhà → hỏng thì phát lại). Nút 4 lần = `hotspot.toggle`, 3 lần giờ cũng chờ hết nhịp nhấn. `Net.hotspot` làm `Net.online()` = false.
+- 2.21: `/api/apkupload` → `Updater.receive` (nhận file, `genuine` kiểm tra gói / khóa / phiên bản, `apply` cài ở luồng riêng). Trang: `OTF`/`offGet` (điện thoại tự đọc `urls` từ GitHub, giữ blob, chờ có lại WiFi loa thì gửi). Thử máy ảo: bật adbd2, gửi bằng `curl --data-binary`.
+  `Hotspot` (phát WiFi khi mất mạng, mạng mở không mật khẩu theo ý người dùng; `Plan` = lịch phát / nghỉ, thử được; `setWifiApEnabled` gọi qua phản chiếu, cần CHANGE_NETWORK_STATE; `join` = tắt phát → vào WiFi nhà → hỏng thì phát lại). Nút 4 lần = `hotspot.toggle`, 3 lần giờ cũng chờ hết nhịp nhấn. `Net.hotspot` làm `Net.online()` = false.
   Câu đọc khi mất mạng: `Speaker.prepare` (giọng Google tải sẵn, `files/giong`) → `Speaker.clip` (dự phòng `res-java/…/giong`, piper vais1000, CC BY 4.0). Máy ảo không có chip WiFi: chỉ thử được tới bước gọi hàm; AppIT dùng `Hotspot.radio` giả. **Chưa thử trên loa thật.**
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
@@ -123,6 +123,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - Mọi hàm Java/Android mới hơn API 22 làm app chết (NoSuchMethodError) — tin `apicheck`, đừng tắt nó.
   Bỏ qua có lý do: Media3, Guava, Conscrypt, phần desktop của Rhino/Kotlin/OkHttp (xem `ALLOW` trong apicheck.py).
 - Media3 ≥ 1.9 đòi Android 6: giữ 1.8.x.
+- `AudioTrack` MODE_STREAM chỉ ra tiếng khi bộ đệm ĐẦY: ghi thiếu vài trăm khung là câm mà không báo lỗi (`Bgm` 2.20). Thử tiếng trên máy ảo phải xem `getPlaybackHeadPosition` / `dumpsys media.audio_flinger` có tăng, đừng chỉ xem nhật ký.
 - OTA qua `AdbLocal`: đóng kết nối ADB là adbd gửi HUP giết `pm`. Lệnh cài phải là `trap '' HUP; … pm install -r … > log &`
   (trap ở shell NGOÀI, trước `&`), rồi đọc log tới khi có `Success`/`Failure`. Không coi hết giờ/rỗng là thành công (lỗi ≤ 2.0).
 - `am force-stop` làm app KHÔNG tự chạy lại, kể cả sau khi bật lại loa: tắt app từ ngoài thì phải `am start` lại trong mọi trường hợp (file .bat đầu tiên của 2.13 thiếu bước này).

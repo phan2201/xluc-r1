@@ -1040,9 +1040,8 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
     <h3>Loa tự phát WiFi</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Phát WiFi khi loa mất mạng<small>Mất mạng 3 phút thì loa phát WiFi và đọc hướng dẫn (7 giờ sáng đến 10 giờ tối). Cứ 5 phút loa nghỉ một lúc để thử nối lại WiFi cũ</small></span><label class="toggle"><input type="checkbox" id="apAuto"><i></i></label></div>
     <label class="f">Tên WiFi của loa</label><input id="apName" autocomplete="off" maxlength="32" placeholder="XLUC-R1">
-    <label class="f">Mật khẩu (8 ký tự trở lên, không dấu)</label><input id="apPass" autocomplete="off" maxlength="63" placeholder="12345678">
     <div class="row" style="margin-top:8px"><button class="btn ghost" id="apBtn" onclick="apToggle()">Phát WiFi ngay</button></div>
-    <small class="mute" style="display:block;margin-top:6px">Cách dùng: điện thoại nối vào WiFi này (máy báo “không có Internet” thì chọn vẫn dùng), mở <b>http://192.168.43.1:8080</b>, chọn WiFi nhà và nhập mật khẩu. Nhấn nhanh nút trên đầu loa <b>4 lần</b> để bật / tắt bất cứ lúc nào. Trang này xem và sửa được mọi cài đặt của loa nên hãy đặt mật khẩu riêng.</small>
+    <small class="mute" style="display:block;margin-top:6px">Cách dùng: điện thoại nối vào WiFi này (máy báo “không có Internet” thì chọn vẫn dùng), mở <b>http://192.168.43.1:8080</b>, chọn WiFi nhà và nhập mật khẩu. Nhấn nhanh nút trên đầu loa <b>4 lần</b> để bật / tắt bất cứ lúc nào. WiFi này không cần mật khẩu, chỉ nên bật lúc cài mạng rồi tắt.</small>
   </div>
   <div class="card">
     <h3>Tên mạng của loa</h3>
@@ -1219,7 +1218,7 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaAir','apAuto','apName','apPass','dlnaName','btOn','btName',
+'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
 'btnGrab','remindSound','remindVol','alarmBtn','alarmSnooze','alarmMax','alarmRamp','alarmLight','alarmBrief','noteTime','sleepMin','sleepVol','sleepDuck','sleepLight'];
 var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
@@ -2349,11 +2348,11 @@ function autosave(){var o=collect(),d={},n=0;for(var k in o){if(String(o[k])!==S
     for(var k in j)CFG[k]=j[k];for(var k2 in d){var e=$(k2);if(e&&/Key$/.test(k2)&&document.activeElement!==e)e.value=j[k2]}
     $('dirty').textContent='Đã lưu ✓';drawModes();st();clUse()})}
 /* loa không có Internet: điện thoại tải file cập nhật (giữ trong bộ nhớ trang) rồi gửi sang loa; đổi WiFi / 4G giữa chừng cũng được */
-var OFF={blob:null,name:'',on:0,j:null};
+var OTF={blob:null,name:'',on:0,j:null};
 function offSay(t,p){$('offSt').textContent=t;$('offPb').classList.toggle('hidden',p===undefined);if(p!==undefined)$('offBar').style.width=p+'%'}
-function offBusy(on){OFF.on=on;$('offBtn').disabled=!!on;$('offFile').disabled=!!on;$('offBtn').textContent=OFF.blob?'Gửi sang loa':'Tải bằng điện thoại này'}
+function offBusy(on){OTF.on=on;$('offBtn').disabled=!!on;$('offFile').disabled=!!on;$('offBtn').textContent=OTF.blob?'Gửi sang loa':'Tải bằng điện thoại này'}
 function offJson(u){return fetch(u+(u.indexOf('?')<0?'?':'&')+'t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(i){i.apk=new URL(i.apk||i.apkUrl,u).href;return i}).catch(function(){return null})}
-function offGet(){if(OFF.on)return;if(OFF.blob){offSend(0);return}var J=OFF.j;if(!J){toast('Mở lại trang này khi điện thoại đang nối với loa',true);return}
+function offGet(){if(OTF.on)return;if(OTF.blob){offSend(0);return}var J=OTF.j;if(!J){toast('Mở lại trang này khi điện thoại đang nối với loa',true);return}
   offBusy(1);offSay('Điện thoại đang tìm bản mới…',2);
   Promise.all((J.urls||[]).map(offJson)).then(function(L){L=L.filter(function(x){return x&&x.versionCode}).sort(function(a,b){return b.versionCode-a.versionCode});
     if(!L.length)throw new Error('Điện thoại chưa có Internet. Bật 4G/5G (cần thì tạm tắt WiFi), giữ nguyên trang này rồi bấm lại.');
@@ -2361,24 +2360,24 @@ function offGet(){if(OFF.on)return;if(OFF.blob){offSend(0);return}var J=OFF.j;if
     return fetch(i.apk).then(function(r){if(!r.ok)throw new Error('Không tải được file (lỗi '+r.status+').');var n=+i.size||+r.headers.get('Content-Length')||0,got=0,part=[];
       if(!r.body||!r.body.getReader)return r.blob();var rd=r.body.getReader();
       return(function go(){return rd.read().then(function(x){if(x.done)return new Blob(part);part.push(x.value);got+=x.value.length;offSay('Điện thoại đang tải bản '+i.versionName+(n?': '+Math.min(100,Math.round(got*100/n))+'%':'…'),n?Math.min(100,got*100/n):50);return go()})})()})
-    .then(function(b){if(i.size>0&&b.size!==i.size)throw new Error('Tải chưa trọn file, bấm tải lại.');OFF.blob=b;OFF.name='bản '+i.versionName;offSend(0)})})
+    .then(function(b){if(i.size>0&&b.size!==i.size)throw new Error('Tải chưa trọn file, bấm tải lại.');OTF.blob=b;OTF.name='bản '+i.versionName;offSend(0)})})
   .catch(function(e){offBusy(0);offSay(e&&e.message&&!/fetch|network|load/i.test(e.message)?e.message:'Mất mạng giữa chừng. Kiểm tra 4G/5G rồi bấm tải lại.')})}
-function offPick(inp){var f=inp.files[0];inp.value='';if(!f||OFF.on)return;OFF.blob=f;OFF.name=f.name;offSend(0)}
-function offSend(n){offBusy(1);if(!n)offSay('Đang gửi '+OFF.name+' sang loa…',0);
+function offPick(inp){var f=inp.files[0];inp.value='';if(!f||OTF.on)return;OTF.blob=f;OTF.name=f.name;offSend(0)}
+function offSend(n){offBusy(1);if(!n)offSay('Đang gửi '+OTF.name+' sang loa…',0);
   var x=new XMLHttpRequest();x.open('POST','/api/apkupload');x.timeout=180000;
-  x.upload.onprogress=function(e){if(e.lengthComputable)offSay('Đang gửi '+OFF.name+' sang loa: '+Math.round(e.loaded*100/e.total)+'%',e.loaded*100/e.total)};
+  x.upload.onprogress=function(e){if(e.lengthComputable)offSay('Đang gửi '+OTF.name+' sang loa: '+Math.round(e.loaded*100/e.total)+'%',e.loaded*100/e.total)};
   x.onload=function(){var j=null;try{j=JSON.parse(x.responseText)}catch(e){}
-    if(j&&j.ok){OFF.blob=null;offBusy(0);offSay('Loa đã nhận bản '+j.version+' và đang cài. Khoảng 1–2 phút nữa loa tự mở lại.');offWait(j.version,0);return}
-    OFF.blob=null;offBusy(0);offSay(j&&j.error||'Loa không nhận file, thử lại.');toast($('offSt').textContent,true)};
-  x.onerror=x.ontimeout=function(){if(n<60){offSay('Đã có '+OFF.name+' trong điện thoại. Nối lại WiFi của loa, trang sẽ tự gửi…',0);setTimeout(function(){offPing(n+1)},3000)}
+    if(j&&j.ok){OTF.blob=null;offBusy(0);offSay('Loa đã nhận bản '+j.version+' và đang cài. Khoảng 1–2 phút nữa loa tự mở lại.');offWait(j.version,0);return}
+    OTF.blob=null;offBusy(0);offSay(j&&j.error||'Loa không nhận file, thử lại.');toast($('offSt').textContent,true)};
+  x.onerror=x.ontimeout=function(){if(n<60){offSay('Đã có '+OTF.name+' trong điện thoại. Nối lại WiFi của loa, trang sẽ tự gửi…',0);setTimeout(function(){offPing(n+1)},3000)}
     else{offBusy(0);offSay('Chưa thấy loa. Nối điện thoại vào WiFi của loa rồi bấm “Gửi sang loa”.')}};
-  x.send(OFF.blob)}
+  x.send(OTF.blob)}
 function offPing(n){fetch('/api/ping',{cache:'no-store'}).then(function(r){return r.json()}).then(function(){offSend(n)}).catch(function(){if(n<60)setTimeout(function(){offPing(n+1)},3000);else{offBusy(0);offSay('Chưa thấy loa. Nối điện thoại vào WiFi của loa rồi bấm “Gửi sang loa”.')}})}
 function offWait(want,n){setTimeout(function(){fetch('/api/update').then(function(r){return r.json()}).then(function(j){
     if(j.current===want){offSay('Xong: loa đang chạy bản '+want+'.');toast('Đã cập nhật loa lên bản '+want);drawOta(j);setTimeout(function(){location.reload()},2500);return}
     if(!j.working&&/lỗi|không thành công/.test(j.status||'')){offSay('Cài chưa được: '+j.status);drawOta(j);return}throw 0})
   .catch(function(){if(n<60)offWait(want,n+1);else offSay('Loa chưa mở lại. Rút điện loa cắm lại rồi mở trang này xem số phiên bản.')})},4000)}
-function drawOta(j){if(!j||j.ok===false)return;OFF.j=j;$('otaCur').textContent=j.current||'?';
+function drawOta(j){if(!j||j.ok===false)return;OTF.j=j;$('otaCur').textContent=j.current||'?';
   SETNEW=!!j.newer;setDraw();$('otaNew').textContent=j.latest?j.latest+(j.newer?' (mới hơn)':''):'chưa kiểm tra';
   $('otaSt').textContent=(j.status||'')+(j.notes&&j.newer?' — '+j.notes:'');$('otaBtn').disabled=!j.newer||j.working;
   if(j.defaultUrl)$('updateUrl').placeholder=j.defaultUrl;
