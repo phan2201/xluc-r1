@@ -1,9 +1,9 @@
 {
- "versionCode": 44,
- "versionName": "2.17",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/894490793c75be86951206a17ea5ac971abf0985/XLUC-R1-2.17.apk",
- "sha256": "01031a2c14bb208ad858c0b39bd35f7495bc252c0804818bcfaceab0a86ff2c8",
- "size": 9897453,
- "notes": "Đèn dải màu thật: điều khiển riêng 15 bóng đế và 24 bóng vành, hơn 50 hiệu ứng, 30 dải màu, đèn theo nhạc và theo giọng nói; nút trên loa tách riêng nhấn 1 lần và nhấn đúp; biểu tượng trợ lý hết nhảy màu, có sóng khi trả lời",
- "source": "fb1bad7cba854007c185533cdd9b2cb4f01f95b8"
+ "versionCode": 45,
+ "versionName": "2.18",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f190d6b4d0df2f5f81d72f062afd4dd21fa4a930/XLUC-R1-2.18.apk",
+ "sha256": "de14ba92961884fbd14311a9ec63b5f615ecf7ae3bd99497103d1aa25b499942",
+ "size": 9975277,
+ "notes": "Đi ngủ với 24 âm thanh thư giãn, lịch và ghi chú có nhắc, báo thức mới, cài đặt gọn lại, kho âm thanh và tiếng gọi ngẫu nhiên",
+ "source": "f683fe0c12f9381ac3dcfd0753faa7035f0cdca5"
 }
