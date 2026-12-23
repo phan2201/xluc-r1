@@ -110,6 +110,7 @@ public final class Cfg {
         {"btOn", "false"},              // chế độ loa Bluetooth
         {"btName", "XLUC R1"},
         {"btAutoOff", "10"},            // phút không có thiết bị kết nối thì tự tắt Bluetooth (0 = không tắt)
+        {"btnGrab", "false"},           // giữ riêng nút trên loa: trợ lý gốc và app khác không nhận được
         {"btnScan", ""},                // mã quét nút trên đầu loa do người dùng dạy (trống = theo bảng phím của loa)
         {"alarmBtn", "stop"},           // nút trên loa lúc báo thức kêu: stop = tắt | snooze = báo lại (nhấn đúp mới tắt hẳn)
         {"alarmSnooze", "5"},           // báo lại sau mấy phút
@@ -125,6 +126,8 @@ public final class Cfg {
         {"sleepLight", "fade"},         // đèn khi ngủ: fade = mờ dần rồi tắt | off | keep
         {"sleepMine", ""},              // bộ trộn người dùng lưu: "tên|mã:mức,…" mỗi dòng một bộ
         {"alarmSound", "chime"},        // âm báo thức: chime | digital | bell | soft | custom (file tải lên)
+        {"remindSound", "soft"},        // chuông nhắc việc, nhắc lịch: như alarmSound, hoặc same = giống báo thức
+        {"remindVol", "60"},            // âm lượng nhắc việc, nhắc lịch (0 = dùng âm lượng hiện tại)
         {"alarmVol", "70"},             // âm lượng khi báo thức / hết giờ / nhắc (0 = dùng âm lượng hiện tại)
         {"haUrl", ""},                  // http://IP-Home-Assistant:8123 — nói "bật đèn phòng khách"
         {"haToken", ""},                // mã truy cập dài hạn của Home Assistant

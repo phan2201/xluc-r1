@@ -491,16 +491,18 @@ public final class Timers {
         return n;
     }
 
-    /** Tạo / sửa báo thức từ trang điều khiển: {id?, hm: phút trong ngày, days, date?, label, action, on, opt}. */
+    /** Tạo / sửa báo thức (hoặc nhắc việc: kind = remind) từ trang điều khiển: {id?, kind?, hm: phút trong ngày, days, date?, label, action, on, opt}. */
     synchronized Entry saveAlarm(JSONObject in, long now, TimeZone tz) throws Exception {
         int hm = in.optInt("hm", -1), days = in.optInt("days") & Days.ALL, id = in.optInt("id"), date = in.optInt("date");
         if (hm < 0 || hm > 1439) throw new Exception("Chưa chọn giờ báo thức");
+        boolean remind = REMIND.equals(in.optString("kind"));
+        if (remind && in.optString("label").trim().isEmpty()) throw new Exception("Chưa nhập việc cần nhắc");
         long at = days != 0 ? nextOn(days, hm, now, tz) : date > 0 ? Days.at(date, hm, tz) : nextOn(Days.ALL, hm, now, tz);
         if (at <= now) throw new Exception("Ngày giờ này đã qua");
         int k = -1;
         for (int i = 0; i < list.size(); i++) if (list.get(i).id == id) k = i;
         if (k < 0 && list.size() >= 50) throw new Exception("Đã có quá nhiều báo thức");
-        Entry e = new Entry(k >= 0 ? id : nextId++, ALARM, at, days, in.optString("label").trim(), in.optString("action").trim(), 0);
+        Entry e = new Entry(k >= 0 ? id : nextId++, remind ? REMIND : ALARM, at, days, in.optString("label").trim(), in.optString("action").trim(), 0);
         e.on = in.optBoolean("on", true);
         if (in.optJSONObject("opt") != null) e.opt = in.optJSONObject("opt");
         if (k >= 0) list.set(k, e); else list.add(e);
@@ -607,7 +609,7 @@ public final class Timers {
                 case COUNTDOWN: b.append("Hẹn giờ").append(e.label.isEmpty() ? "" : " " + e.label).append(" còn ").append(speakDur(e.at - now)).append('.'); break;
                 case SLEEP: b.append("Nhạc sẽ tắt sau ").append(speakDur(e.at - now)).append('.'); break;
                 case ALARM: b.append("Báo thức ").append(speakTime(e.at, now, tz)).append(e.days != 0 ? " " + Days.maskText(e.days) + "." : "."); break;
-                default: b.append("Nhắc ").append(e.label).append(" lúc ").append(speakTime(e.at, now, tz)).append('.'); break;
+                default: b.append("Nhắc ").append(e.label).append(" lúc ").append(speakTime(e.at, now, tz)).append(e.days != 0 ? " " + Days.maskText(e.days) + "." : "."); break;
             }
         }
         return b.length() == 0 ? "Các báo thức đều đang tắt." : b.toString();

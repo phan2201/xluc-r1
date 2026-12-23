@@ -1325,6 +1325,21 @@ public class AppIT {
         assertEquals("Các báo thức đều đang tắt.", askA("có báo thức nào không"));
         assertTrue(askA("bật lại báo thức").startsWith("Đã bật lại."));
         assertTrue(askA("mai không cần báo thức").startsWith("Đã bỏ qua báo thức 6 giờ 30 sáng"));
+        // ---- nhắc việc: mục riêng, âm lượng riêng
+        svc.cfg.update(new JSONObject().put("remindVol", "20"));
+        JSONObject rm = post("/api/timers", "{\"action\":\"alarm\",\"alarm\":{\"id\":0,\"kind\":\"remind\",\"hm\":1200,\"days\":127,\"label\":\"uống thuốc\",\"on\":true}}");
+        assertTrue(rm.toString(), rm.getString("message").startsWith("Nhắc uống thuốc 8 giờ tối"));
+        assertFalse(post("/api/timers", "{\"action\":\"alarm\",\"alarm\":{\"id\":0,\"kind\":\"remind\",\"hm\":1200}}").getBoolean("ok"));
+        svc.timers.add(new Timers.Spec("add", Timers.REMIND, System.currentTimeMillis() + 300, 0, false, "thử nhắc", ""));
+        waitFor("nhắc việc kêu nhỏ hơn báo thức", () -> svc.ringing && !svc.ringAlarm() && svc.getVolume() <= 27, 6000);
+        waitFor("nhắc xong trả âm lượng", () -> !svc.ringing && svc.getVolume() == v0, 30000);
+        // ---- dạy giọng: chưa có mô hình thì báo rõ
+        assertTrue(post("/api/wakelearn", "{\"action\":\"start\"}").getString("error").contains("đợi loa tải xong mô hình"));
+        assertEquals(0, post("/api/wakelearn", "{}").getInt("samples"));
+        // ---- app khác / trợ lý gốc: xem được mà không cần ADB
+        JSONObject oa = post("/api/otherapps", "{}");
+        assertTrue(oa.toString(), oa.getBoolean("ok") && !oa.getJSONObject("stock").getBoolean("present"));
+        assertFalse(get("/api/status").getBoolean("btnOwn"));
         // ---- lịch
         assertEquals("Đã ghi vào lịch: Mua sữa, ngày mai.", askA("thêm ghi chú mua sữa ngày mai"));
         assertTrue(askA("ngày mai có lịch gì không").contains("Mua sữa"));

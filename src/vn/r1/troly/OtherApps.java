@@ -21,9 +21,20 @@ final class OtherApps {
     /** Chạy một lệnh shell trên loa (thay được khi kiểm thử). */
     interface Shell { String run(String cmd, int timeoutMs) throws Exception; }
 
-    private final Shell sh;
+    /** Danh sách gói theo kiểu "pm list packages <opt>" (-u: kể cả gói đã ẩn, -d: đã tắt, -3: cài thêm). App hỏi thẳng Android, không cần ADB. */
+    interface Lister { Set<String> list(String opt) throws Exception; }
 
-    OtherApps(Shell sh) { this.sh = sh; }
+    private final Shell sh;
+    private final Lister lister;
+    private String said = "";                             // chữ các lệnh pm vừa in, để báo lỗi
+
+    OtherApps(final Shell sh) { this(sh, new Lister() { @Override public Set<String> list(String opt) throws Exception {
+        String out = sh.run("pm list packages" + opt, 20000);
+        Set<String> s = parse(out);
+        if (s.isEmpty() && opt.isEmpty()) throw new Exception("pm chưa sẵn sàng: " + out.trim());
+        return s;
+    } }); }
+    OtherApps(Shell sh, Lister l) { this.sh = sh; lister = l; }
 
     static Set<String> parse(String out) {
         Set<String> s = new TreeSet<>();
@@ -32,13 +43,8 @@ final class OtherApps {
         return s;
     }
 
-    /** Gói đang hiện (pm list không kể gói đã ẩn). Ném lỗi nếu lệnh pm chưa chạy được (lúc mới bật loa). */
-    private Set<String> visible(String opt) throws Exception {
-        String out = sh.run("pm list packages" + opt, 20000);
-        Set<String> s = parse(out);
-        if (s.isEmpty() && opt.isEmpty()) throw new Exception("pm chưa sẵn sàng: " + out.trim());
-        return s;
-    }
+    /** Gói đang hiện (không kể gói đã ẩn). */
+    private Set<String> visible(String opt) throws Exception { return new TreeSet<>(lister.list(opt)); }
 
     /** Ẩn / hiện các gói; trả về những gói KHÔNG đổi được. */
     private synchronized Set<String> apply(Iterable<String> pkgs, boolean hide) throws Exception {
@@ -51,14 +57,14 @@ final class OtherApps {
             else c.append("pm unhide ").append(p).append("; pm enable ").append(p).append("; ");
         }
         if (want.isEmpty()) return want;
-        sh.run(c.toString(), 40000);
+        said = sh.run(c.toString(), 60000);
         Set<String> now = visible("");
         Set<String> bad = new TreeSet<>();
         for (String p : want) if (now.contains(p) == hide) bad.add(p);
         if (hide && !bad.isEmpty()) {                        // máy không cho "hide": thử tắt gói
             c.setLength(0);
             for (String p : bad) c.append("pm disable-user --user 0 ").append(p).append("; ");
-            sh.run(c.toString(), 40000);
+            said += " " + sh.run(c.toString(), 60000);
             Set<String> off = visible(" -d");
             for (String p : new TreeSet<>(bad)) if (off.contains(p)) bad.remove(p);
         }
@@ -67,7 +73,7 @@ final class OtherApps {
 
     /** Trợ lý gốc: {present: loa có không, locked: đã khóa hết chưa}. */
     JSONObject stock() throws Exception {
-        Set<String> all = parse(sh.run("pm list packages -u", 20000)), now = visible(""), off = visible(" -d");
+        Set<String> all = visible(" -u"), now = visible(""), off = visible(" -d");
         int has = 0, on = 0;
         for (String p : STOCK) {
             if (!all.contains(p) && !now.contains(p)) continue;
@@ -79,14 +85,15 @@ final class OtherApps {
 
     /** Khóa / mở khóa trợ lý gốc. Khóa dở dang thì mở lại hết để loa không ở trạng thái nửa vời. */
     synchronized void lockStock(boolean lock) throws Exception {
-        Set<String> all = parse(sh.run("pm list packages -u", 20000)), have = new TreeSet<>();
+        Set<String> all = visible(" -u"), have = new TreeSet<>();
         all.addAll(visible(""));
         for (String p : STOCK) if (all.contains(p)) have.add(p);
         if (have.isEmpty()) throw new Exception("Loa này không có trợ lý gốc của Phicomm");
         Set<String> bad = apply(have, lock);
         if (bad.isEmpty()) { L.i(lock ? "Đã khóa trợ lý gốc của loa" : "Đã mở khóa trợ lý gốc của loa (chạy sau khi rút điện cắm lại)"); return; }
+        String why = said.trim().replaceAll("\\s+", " ");
         if (lock) apply(have, false);
-        throw new Exception("Loa không cho " + (lock ? "khóa" : "mở khóa") + " trợ lý gốc (" + bad + ")");
+        throw new Exception("Loa không cho " + (lock ? "khóa" : "mở khóa") + " trợ lý gốc: " + (why.isEmpty() ? bad.toString() : why.length() > 200 ? why.substring(0, 200) : why));
     }
 
     static final long RELEASE_MS = 10 * 60000L;
@@ -103,7 +110,7 @@ final class OtherApps {
 
     /** App cài thêm (không phải hệ thống): [{pkg, off}]. */
     JSONArray list() throws Exception {
-        Set<String> all = parse(sh.run("pm list packages -3 -u", 20000)), now = visible(" -3"), off = visible(" -d");
+        Set<String> all = visible(" -3 -u"), now = visible(" -3"), off = visible(" -d");
         all.addAll(now);
         JSONArray a = new JSONArray();
         for (String p : all) if (!p.equals(SELF)) a.put(new JSONObject().put("pkg", p).put("off", !now.contains(p) || off.contains(p)));

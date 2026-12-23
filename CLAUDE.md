@@ -98,6 +98,12 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `Tones` (âm báo tự tổng hợp) + `Sounds` (kho người dùng `files/sounds`, vai trò wake/bye, `wakeSound`/`endSound` = `lib` hoặc `random` (bỏ chọn ở `wakeSkip`/`endSkip`); 2.18.1: `Sounds.role` gán vai trò theo thư mục trong zip, trùng tên thì thay; báo thức `lib:<mã>`). Các tiếng anime người dùng đưa KHÔNG được cho vào kho mã hay APK.
   Giao diện: 5 thẻ (home, music, sleep, cal, set); cài đặt = `SETP` (danh sách) + `.pg` (`p-…`), mở bằng `go('set','grp-…')`/`setOpen`, `pageOn(id)` để biết trang đang mở; bảng nhập nổi `shOpen/shClose`; nút quay lại của điện thoại qua `navOpen/navDone`. Thêm cài đặt mới: ô trong `.pg` + `F` (+ `BOOL`) + `Cfg`.
   Kho âm thanh (`Sounds`, tiếng gọi / tạm biệt) là tính năng ẩn theo yêu cầu người dùng: đừng nhắc trong README hay ghi chú phát hành; trên trang chỉ hiện khi `uiLab=true` (chạm 5 lần vào số phiên bản, phần tử `.labo`).
+- 2.18.2: `AdbLocal.Refused` = adbd nhận kết nối nhưng trả CLSE ngay (kẹt), trước đây tưởng là lệnh không in gì. `ButtonReader.exec` chạy lệnh quyền shell qua `KeyHelper` (lệnh 6), `svc.shell` ưu tiên đường này rồi mới tới ADB; `Updater.helper` dùng khi ADB hỏng.
+  `OtherApps.Lister` đọc trạng thái gói bằng PackageManager. `btnGrab`: `KeyHelper` lệnh 4/5 = EVIOCGRAB / nhả (nhả = đóng rồi mở lại file, vì vậy đọc bằng poll). Chưa thử trên loa thật.
+  `WakeVosk`: bộ từ nhiễu gọn hơn (`LIKE`), cụm gọi phải ở đầu câu trừ khi conf ≥ 0,95; `VoicePrint` (MFCC + DTW, `voice.json`, `/api/wakelearn`) so câu ngắn không khớp chữ với mẫu đã dạy.
+  `Denoise` (trừ phổ) chỉ dùng cho vòng chờ từ đánh thức khi `sleep.on()`: lúc yên tĩnh nó làm nhận kém đi. Khử vọng bằng tín hiệu tham chiếu (AEC) chưa làm.
+  Đo lại: giọng piper VIVOS (sherpa-onnx 1.10.46, tts-models trên GitHub) + điều kiện gần / vang / ồn, chạy mã Java thật với `com.alphacephei:vosk:0.3.45` + JNA (`-Djna.encoding=UTF-8`).
+  `Timers.saveAlarm` nhận `kind: remind`; `remindSound`/`remindVol` cho nhắc việc và nhắc lịch (hết giờ đếm ngược vẫn dùng `alarm*`).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

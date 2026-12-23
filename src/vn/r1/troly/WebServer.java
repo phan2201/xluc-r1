@@ -328,7 +328,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui"))) return false;
         }
         return true;
     }
@@ -437,6 +437,10 @@ public final class WebServer {
             case "toggle": svc.toggleListen(); return ok();
             case "interrupt": if (!svc.interruptAndListen()) svc.stopAll(); return ok();   // đang nói: ngắt lời, nghe câu mới
             case "button": svc.hardwareButton(); return ok();                 // giống bấm nút trên đầu loa
+            case "wakelearn":                                                  // dạy loa nhận giọng gọi của người dùng
+                if ("start".equals(in.optString("action"))) svc.learnVoice();
+                else if ("clear".equals(in.optString("action"))) svc.forgetVoice();
+                return ok().put("now", svc.learnNow).put("samples", svc.voice().count());
             case "btnlearn": {                                                 // dạy loa nhận nút: chờ bấm nút trong 15 giây
                 if ("reset".equals(in.optString("action"))) { svc.cfg.update(new JSONObject().put("btnScan", "")); return ok(); }
                 int code = svc.btnReader.learn(15000);
@@ -637,7 +641,7 @@ public final class WebServer {
                     so.edit(id, in);
                     useLibrary(in.optBoolean("wake"), in.optBoolean("bye"));
                 } else if (act.equals("end")) new Thread(new Runnable() { @Override public void run() { svc.speaker.endSound(); } }, "end-test").start();
-                else if (act.equals("alarm")) { final String m = id.isEmpty() ? svc.cfg.s("alarmSound") : id; svc.speaker.stop(); new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(m, null); } }, "alarm-test").start(); }
+                else if (act.equals("alarm")) { final String m = id.isEmpty() || id.equals("same") ? svc.cfg.s("alarmSound") : id; svc.speaker.stop(); new Thread(new Runnable() { @Override public void run() { svc.speaker.alarmSound(m, null); } }, "alarm-test").start(); }
                 else if (act.equals("delete")) so.delete(id);
                 else if (act.equals("clear")) so.clear();
                 else if (act.equals("play")) {
@@ -738,7 +742,7 @@ public final class WebServer {
                     if (!svc.timers.cancelId(in.optInt("id", -1))) throw new Exception("Không còn mục này");
                 } else if (act.equals("alarm")) {                     // tạo / sửa báo thức bằng bảng chọn
                     Timers.Entry e = svc.timers.saveAlarm(in.getJSONObject("alarm"), System.currentTimeMillis(), svc.tz());
-                    msg = "Báo thức " + Timers.speakTime(e.at, System.currentTimeMillis(), svc.tz()) + (e.days != 0 ? ", " + Days.maskText(e.days) : "") + ".";
+                    msg = (Timers.REMIND.equals(e.kind) ? "Nhắc " + e.label + " " : "Báo thức ") + Timers.speakTime(e.at, System.currentTimeMillis(), svc.tz()) + (e.days != 0 ? ", " + Days.maskText(e.days) : "") + ".";
                 } else if (act.equals("toggle")) svc.timers.toggle(in.optInt("id"), in.optBoolean("on"), System.currentTimeMillis(), svc.tz());
                 else if (act.equals("skip")) svc.timers.skip(in.optInt("id"), svc.tz());
                 else if (act.equals("snooze")) { if (!svc.snoozeNow(Math.max(1, in.optInt("min", svc.cfg.i("alarmSnooze"))))) throw new Exception("Không có báo thức nào đang kêu"); }

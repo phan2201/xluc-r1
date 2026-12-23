@@ -65,6 +65,20 @@ public class Tests {
                 + (x.label != null && !x.label.isEmpty() ? " [" + x.label + "]" : "") + (x.action != null && !x.action.isEmpty() ? " ->" + x.action : "");
     }
 
+    /** Tiếng giả có formant trượt qua các tần số cho trước (để thử so mẫu giọng). */
+    static short[] voiceLike(int seed, int[] fr, int len) {
+        java.util.Random r = new java.util.Random(seed);
+        short[] o = new short[len];
+        double p = 0, q = 0, det = 1 + r.nextGaussian() * .02;
+        for (int i = 0; i < len; i++) {
+            double x = (double) i / len * (fr.length - 1);
+            int k = Math.min(fr.length - 2, (int) x);
+            double f = (fr[k] + (fr[k + 1] - fr[k]) * (x - k)) * det;
+            p += 2 * Math.PI * f / 16000; q += 2 * Math.PI * 140 * det / 16000;
+            o[i] = (short) (6000 * Math.sin(p) * (.6 + .4 * Math.sin(q)) + 2000 * Math.sin(q) + r.nextGaussian() * 60);
+        }
+        return o;
+    }
     static String sl(String s) { SleepMode.Say x = SleepMode.parse(s, false); return x == null ? null : x.toString(); }
     static String nt(String s) { Notes.Say x = Notes.parse(s, NOW, VN); return x == null ? null : x.op.equals("add") ? "add " + x.note.date + " " + x.note.time + " " + x.note.title + " " + x.note.repeat : x.op.equals("list") ? "list " + x.from + " " + x.to : x.op; }
 
@@ -170,7 +184,7 @@ public class Tests {
             }
             eq("câu ngắn chờ thêm", 900, Vad.endSilence("ultra", 300));
             eq("chế độ từ tốn", 1500, Vad.endSilence("careful", 300));
-            eq("ngưỡng từ đánh thức", "0.750", String.format(java.util.Locale.US, "%.3f", WakeVosk.effective(0.40f)));
+            eq("ngưỡng từ đánh thức", "0.600", String.format(java.util.Locale.US, "%.3f", WakeVosk.effective(0.40f)));
         }
         { // cắt câu để đọc ngay khi AI đang viết
             eq("chưa đủ câu", 0, Speaker.sentenceEnd("Hôm nay trời", true));
@@ -391,6 +405,26 @@ public class Tests {
             rep.reset();
             KeyHelper.serve(new java.io.DataInputStream(new java.io.ByteArrayInputStream(new byte[]{3})), rep, "/khong/co/led");
             eq("đèn: không ghi được thì báo", true, new String(rep.toByteArray()).startsWith("led no "));
+            // 2.18.2: adbd kẹt (nhận kết nối nhưng không mở shell): phải báo lỗi, không coi là "không in gì"
+            final java.net.ServerSocket jam = new java.net.ServerSocket(0);
+            new Thread(new Runnable() { @Override public void run() { try (java.net.Socket c = jam.accept()) {
+                java.io.DataInputStream ji = new java.io.DataInputStream(c.getInputStream()); byte[] h = new byte[24 + 7]; ji.readFully(h);
+                c.getOutputStream().write(AdbLocal.encode(AdbLocal.CNXN, 0x01000000, 4096, "device::".getBytes()));
+                h = new byte[24]; ji.readFully(h); ji.readFully(new byte[AdbLocal.rle(h, 12)]);
+                c.getOutputStream().write(AdbLocal.encode(AdbLocal.CLSE, 0, AdbLocal.rle(h, 4), new byte[0])); Thread.sleep(300); } catch (Exception ignored) { } } }).start();
+            String jm = "";
+            try (AdbLocal j = AdbLocal.connect("127.0.0.1", jam.getLocalPort(), 3000)) { jm = "[" + j.shell("pm list packages", 3000) + "]"; } catch (Exception e) { jm = e.getClass().getSimpleName() + (e.getMessage().contains("rút điện") ? " rút điện" : ""); }
+            eq("ADB kẹt thì báo rõ", "Refused rút điện", jm);
+            // chạy lệnh qua tiến trình phụ, phím trong capabilities
+            rep.reset(); cmd.reset();
+            for (String x : new String[]{"echo ra; echo loi 1>&2; exit 3", "true"}) { byte[] q = x.getBytes("UTF-8"); cmd.write(java.nio.ByteBuffer.allocate(13 + q.length).put((byte) 6).putInt(x.length()).putInt(5000).putInt(q.length).put(q).array()); }
+            KeyHelper.serve(new java.io.DataInputStream(new java.io.ByteArrayInputStream(cmd.toByteArray())), rep, "/x");
+            for (int k = 0; k < 100 && new String(rep.toByteArray()).split("\n").length < 2; k++) Thread.sleep(30);
+            java.util.Set<String> rs = new java.util.TreeSet<>();
+            for (String x : new String(rep.toByteArray()).trim().split("\n")) { String[] g = x.split(" ", 4); rs.add(g[0] + " " + g[1] + " " + g[2] + " " + (g.length > 3 ? new String(KeyHelper.unhex(g[3]), "UTF-8") : "")); }
+            eq("chạy lệnh: mã thoát và chữ in ra", "[sh 30 3 ra\nloi\n, sh 4 0 ]", rs.toString());
+            eq("phím 353 trong capabilities", "true false true", KeyHelper.hasKey("2 0 0 0 0 0 0 0 0 0 0 1", 353) + " " + KeyHelper.hasKey("2 0 0 0 0 0 0 0 0 0 0 1", 352) + " " + KeyHelper.hasKey("2 0 0 0 0 0 0 0 0 0 0 1", 0));
+            eq("không có nhóm / chữ lạ", "false false", KeyHelper.hasKey("0", 353) + " " + KeyHelper.hasKey("", 116));
             eq("đèn: loa khởi động lại ngay sau khi thử → tự tắt", true, Lights.crashed(false, 1000000, 1030000));
             eq("đèn: đã chạy ổn thì thôi", false, Lights.crashed(true, 1000000, 1030000));
             eq("đèn: khởi động lại từ trước / rất lâu sau", "false/false", Lights.crashed(false, 1000000, 900000) + "/" + Lights.crashed(false, 1000000, 9000000));
@@ -598,6 +632,37 @@ public class Tests {
         eq("nghe thấy loa ơi", "loa ơi", WakeVosk.match(r1, ph, 0.55f));
         eq("độ chắc chắn thấp hơn ngưỡng", null, WakeVosk.match(r1, ph, 0.9f));
         String r2 = "{\"result\":[{\"conf\":0.70,\"word\":\"[unk]\"},{\"conf\":0.99,\"word\":\"ơi\"},{\"conf\":0.97,\"word\":\"loa\"}],\"text\":\"[unk] ơi loa\"}";
+        String mid = "{\"result\":[{\"conf\":1.0,\"end\":0.3,\"start\":0.1,\"word\":\"tôi\"},{\"conf\":1.0,\"end\":0.5,\"start\":0.3,\"word\":\"nói\"},{\"conf\":0.8,\"end\":0.8,\"start\":0.5,\"word\":\"loa\"},{\"conf\":0.8,\"end\":1.1,\"start\":0.8,\"word\":\"ơi\"}],\"text\":\"x\"}";
+        eq("giữa câu dài thì thôi", null, WakeVosk.match(mid, ph, 0.6f, true));
+        eq("giữa câu nhưng rất chắc", "loa ơi", WakeVosk.match(mid.replace("0.8,\"end", "0.97,\"end"), ph, 0.6f, true));
+        eq("một từ lạ đứng trước vẫn nhận", "loa ơi", WakeVosk.match(mid.replace("{\"conf\":1.0,\"end\":0.3,\"start\":0.1,\"word\":\"tôi\"},", ""), ph, 0.6f, true));
+        { // lọc tiếng nền: ồn đều giảm mạnh, tiếng nói giữ lại
+            java.util.Random nr = new java.util.Random(5);
+            short[] nz = new short[16000 * 4], vo = voiceLike(3, new int[]{600, 1800, 900}, 12000), mx = new short[nz.length];
+            for (int k = 0; k < nz.length; k++) nz[k] = (short) (nr.nextGaussian() * 1200);
+            for (int k = 0; k < mx.length; k++) mx[k] = (short) (nz[k] + (k >= 40000 && k < 52000 ? vo[k - 40000] : 0));
+            Denoise dn = new Denoise();
+            short[] c = new short[1600], res = new short[mx.length];
+            for (int o = 0; o < mx.length; o += 1600) { System.arraycopy(mx, o, c, 0, 1600); dn.process(c, 1600); System.arraycopy(c, 0, res, o, 1600); }
+            double qn = Agc.rms(java.util.Arrays.copyOfRange(res, 32000, 39000), 7000), qv = Agc.rms(java.util.Arrays.copyOfRange(res, 41000, 51000), 10000), v0 = Agc.rms(vo, 12000);
+            eq("lọc ồn: có tác dụng ngay từ đầu", true, Agc.rms(java.util.Arrays.copyOfRange(res, 6000, 14000), 8000) < 1200 * .45);
+            eq("lọc ồn: nền giảm trên 9 dB, giọng còn", true, qn < 1200 * .35 && qv > v0 * .7 && qv < v0 * 1.4);
+        }
+        try { // mẫu giọng: cùng một kiểu tiếng thì giống, tiếng khác thì không; lưu rồi đọc lại
+            java.util.List<float[][]> vs = new java.util.ArrayList<>();
+            for (int k = 0; k < 5; k++) vs.add(VoicePrint.features(voiceLike(k, new int[]{600, 1800, 900}, 5200 + k * 300)));
+            vs.add(VoicePrint.features(voiceLike(9, new int[]{2600, 400, 3000}, 5600)));
+            VoicePrint vp = VoicePrint.clean(vs);
+            eq("mẫu giọng: bỏ mẫu lạc", 5, vp.count());
+            eq("mẫu giọng: cùng tiếng thì nhận", true, vp.like(voiceLike(7, new int[]{600, 1800, 900}, 5900), .4f));
+            eq("mẫu giọng: tiếng khác thì không", false, vp.like(voiceLike(8, new int[]{3000, 500, 2400}, 5900), .4f));
+            eq("mẫu giọng: dài gấp ba thì không", false, vp.like(voiceLike(7, new int[]{600, 1800, 900}, 17000), .4f));
+            java.io.File vf = java.io.File.createTempFile("voice", ""); vp.save(vf);
+            eq("mẫu giọng: đọc lại", true, VoicePrint.load(vf).count() == 5 && Math.abs(VoicePrint.load(vf).spread() - vp.spread()) < .01);
+            eq("mẫu giọng: chưa dạy thì không nhận", false, new VoicePrint().like(voiceLike(7, new int[]{600, 1800, 900}, 5900), .4f));
+            eq("mẫu giọng: quá ngắn", null, VoicePrint.features(new short[1000]));
+            eq("mẫu giọng: nói lung tung thì từ chối", null, VoicePrint.clean(vs.subList(4, 6)));
+        } catch (Exception e) { eq("mẫu giọng", null, e); }
         eq("ơi loa sau từ lạ", "ơi loa", WakeVosk.match(r2, ph, 0.55f));
         eq("chỉ có từ lạ", null, WakeVosk.match("{\"text\":\"[unk]\"}", ph, 0.1f));
         eq("chỉ một nửa cụm", null, WakeVosk.match("{\"result\":[{\"conf\":1.0,\"word\":\"loa\"}],\"text\":\"loa\"}", ph, 0.1f));
@@ -1222,6 +1287,13 @@ public class Tests {
             eq("sửa không nhân đôi", 1, t.all().size());
             t = new Timers(tf);
             eq("đọc lại từ file", "rooster 31 " + vnTime(22, 7, 0), t.all().get(0).opt.optString("sound") + " " + t.all().get(0).days + " " + t.all().get(0).at);
+            Timers.Entry rme = t.saveAlarm(new org.json.JSONObject().put("kind", "remind").put("hm", 1200).put("days", 5).put("label", "uống thuốc"), NOW, VN);
+            eq("nhắc việc lặp theo thứ", "remind uống thuốc " + vnTime(21, 20, 0), rme.kind + " " + rme.label + " " + rme.at);
+            eq("nhắc việc không phải báo thức", e.id, t.nextAlarm().id);
+            eq("đọc nhắc việc", true, t.describe(NOW, VN).contains("Nhắc uống thuốc lúc 8 giờ tối thứ hai, thứ tư."));
+            String nr = ""; try { t.saveAlarm(new org.json.JSONObject().put("kind", "remind").put("hm", 1200), NOW, VN); } catch (Exception x) { nr = x.getMessage(); }
+            eq("nhắc việc phải có nội dung", "Chưa nhập việc cần nhắc", nr);
+            t.cancelId(rme.id);
             t.skip(e.id, VN);
             eq("bỏ qua một lần", vnTime(23, 7, 0), t.nextAlarm().at);
             t.toggle(e.id, false, NOW, VN);

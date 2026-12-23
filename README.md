@@ -1,9 +1,18 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.18.1.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.18.2.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.18.2 — gọi “loa ơi” nhạy hơn, sửa khóa trợ lý gốc
+
+- **“Loa ơi” nhạy hơn hẳn**: đo bằng 67 giọng Việt tổng hợp ở ba điều kiện (gần, phòng vang, ồn), số lần bắt được tăng từ khoảng 19% lên 62%; nhận nhầm lúc nói chuyện thường không tăng.
+- **Dạy loa nhận giọng bạn** (Cài đặt → Gọi loa): nói từ gọi 5 lần, loa nhớ cách nói của bạn, số lần bắt được lên khoảng 84%. Mẫu giọng chỉ lưu trên loa.
+- **Gọi loa lúc đang phát âm thanh ngủ**: loa lọc tiếng mưa, gió khỏi mic trước khi nghe. Tiếng mưa to bằng giọng gọi thì bắt được khoảng 40% (trước là 5%), nhỏ hơn giọng thì khoảng 68% (trước là 46%).
+- **Sửa lỗi “pm chưa sẵn sàng” khi khóa trợ lý gốc**: loa kẹt ADB vẫn xem và khóa được, vẫn tự cập nhật được (chạy lệnh qua tiến trình đọc nút). Kẹt hẳn thì báo rõ cách xử lý.
+- **Giành riêng nút trên loa** (Cài đặt → Mic & nút trên loa): bật lên thì trợ lý gốc và app khác không nhận được nút nữa. Mất mạng 1 phút thì tự nhả để nhấn giữ nút cài WiFi như cũ.
+- **Tách riêng Báo thức, Nhắc việc, Hẹn giờ** ở thẻ Lịch. Nhắc việc có bảng nhập riêng (giờ, thứ lặp lại, bật / tắt), chuông và âm lượng riêng.
 
 ### Bản 2.18.1 — đi ngủ, lịch, báo thức mới, cài đặt gọn lại
 

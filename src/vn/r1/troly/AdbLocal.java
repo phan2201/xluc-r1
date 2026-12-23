@@ -87,6 +87,9 @@ final class AdbLocal implements AutoCloseable {
         }
     }
 
+    /** ADB nhận kết nối nhưng không mở được shell (adbd hết tài nguyên): chỉ rút điện loa mới hết. */
+    static final class Refused extends IOException { Refused() { super("ADB của loa đang kẹt: rút điện loa 10 giây rồi cắm lại, đợi 2 phút và thử lại"); } }
+
     /** Chạy lệnh shell, trả về toàn bộ chữ in ra. Hết thời gian chờ thì trả về những gì đã có. */
     String shell(String cmd, int timeoutMs) throws IOException {
         int me = localId++;
@@ -106,6 +109,7 @@ final class AdbLocal implements AutoCloseable {
                     continue;
                 }
                 if (m.cmd == CLSE && m.arg1 == me) {
+                    if (remote == 0 && m.arg0 == 0) throw new Refused();       // chưa mở đã đóng: trước 2.18.2 tưởng là lệnh không in gì
                     send(CLSE, me, m.arg0, new byte[0]);
                     break;
                 }

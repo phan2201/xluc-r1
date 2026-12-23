@@ -58,12 +58,17 @@ public final class WakeVosk {
 
     /**
      * Từ mà mô hình hay nghe nhầm từ "loa ơi" thành (nhất là giọng trầm: "giờ người", "gòn người", "loa mưa"): để làm từ nhiễu thì chúng giành mất.
-     * Đo với mô hình thật, 32 mẫu gọi / 39 đoạn nói thường: bỏ nhóm này + ngưỡng 0,75 bắt được 13 (trước 5), nhận nhầm vẫn 5.
+     * 2.18.2: đo lại với 67 giọng (VIVOS…), gần / vang / ồn: hay nghe thành "và ơi", "hà ơi", "bà ơi" nên bỏ thêm nhóm thứ hai;
+     * bắt được 19% → 66%. Bù lại chỉ nhận cụm ở đầu câu (xem match), nhận nhầm lúc nói thường không tăng (24 phút: 4 → 3).
      */
-    static final String LIKE = " người gòn gà giờ ngày gì cô chó của mưa mới dạ cửa vì thì khi thế nhà quá nào ";
+    static final String LIKE = " người gòn gà giờ ngày gì cô chó của mưa mới dạ cửa vì thì khi thế nhà quá nào "
+        + "và hà ạ mà họ phải ra thời ôi à a hai ở bài về hay ai nói bà với hát cảm học mở ba nha mai ông ";
 
-    /** Thanh "độ nhạy" 0,30–0,90 của người dùng -> ngưỡng thật cho bộ từ mới (mặc định 0,40 -> 0,75). */
-    static float effective(float conf) { return 0.6f + 0.375f * conf; }
+    /** Thanh "độ nhạy" 0,30–0,90 của người dùng -> ngưỡng thật cho bộ từ mới (mặc định 0,40 -> 0,60). */
+    static float effective(float conf) { return 0.3f + 0.75f * conf; }
+
+    /** Cụm nằm giữa câu dài (tivi, nói chuyện) thì phải rất chắc mới nhận. */
+    static final float SURE = 0.95f;
 
     /** Vừa có dấu hiệu giống từ đánh thức (kết quả tạm, chưa chắc): dùng để nối máy chủ trước cho nhanh. */
     boolean maybe() { return matchPartial(rec.getPartialResult(), phrases) != null; }
@@ -75,10 +80,49 @@ public final class WakeVosk {
 
     public void setMinConf(float c) { minConf = c; }
 
+    // Giữ 4 giây tiếng gần nhất để so với mẫu giọng; giờ của Vosk tính theo tổng số mẫu đã đưa vào (reset() không đưa về 0).
+    private final short[] ring = new short[16000 * 4];
+    private long fed = 0;
+    volatile VoicePrint voice;
+    volatile float voiceConf = .4f;
+
+    private void keep(short[] pcm, int n) { for (int i = 0; i < n; i++) ring[(int) ((fed + i) % ring.length)] = pcm[i]; fed += n; }
+
+    /** Đoạn tiếng từ a tới b (giây, theo giờ của Vosk); null nếu đã trôi khỏi bộ nhớ. */
+    private short[] cut(double a, double b) {
+        long s = Math.max(0, (long) (a * 16000)), e = Math.min(fed, (long) (b * 16000));
+        if (e - s < 2000 || fed - s > ring.length) return null;
+        short[] o = new short[(int) (e - s)];
+        for (int i = 0; i < o.length; i++) o[i] = ring[(int) ((s + i) % ring.length)];
+        return o;
+    }
+
+    private static final Pattern SPAN = Pattern.compile("\"end\"\\s*:\\s*([0-9.]+)[^{}]*?\"start\"\\s*:\\s*([0-9.]+)");
+
+    /** Đoạn nói ngắn (1–4 từ, dưới 2 giây) trong kết quả; null nếu không phải. */
+    private short[] shortSpeech(String json) {
+        Matcher m = SPAN.matcher(json == null ? "" : json);
+        double a = -1, b = 0;
+        int n = 0;
+        while (m.find()) { if (n++ == 0) a = Double.parseDouble(m.group(2)); b = Double.parseDouble(m.group(1)); }
+        return n < 1 || n > 4 || b - a > 2 ? null : cut(a - .05, b + .05);
+    }
+
+    /** Dạy giọng: như feed() nhưng trả về đoạn tiếng của câu ngắn vừa nói xong (null = chưa xong / không hợp). */
+    short[] feedSample(short[] pcm, int n) {
+        keep(pcm, n);
+        return rec.acceptWaveForm(pcm, n) ? shortSpeech(rec.getResult()) : null;
+    }
+
     /** Cho âm thanh PCM 16 kHz vào. Trả về cụm từ đánh thức nghe được, hoặc null. */
     public String feed(short[] pcm, int n) {
+        keep(pcm, n);
         if (!rec.acceptWaveForm(pcm, n)) return null;
-        return match(rec.getResult(), phrases, minConf);
+        String r = rec.getResult(), hit = match(r, phrases, minConf, true);
+        VoicePrint v = voice;
+        if (hit != null || v == null || v.count() < 3) return hit;
+        short[] seg = shortSpeech(r);
+        return seg != null && v.like(seg, voiceConf) ? "giống giọng đã dạy" : null;
     }
 
     private int liveHits = 0;
@@ -124,7 +168,10 @@ public final class WakeVosk {
      * Đọc kết quả JSON của Vosk ({"result":[{"conf":..,"word":..},...],"text":"..."}) và tìm một cụm từ đánh thức
      * mà độ chắc chắn trung bình các từ đạt minConf. Trả về cụm từ, hoặc null.
      */
-    static String match(String json, List<String[]> phrases, float minConf) {
+    static String match(String json, List<String[]> phrases, float minConf) { return match(json, phrases, minConf, false); }
+
+    /** head = cụm phải ở đầu câu (nhiều nhất một từ lạ đứng trước), trừ khi rất chắc. */
+    static String match(String json, List<String[]> phrases, float minConf, boolean head) {
         if (json == null) return null;
         List<String> words = new ArrayList<>();
         List<Float> confs = new ArrayList<>();
@@ -141,7 +188,7 @@ public final class WakeVosk {
                     if (!words.get(i + k).equals(p[k])) { ok = false; break; }
                     sum += confs.get(i + k);
                 }
-                if (ok && sum / p.length >= minConf) return join(p);
+                if (ok && sum / p.length >= (head && i > 1 ? Math.max(minConf, SURE) : minConf)) return join(p);
             }
         }
         return null;

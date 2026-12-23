@@ -34,10 +34,74 @@ final class ButtonReader {
         return c.isEmpty() ? known.contains(code) : c.equals(String.valueOf(code));
     }
 
+    // ------------------------------------------------------------------ giữ độc quyền nút
+
+    volatile String grabbed = "";                         // tên thiết bị đang giữ; rỗng = không giữ
+    private volatile boolean asked = false;
+    private String askedKey = "";
+    private long offline = 0;
+
+    /** Bật / nhả độc quyền theo cài đặt. Mất mạng hơn 1 phút thì nhả, để còn nhấn giữ nút cài WiFi như cũ. Gọi lại nhiều lần không sao. */
+    synchronized void applyGrab() {
+        long now = System.currentTimeMillis();
+        offline = Net.online() ? 0 : offline == 0 ? now : offline;
+        Set<Integer> codes = new TreeSet<>();
+        String c = svc.cfg.s("btnScan").trim();
+        if (c.matches("\\d+")) codes.add(Integer.parseInt(c)); else codes.addAll(known);
+        boolean want = svc.cfg.b("btnGrab") && !codes.isEmpty() && (offline == 0 || now - offline < 60000);
+        String key = want + "" + codes;
+        if (link == null || (want ? key.equals(askedKey) : !asked)) return;
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        if (want) { b.write(4); b.write(codes.size()); for (int x : codes) { b.write(x >> 8); b.write(x); } } else b.write(5);
+        if (!send(b.toByteArray())) return;
+        asked = want;
+        askedKey = want ? key : "";
+        if (!want && svc.cfg.b("btnGrab")) L.i("Nút trên loa: mất mạng, tạm nhả cho trợ lý gốc để cài WiFi được");
+    }
+
+    private void onGrab(String s) {
+        if (s.startsWith("lỗi")) { L.i("Không giữ riêng được nút: " + s.substring(3).trim()); return; }
+        int sp = s.indexOf(' ');
+        String now = sp < 0 ? "" : s.substring(sp + 1);
+        if (!now.equals(grabbed)) L.i(now.isEmpty() ? "Nút trên loa: đã nhả, app khác cũng nhận được" : "Nút trên loa: giữ riêng cho XLUC R1 (" + now + ")");
+        else if (asked && now.isEmpty()) L.i("Nút trên loa: chưa giữ riêng được (không thấy thiết bị có phím này)");
+        grabbed = now;
+    }
+
+    // ------------------------------------------------------------------ chạy lệnh quyền shell không cần ADB
+
+    private final java.util.Map<Integer, Object[]> jobs = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger jobId = new java.util.concurrent.atomic.AtomicInteger();
+    boolean canExec() { return link != null; }
+
+    /** Nhờ tiến trình phụ (tài khoản shell) chạy lệnh. Ném lỗi nếu mất kết nối hoặc quá giờ. */
+    String exec(String cmd, int ms) throws Exception {
+        byte[] c = cmd.getBytes("UTF-8");
+        int id = jobId.incrementAndGet();
+        Object[] job = {new CountDownLatch(1), null, 0};
+        jobs.put(id, job);
+        try {
+            if (!send(java.nio.ByteBuffer.allocate(13 + c.length).put((byte) 6).putInt(id).putInt(ms).putInt(c.length).put(c).array())) throw new java.io.IOException("tiến trình phụ chưa chạy");
+            if (!((CountDownLatch) job[0]).await(ms + 5000, TimeUnit.MILLISECONDS) || job[1] == null) throw new java.io.IOException("tiến trình phụ không trả lời");
+            if ((Integer) job[2] == -1) throw new java.io.IOException("lệnh chạy quá " + ms / 1000 + " giây");
+            return (String) job[1];
+        } finally { jobs.remove(id); }
+    }
+
+    private void onShell(String s) throws Exception {
+        String[] f = s.split(" ", 3);
+        Object[] job = jobs.get(Integer.parseInt(f[0]));
+        if (job == null) return;
+        job[2] = Integer.parseInt(f[1]);
+        job[1] = f.length < 3 ? "" : new String(KeyHelper.unhex(f[2]), "UTF-8");
+        ((CountDownLatch) job[0]).countDown();
+    }
+
     void onKey(int code) {
         CountDownLatch l = learning;
         if (l != null) { learned = code; learning = null; l.countDown(); return; }
         if (isButton(code)) svc.buttonDown("nhân");
+        else if (!grabbed.isEmpty() && (code == 114 || code == 115)) svc.stepVolume(code == 115 ? 7 : -7);      // phím âm lượng cùng thiết bị: Android không còn nhận được, làm thay
         else if (strange.size() < 12 && strange.add(code)) L.i("Phím khác trên loa: mã quét " + code + " (nếu đây là nút trên đầu loa: Cài đặt → Mic & nút trên loa → Dạy loa nhận nút)");
     }
 
@@ -86,16 +150,25 @@ final class ButtonReader {
             if (!token.equals(in.readLine())) throw new Exception("kết nối lạ");
             s.setSoTimeout(0);
             link = s.getOutputStream();
+            asked = false;
+            askedKey = "";
             svc.lights.linkUp();
+            applyGrab();
             String l;
             while ((l = in.readLine()) != null) {
                 if (l.startsWith("opened ")) {
                     running = !l.equals("opened 0");
                     if (say) L.i(running ? "Nút trên loa: đọc thẳng từ phần cứng (mã quét " + known + ")" : "Loa không cho đọc nút từ phần cứng");
                 } else if (l.startsWith("led ")) svc.lights.reply(l.substring(4));
+                else if (l.startsWith("sh ")) onShell(l.substring(3));
+                else if (l.startsWith("grab ")) onGrab(l.substring(5));
                 else if (l.startsWith("key ")) onKey(Integer.parseInt(l.substring(4)));
             }
-        } finally { link = null; svc.lights.linkDown(); s.close(); }
+        } finally {
+            link = null;
+            grabbed = "";
+            for (Object[] j : jobs.values()) ((CountDownLatch) j[0]).countDown();
+            svc.lights.linkDown(); s.close(); }
     }
 
     /** Chờ người dùng bấm nút trên loa để ghi nhớ mã; -1 nếu hết giờ. */

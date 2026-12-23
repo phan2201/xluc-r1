@@ -388,21 +388,31 @@ final class Updater {
         return "không có — phải cài bằng máy tính (adb install -r)";
     }
 
+    /** Đường chạy lệnh dự phòng qua KeyHelper (dịch vụ gán). */
+    volatile OtherApps.Shell helper;
+    private boolean launched;
+
     /** Chạy "pm install -r" bằng cách đầu tiên dùng được. Trả về chữ in ra của lệnh. */
     String install(File f) throws Exception { return install(f, false); }
 
     String install(File f, boolean downgrade) throws Exception {
         String cmd = "pm install -r " + (downgrade ? "-d " : "") + f.getAbsolutePath();
         StringBuilder why = new StringBuilder();
+        launched = false;
         if (WebServer.port != 8080) {                     // cổng 8080 không phải của app: có thể là cầu shell của loa
             try { return check(bridge(cmd)); }
             catch (Exception e) { why.append("cầu shell: ").append(e.getMessage()).append("; "); }
         }
-        try (AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {
-            return adbInstall(a, f.getAbsolutePath(), downgrade);
+        try (final AdbLocal a = AdbLocal.connect("127.0.0.1", 5555, 3000)) {
+            return adbInstall(new OtherApps.Shell() { @Override public String run(String c, int ms) throws Exception { return a.shell(c, ms); } }, f.getAbsolutePath(), downgrade);
         } catch (InstallFailed e) {
             throw e;                                       // Android đã chạy lệnh cài và báo lỗi: không thử cách khác
         } catch (Exception e) { why.append("ADB: ").append(e.getMessage()).append("; "); }
+        if (helper != null && !launched) {                              // ADB kẹt / bị máy tính giữ: tiến trình đọc nút cũng là tài khoản shell, cài được
+            try { return adbInstall(helper, f.getAbsolutePath(), downgrade); }
+            catch (InstallFailed e) { throw e; }
+            catch (Exception e) { why.append("tiến trình phụ: ").append(e.getMessage()).append("; "); }
+        }
         if (new File("/system/xbin/su").exists() || new File("/system/bin/su").exists()) {
             try {
                 Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
@@ -431,13 +441,14 @@ final class Updater {
      * Cài qua ADB nội bộ. Bản 1.9–2.0 chờ đúng 3 phút rồi coi như xong, trong khi Android 5.1 trên RK3229 có thể cần lâu hơn
      * để dịch lại mã APK; đóng kết nối thì pm bị dừng, loa vẫn ở bản cũ dù báo thành công. Giờ chạy tách và chờ tới 15 phút.
      */
-    private String adbInstall(AdbLocal a, String apk, boolean downgrade) throws Exception {
-        a.shell(detachedInstall(apk, downgrade), 15000);
+    private String adbInstall(OtherApps.Shell a, String apk, boolean downgrade) throws Exception {
+        a.run(detachedInstall(apk, downgrade), 15000);
+        launched = true;                                   // từ đây pm tự chạy: không được gọi cài lần nữa bằng đường khác
         status = "Android đang cài bản mới (có thể mất vài phút, loa sẽ tự khởi động lại)…";
         long end = System.currentTimeMillis() + INSTALL_WAIT_MS;
         while (System.currentTimeMillis() < end) {
             Thread.sleep(3000);
-            String r = verdict(a.shell("cat " + ADB_LOG + " 2>/dev/null", 10000));
+            String r = verdict(a.run("cat " + ADB_LOG + " 2>/dev/null", 10000));
             if (r != null) return r;
         }
         throw new Exception("Android chưa cài xong sau 15 phút");

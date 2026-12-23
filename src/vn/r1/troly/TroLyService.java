@@ -121,6 +121,7 @@ public class TroLyService extends Service {
         favs = new Favorites(new java.io.File(getFilesDir(), "favorites.json"));
         weather = new Weather(cfg);
         updater = new Updater(this, cfg);
+        updater.helper = new OtherApps.Shell() { @Override public String run(String c, int ms) throws Exception { return btnReader.exec(c, ms); } };
         updater.reportLastRun();
         L.version = updater.currentName();
         justUpdated = String.valueOf(updater.status).startsWith("đã cập nhật");
@@ -278,6 +279,7 @@ public class TroLyService extends Service {
 
     /** Đổi nhanh (đèn, chế độ phát): áp dụng ngay. */
     public void onQuickChange() {
+        btnReader.applyGrab();
         applyServices();
         applyPlayMode();
         lights.applyMode();
@@ -285,9 +287,27 @@ public class TroLyService extends Service {
     }
 
     final OtherApps.Shell shell = new OtherApps.Shell() {
-        @Override public String run(String cmd, int ms) throws Exception { return Root.shell(cmd, ms); }
+        @Override public String run(String cmd, int ms) throws Exception {
+            Exception first = null;
+            if (btnReader.canExec()) try { return btnReader.exec(cmd, ms); } catch (Exception e) { first = e; }      // tiến trình phụ: không đụng tới ADB
+            try { return Root.shell(cmd, ms); }
+            catch (Exception e) { if (first != null) L.i("Tiến trình phụ: " + first.getMessage()); throw e; }
+        }
     };
-    final OtherApps others = new OtherApps(shell);
+    final OtherApps others = new OtherApps(shell, new OtherApps.Lister() { @Override public java.util.Set<String> list(String opt) { return packages(opt); } });
+
+    /** Như "pm list packages" nhưng hỏi thẳng Android: gói bị ẩn chỉ hiện khi có -u. */
+    java.util.Set<String> packages(String opt) {
+        java.util.Set<String> s = new java.util.TreeSet<>();
+        boolean off = opt.contains("-d"), third = opt.contains("-3");
+        for (android.content.pm.PackageInfo p : getPackageManager().getInstalledPackages(opt.contains("-u") ? android.content.pm.PackageManager.GET_UNINSTALLED_PACKAGES : 0)) {
+            android.content.pm.ApplicationInfo a = p.applicationInfo;
+            if (third && a != null && (a.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+            if (off && (a == null || a.enabled)) continue;
+            s.add(p.packageName);
+        }
+        return s;
+    }
     final Device device = new Device();
     SleepMode sleep;                                        // chế độ đi ngủ + âm thanh thư giãn
     Notes notes;                                            // lịch, ghi chú, nhắc việc theo ngày
@@ -588,12 +608,15 @@ public class TroLyService extends Service {
         }
         wake.setMinConf(WakeVosk.effective(conf));
         wakeLive.setMinConf(conf);
+        wake.voice = voice();
+        wake.voiceConf = conf;
         long preAt = 0;                                   // lúc nối trước máy chủ vì nghe giống từ đánh thức
         wake.reset();
         AudioRecord ar = mic.openAt(16000);
         if (ar == null) { wakeStatus = "không mở được mic"; Thread.sleep(3000); return false; }
         short[] buf = new short[1600];                    // 100 ms
         Agc agc = new Agc(wakeGain());
+        Denoise dn = null;
         wakeStatus = "đang chờ “" + words.split(",")[0].trim() + "”";
         try {
             ar.startRecording();
@@ -603,6 +626,7 @@ public class TroLyService extends Service {
                 if (n <= 0) { L.i("Mic trả về " + n); break; }
                 if (state.contains("nói")) continue;      // loa đang nói: không nghe chính mình
                 mic.lastLevel = Mic.rms(buf, n);
+                if (sleep.on()) { if (dn == null) dn = new Denoise(); dn.process(buf, n); } else dn = null;   // loa đang phát mưa, gió: lọc khỏi mic
                 agc.process(buf, n);                       // nói nhỏ / đứng xa: tự tăng tiếng trước khi nhận dạng
                 String hit = wake.feed(buf, n);
                 if (hit != null) { wakeAt = System.currentTimeMillis(); L.i("Nghe thấy từ đánh thức: " + hit); return true; }
@@ -615,6 +639,84 @@ public class TroLyService extends Service {
             ar.release();
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------ dạy loa nhận giọng người dùng
+
+    private volatile VoicePrint voicePrint;
+    volatile JSONObject learnNow = new JSONObject();
+    private volatile boolean learning = false;
+
+    private java.io.File voiceFile() { return new java.io.File(getFilesDir(), "voice.json"); }
+    VoicePrint voice() { VoicePrint v = voicePrint; if (v == null) voicePrint = v = VoicePrint.load(voiceFile()); return v; }
+
+    void forgetVoice() { voiceFile().delete(); voicePrint = new VoicePrint(); mic.abort = true; learnNow = new JSONObject(); L.i("Đã quên mẫu giọng gọi"); }
+
+    private void learnSay(int got, String msg, boolean done, boolean ok) {
+        try { learnNow = new JSONObject().put("got", got).put("total", LEARN).put("msg", msg).put("done", done).put("good", ok); } catch (Exception ignored) { }
+    }
+
+    static final int LEARN = 5;
+
+    /** Người dùng nói từ gọi 5 lần sau tiếng bíp; lưu thành mẫu để so mỗi khi nghe câu ngắn. */
+    void learnVoice() throws Exception {
+        if (!useVosk() || !vosk.ready()) throw new Exception("Bật “Gọi loa không cần bấm nút”, đợi loa tải xong mô hình rồi dạy");
+        if (isBusy() || ringing) throw new Exception("Loa đang bận, đợi một chút rồi thử lại");
+        synchronized (this) { if (learning) return; learning = true; }
+        final String word = cfg.s("wakeWords").split(",")[0].trim();
+        learnSay(0, "Chuẩn bị…", false, false);
+        new Thread(new Runnable() { @Override public void run() {
+            WakeVosk w = null;
+            AudioRecord ar = null;
+            micPaused = true;
+            mic.abort = true;
+            player.duck(true);
+            try {
+                Thread.sleep(500);
+                w = new WakeVosk(vosk.model(), Arrays.asList(cfg.s("wakeWords").split(",")), WakeVosk.effective(wakeConf()));
+                java.util.List<float[][]> got = new java.util.ArrayList<>();
+                Agc agc = new Agc(wakeGain());
+                short[] buf = new short[1600];
+                speaker.say("Sau mỗi tiếng bíp, bạn nói: " + word + ".");
+                for (int k = 0; k < 9 && got.size() < LEARN && running; k++) {
+                    learnSay(got.size(), "Nói “" + word + "” (" + (got.size() + 1) + "/" + LEARN + ")", false, false);
+                    speaker.beep(true);
+                    ar = mic.openAt(16000);
+                    if (ar == null) throw new Exception("không mở được mic");
+                    ar.startRecording();
+                    short[] seg = null;
+                    for (int i = 0; i < 45 && seg == null; i++) {                 // tối đa 4,5 giây
+                        int n = ar.read(buf, 0, buf.length);
+                        if (n <= 0) break;
+                        agc.process(buf, n);
+                        seg = w.feedSample(buf, n);
+                    }
+                    ar.stop();
+                    ar.release();
+                    ar = null;
+                    float[][] f = seg == null ? null : VoicePrint.features(seg);
+                    if (f != null) got.add(f); else learnSay(got.size(), "Chưa nghe rõ, nói lại nhé", false, false);
+                    Thread.sleep(f == null ? 900 : 250);
+                }
+                VoicePrint v = VoicePrint.clean(got);
+                if (v == null) throw new Exception(got.size() < 3 ? "nghe được quá ít, lại gần loa rồi thử lại" : "các lần nói khác nhau quá, nói đều và rõ hơn nhé");
+                v.save(voiceFile());
+                voicePrint = v;
+                L.i("Đã học giọng gọi: " + v.count() + " mẫu, độ lệch " + String.format(java.util.Locale.US, "%.2f", v.spread()));
+                learnSay(LEARN, "Xong! Loa đã quen giọng bạn. Gọi thử “" + word + "” xem.", true, true);
+                speaker.say("Mình nhớ giọng bạn rồi.");
+            } catch (Throwable e) {
+                L.i("Dạy giọng: " + e.getMessage());
+                learnSay(0, "Chưa dạy được: " + e.getMessage(), true, false);
+            } finally {
+                if (ar != null) try { ar.release(); } catch (Exception ignored) { }
+                if (w != null) w.close();
+                player.duck(false);
+                micPaused = false;
+                learning = false;
+                synchronized (lock) { lock.notifyAll(); }
+            }
+        } }, "learn-voice").start();
     }
 
     private boolean liveWake = false;
@@ -1225,8 +1327,8 @@ public class TroLyService extends Service {
                 try {
                     String cur = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
                     String[] cmd = keyServiceCmds(cur);
-                    String out = Root.shell(cmd[0], 15000);
-                    if (cmd[1] != null) { Thread.sleep(1500); out += Root.shell(cmd[1], 15000); }
+                    String out = shell.run(cmd[0], 15000);
+                    if (cmd[1] != null) { Thread.sleep(1500); out += shell.run(cmd[1], 15000); }
                     if (k == 0) L.i("Bật nhận nút bấm qua trợ năng" + (out.trim().isEmpty() ? "" : ": " + out.trim()));
                 } catch (InterruptedException e) { return;
                 } catch (Throwable e) { if (k == 0) L.i("Chưa bật được nhận nút qua trợ năng (" + e.getMessage() + ")"); }
@@ -1375,13 +1477,14 @@ public class TroLyService extends Service {
                         String m = Notes.speak(h, System.currentTimeMillis(), tz());
                         say.append(say.length() == 0 ? m : " " + m.replaceFirst("^Nhắc lịch: ", ""));
                     }
-                    if (say.length() > 0) ring2(say.toString());
+                    if (say.length() > 0) ring2(say.toString(), true);
                 }
                 Commands.ambientOn = sleep.on();
                 if (tick % 2 == 0 && dlna != null) dlna.tick();
                 if (tick % 10 == 0) { saveResume(); markListening(); }
                 if (tick % 30 == 1 && !ringing) nightCheck();
                 if (tick % 60 == 9) sleep.tick();
+                if (tick % 10 == 7) btnReader.applyGrab();
                 if (tick == 600) updater.markHealthy();
                 if (tick % 30 == 5) btAutoOff();             // chạy ổn 10 phút sau khi cập nhật
             } catch (InterruptedException e) { return;
@@ -1394,27 +1497,28 @@ public class TroLyService extends Service {
         if (Timers.SLEEP.equals(e.kind)) { player.stop(); bgm.stop(); sleep.stop(20); L.i("Hẹn giờ tắt nhạc: đã tắt"); return; }
         if (Timers.ALARM.equals(e.kind)) { ringAlarm(e); return; }
         final String msg = Timers.ring(e, System.currentTimeMillis(), tz());
-        ring2(msg);
+        ring2(msg, Timers.REMIND.equals(e.kind));
     }
 
     /** Chuông + lời nhắc, hai lần (hết giờ, nhắc việc, nhắc lịch). Đang có báo thức kêu thì đợi xong mới nhắc. */
-    private void ring2(final String msg) {
-        if (ringAlarm()) { afterRing.add(msg); return; }
+    private void ring2(final String msg, final boolean remind) {
+        if (ringAlarm()) { afterRing.add(new Object[]{msg, remind}); return; }
         ringing = true;
         brain.submit(new Callable<String>() {
             @Override public String call() {
-                if (ringAlarm()) { afterRing.add(msg); return msg; }
+                if (ringAlarm()) { afterRing.add(new Object[]{msg, remind}); return msg; }
                 String old = state;
                 state = "báo giờ";
                 player.duck(true);
                 final int before = getVolume();
-                int av = Math.max(0, Math.min(100, cfg.i("alarmVol")));
-                if (av > 0) setVolume(av);                     // âm lượng báo thức riêng
+                int av = Math.max(0, Math.min(100, cfg.i(remind ? "remindVol" : "alarmVol")));
+                String rs = cfg.s("remindSound"), sound = remind && !rs.equals("same") ? rs : cfg.s("alarmSound");
+                if (av > 0) setVolume(av);                     // âm lượng riêng của nhắc việc / hết giờ
                 try {
                     for (int i = 0; i < 2 && ringing; i++) {
                         if (i > 0) Thread.sleep(3000);
                         if (!ringing || ringAlarm()) break;
-                        speaker.alarmSound();
+                        speaker.alarmSound(sound, null);
                         if (ringing && !ringAlarm()) speaker.say(msg);
                     }
                 } catch (InterruptedException ignored) {
@@ -1433,7 +1537,7 @@ public class TroLyService extends Service {
 
     // ------------------------------------------------------------------ báo thức
 
-    private final java.util.concurrent.ConcurrentLinkedQueue<String> afterRing = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final java.util.concurrent.ConcurrentLinkedQueue<Object[]> afterRing = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private volatile Timers.Entry ringing2;                  // báo thức đang kêu
     private volatile int snoozeAsk = 0, ringVol = -1;        // ringVol: âm lượng trước khi kêu
     private final Object ringLock = new Object();
@@ -1540,7 +1644,7 @@ public class TroLyService extends Service {
                     brief();
                 }
             }
-            for (String m; (m = afterRing.poll()) != null; ) ring2(m);
+            for (Object[] m; (m = afterRing.poll()) != null; ) ring2((String) m[0], (Boolean) m[1]);
         } }, "alarm").start();
     }
 
@@ -1788,7 +1892,7 @@ public class TroLyService extends Service {
                 .put("wakeStatus", wakeStatusText())
                 .put("led", led.available || lights.pixel()).put("ledInfo", lights.info()).put("ledPixel", lights.pixel()).put("ledNow", lights.current(player.isPlaying()))
                 .put("front", MainActivity.visible)
-                .put("latency", latency).put("keySvc", KeyService.running).put("btnRaw", btnReader.running)
+                .put("latency", latency).put("keySvc", KeyService.running).put("btnRaw", btnReader.running).put("btnOwn", !btnReader.grabbed.isEmpty())
                 .put("host", mdns != null ? mdns.host() : "")
                 .put("micRate", mic.lastRate)
                 .put("micLevel", mic.lastLevel)
