@@ -1,9 +1,9 @@
 {
- "versionCode": 44,
- "versionName": "2.17",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/894490793c75be86951206a17ea5ac971abf0985/XLUC-R1-2.17.apk",
- "sha256": "01031a2c14bb208ad858c0b39bd35f7495bc252c0804818bcfaceab0a86ff2c8",
- "size": 9897453,
- "notes": "Đèn dải màu thật: điều khiển riêng 15 bóng đế và 24 bóng vành, hơn 50 hiệu ứng, 30 dải màu, đèn theo nhạc và theo giọng nói; nút trên loa tách riêng nhấn 1 lần và nhấn đúp; biểu tượng trợ lý hết nhảy màu, có sóng khi trả lời",
- "source": "fb1bad7cba854007c185533cdd9b2cb4f01f95b8"
+ "versionCode": 50,
+ "versionName": "2.20",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/8891486e7243cd7497af06df0c25de25fec753af/XLUC-R1-2.20.apk",
+ "sha256": "18660003339311e4d68a679da03366c67de4677ee0d435aa0865aea75fb64416",
+ "size": 10008045,
+ "notes": "Nhạc nền theo chủ đề soạn lại hoàn toàn: 24 bản, tiếng nhạc cụ thật, lặp liền tiếng. Kèm AirPlay (2.19) và các sửa của 2.18.2",
+ "source": "05aa7ee7631a58768f5ec7e17ed3d1e22e4fce34"
 }
