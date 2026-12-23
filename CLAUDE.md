@@ -84,8 +84,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `buttonDown`: 2 lần = `toggleWake` (cách xử lý đổi ở 2.17). `Device` (`/api/device`, action=reboot = `reboot` quyền shell).
   Chat: `newQuestion` tăng `turn`; chữ trả lời hiện theo tiếng: `Speaker.caption` (từng đoạn đọc), Xiaozhi giữ chữ trong `caps` tới khi loa phát tới vị trí đó (`reveal`); trang hỏi `/api/chat` mỗi 350 ms lúc bận. Đừng gán thẳng `lastA`, dùng `sayAnswer`/`showAnswer`.
   `Dlna.ssdpRound`: vào nhóm multicast trên `Net.iface()`, mở lại mỗi 2 phút; `Item.cast` = hết bài thì dừng (điện thoại tự gửi bài kế). Thử bằng `async_upnp_client` (PyPI) qua `adb forward`.
-  Hình nền: `THM` (mẫu), `ACT`/`DEF` (hình → 'cử động|tiếng|mảnh|câu nói'), `SFX`, `TAP` (chạm chỗ trống), `MP`/`mseg` (nhạc nền), `ROT` (thứ tự tự đổi, `bgTheme=rotate` + `bgEvery` phút). Thêm mẫu: THM + ROT + option + DEF cho hình mới.
-  Nhạc nền ra loa: trang tổng hợp WAV (`musWav`, OfflineAudioContext) gửi `/api/bgmupload?id=` một lần, `Bgm` lặp bằng MediaPlayer. Đổi cách soạn nhạc thì phải đổi id hoặc xóa `files/bgm` trên loa. Chỉ dùng giai điệu hết bản quyền hoặc tự soạn.
+  Hình nền: `THM` (mẫu), `ACT`/`DEF` (hình → 'cử động|tiếng|mảnh|câu nói'), `SFX`, `TAP` (chạm chỗ trống), `ROT` (thứ tự tự đổi, `bgTheme=rotate` + `bgEvery` phút). Thêm mẫu: THM + ROT + option + DEF cho hình mới.
+  Nhạc nền: làm lại ở 2.20. Chỉ dùng giai điệu hết bản quyền hoặc tự soạn.
   Bẫy: đừng gán `CFG.x` trong `onchange` của ô cài đặt, `autosave` so với CFG nên sẽ không lưu (bgTheme từng lỗi vậy).
 - 2.17 (đèn): `/sys/class/leds/multi_leds0/led_color` nhận `<mặt nạ hex> <rrggbb>`: bit 0–14 = 15 bóng RGB ở đế, bit 15–38 = 24 bóng vành (chỉ trắng). Shell ghi được, app bị SELinux chặn (theo TriTue2011/assist-phicom-R1, đo trên loa thật).
   `Lights` (chọn cảnh, vòng vẽ, chuyển mờ) → `LedArt` (toán hiệu ứng, bảng `EFFECTS`/`PALETTES`/`RIMS`) → `LedPort` (ghi phần đổi) chạy ngay trong app nếu ghi được, không thì trong `KeyHelper` (cùng tiến trình đọc nút, lệnh 1/2/3) → lùi về `LedFx.nearest` + msgcenter 7 màu.
@@ -108,6 +108,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `Player.Cast`: khi điện thoại đang phát thì `isPlaying/title/next/togglePause…` của `Player` chuyển sang nó, loa tự mở nhạc thì `dropCast`. Bên trong `Player` gọi `advance/halt`, đừng gọi `next/stop`. Điều khiển ngược về điện thoại qua DACP (`Mdns.dacpPort`).
   `Mdns.publish(loại, Service)` thêm dịch vụ. Khóa RSA trong `Raop` là khóa AirPort Express mà mọi máy nhận mã nguồn mở dùng chung, không phải bí mật của app.
   Thử: `AirTests` (máy phát giả); `pyatv` và PulseAudio `module-raop-sink` làm máy phát thật, `iptables -m statistic` để làm mất gói. Âm lượng gọi `rawVolume` khi lệnh tới từ điện thoại, `setVolume` khi từ loa.
+- 2.20 (nhạc nền): bỏ `MP`/`mseg`/`musWav`/`/api/bgmupload` và `Bgm` cũ. 24 bản MP3 nằm trên nhánh **`nhac`** (`v1/<chủ đề>.mp3`), `Bgm.SONGS` giữ số khung + SHA-256, loa tải khi cần vào `files/bgm`; soạn và xuất ở `tools/nhac` (README ở đó).
+  `Bgm.Loop` giải mã bằng MediaCodec và nối đúng mẫu nhờ lề PRE; điện thoại dùng `loopStart/loopEnd` của WebAudio với file lấy từ `/api/bgmfile`. Thêm hình nền mới thì phải thêm bản nhạc (Tests kiểm tra). Thử: `-Dr1.nhac=<địa chỉ>`, `-Dr1.bgm=mp`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

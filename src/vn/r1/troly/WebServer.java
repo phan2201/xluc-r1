@@ -222,12 +222,10 @@ public final class WebServer {
                 s.close();
                 return;
             }
-            if (target.startsWith("/api/bgmupload")) {               // trang gửi bản nhạc nền vừa tổng hợp (?id=chủ đề)
+            if (target.startsWith("/api/bgmfile")) {                 // điện thoại lấy bản nhạc nền từ loa (?id=chủ đề)
                 OutputStream o = s.getOutputStream();
-                JSONObject r;
-                try { svc.bgm.save(target.replaceAll("^.*[?&]id=([a-z]*).*$", "$1"), in, len); r = ok(); }
-                catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())); }
-                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                try { write(o, 200, "audio/mpeg", Sounds.read(new java.io.FileInputStream(svc.bgm.file(target.replaceAll("^.*[?&]id=([a-z]*).*$", "$1"))), Bgm.MAX)); }
+                catch (Exception e) { write(o, 404, "text/plain; charset=utf-8", String.valueOf(e.getMessage()).getBytes("UTF-8")); }
                 o.flush();
                 s.close();
                 return;
@@ -484,7 +482,12 @@ public final class WebServer {
             }
             case "bgm":                                            // nhạc nền trên loa
                 if ("stop".equals(in.optString("action"))) { svc.bgm.stop(); return ok().put("bgm", ""); }
-                return ok().put("need", !svc.bgm.play(in.optString("id"))).put("bgm", svc.bgm.playing());
+                if ("get".equals(in.optString("action"))) {      // điện thoại sắp phát: loa tải sẵn, cho biết chỗ lặp (giây)
+                    svc.bgm.file(in.optString("id"));
+                    return ok().put("from", Bgm.PRE / (double) Bgm.RATE).put("len", Bgm.SONGS.get(in.optString("id")).frames / (double) Bgm.RATE);
+                }
+                svc.bgm.play(in.optString("id"));
+                return ok().put("bgm", svc.bgm.playing());
             case "stop": svc.player.stop(); svc.bgm.stop(); svc.speaker.stop(); return ok();
             case "next": svc.player.next(); return ok();
             case "prev": svc.player.prev(); return ok();

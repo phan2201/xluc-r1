@@ -1,9 +1,16 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.19.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.20.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.20 — nhạc nền theo chủ đề soạn lại hoàn toàn
+
+- **24 bản nhạc mới**, mỗi hình nền một bản riêng dài 1,5–2 phút: đàn tranh và trống ngày Tết, sáo trúc làng quê, piano đêm mưa, steel drum bãi biển, saxophone phố đêm, kèn đồng sân bóng, đu quay ở công viên giải trí…
+- Tiếng nhạc cụ thu mẫu thật, đủ bè trầm, đệm, trống, độ vang; thêm tiếng sóng, mưa, dế, chim ở bản hợp cảnh. Trước đây là tiếng tổng hợp đơn giản, nốt ngẫu nhiên.
+- **Lặp liền tiếng**, không khựng ở chỗ nối. Loa nghe hoặc nói thì nhạc nhỏ dần rồi im, xong thì to dần trở lại.
+- Loa tải bản nhạc ở lần phát đầu (khoảng 2,5 MB) rồi giữ lại, lần sau không cần Internet. Điện thoại lấy nhạc từ loa.
 
 ### Bản 2.19 — nhận nhạc AirPlay từ iPhone, iPad, Mac
 

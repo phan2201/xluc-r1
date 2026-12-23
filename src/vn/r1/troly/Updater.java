@@ -81,7 +81,7 @@ final class Updater {
         this.sp = ctx.getSharedPreferences("ota", Context.MODE_PRIVATE);
     }
 
-    private synchronized OkHttpClient http() {
+    synchronized OkHttpClient http() {
         if (http == null) {
             Tls.install();
             OkHttpClient.Builder b = new OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS);

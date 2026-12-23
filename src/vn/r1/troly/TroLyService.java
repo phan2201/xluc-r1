@@ -148,6 +148,7 @@ public class TroLyService extends Service {
         bgm = new Bgm(new java.io.File(getFilesDir(), "bgm"), new Bgm.Env() {
             @Override public boolean busy() { return isBusy() || ringing; }
             @Override public boolean musicOn() { return !player.title().isEmpty() && !player.isPaused(); }
+            @Override public okhttp3.OkHttpClient http() { return updater.http(); }
         });
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         player.setAudioManager(am);

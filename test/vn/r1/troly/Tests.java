@@ -1381,6 +1381,16 @@ public class Tests {
             so.clear(); eq("xóa hết", "0 0", so.json().length() + " " + new java.io.File(dir, "s2").listFiles(new java.io.FilenameFilter() { @Override public boolean accept(java.io.File d, String n) { return n.endsWith(".wav"); } }).length);
         } catch (Exception x) { x.printStackTrace(System.out); eq("2.18 không ném lỗi", "ổn", x.toString()); }
 
+        // ---- nhạc nền: hình nào cũng có bản nhạc, mã kiểm tra đủ
+        try {
+            String page = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("web/index.html")), "UTF-8"), opt = page.substring(page.indexOf("id=\"bgTheme\""));
+            java.util.regex.Matcher om = java.util.regex.Pattern.compile("<option value=\"(\\w+)\"").matcher(opt.substring(0, opt.indexOf("</select>")));
+            int songs = 0; while (om.find()) if (!om.group(1).matches("auto|rotate|none")) { songs++; if (!Bgm.valid(om.group(1))) eq("nhạc cho hình " + om.group(1), "có", "không"); }
+            eq("số bản nhạc nền", songs, Bgm.SONGS.size());
+            for (Bgm.Song x : Bgm.SONGS.values()) if (x.frames < 44100 * 60 || !x.sha.matches("[0-9a-f]{64}")) eq("bản nhạc nền hợp lệ", "có", "không");
+            eq("mã lạ", false, Bgm.valid("../x") || Bgm.valid(null));
+        } catch (Exception x) { eq("nhạc nền không ném lỗi", "ổn", x.toString()); }
+
         try { AirTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("AirPlay không ném lỗi", "ổn", x.toString()); }
 
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);

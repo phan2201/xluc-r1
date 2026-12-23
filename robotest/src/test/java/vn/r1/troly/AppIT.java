@@ -671,10 +671,6 @@ public class AppIT {
         assertEquals("sẵn sàng", svc.state);
     }
 
-    private JSONObject upBgm(String id, byte[] b) throws Exception {
-        try (Response r = http.newCall(new Request.Builder().url(url("/api/bgmupload?id=" + id)).post(RequestBody.create(MediaType.parse("audio/wav"), b)).build()).execute()) { return new JSONObject(r.body().string()); }
-    }
-
     /** Một lần nhấn nút báo từ nhiều đường chỉ tính một; nhấn 1, 2, 3 lần là ba việc riêng, không dính nhau. */
     @Test public void buttonFromSeveralSourcesCountsOnce() throws Exception {
         start("mode", "claude", "claudeKey", "k");
@@ -699,18 +695,29 @@ public class AppIT {
         // tình trạng loa
         JSONObject dv = get("/api/device");
         assertTrue(dv.toString(), dv.getBoolean("ok") && dv.getLong("ramTotal") > dv.getLong("ramFree") && dv.getLong("diskTotal") > 0 && dv.getInt("cpu") >= 0);
-        // nhạc nền trên loa: chưa có bản nhạc thì báo trang gửi lên; gửi rồi thì phát, "dừng" thì tắt; file lạ thì từ chối
-        assertTrue(post("/api/bgm", "{\"action\":\"play\",\"id\":\"ocean\"}").getBoolean("need"));
+        // nhạc nền trên loa: chưa có thì tải về, sai mã kiểm tra thì bỏ; tải rồi thì mất mạng vẫn phát; "dừng" thì tắt
+        byte[] song = new byte[4000]; song[7] = 9;
+        java.io.File sf = java.io.File.createTempFile("nhac", "x"); java.nio.file.Files.write(sf.toPath(), song);
+        Bgm.SONGS.put("thu", new Bgm.Song(100, Updater.sha256(sf)));
+        final int[] hits = {0}; final byte[][] served = {new byte[]{1, 2, 3}};
+        MockWebServer nhac = new MockWebServer();
+        nhac.setDispatcher(new okhttp3.mockwebserver.Dispatcher() { @Override public MockResponse dispatch(okhttp3.mockwebserver.RecordedRequest q) { hits[0]++; return q.getPath().equals("/thu.mp3") ? new MockResponse().setBody(new okio.Buffer().write(served[0])) : new MockResponse().setResponseCode(404); } });
+        nhac.start();
+        System.setProperty("r1.nhac", nhac.url("/").toString()); System.setProperty("r1.bgm", "mp");
         assertFalse(post("/api/bgm", "{\"action\":\"play\",\"id\":\"../x\"}").getBoolean("ok"));
-        byte[] song = new byte[4000];
-        assertFalse(upBgm("ocean", song).getBoolean("ok"));
-        System.arraycopy("RIFF".getBytes(), 0, song, 0, 4);
-        assertTrue(upBgm("ocean", song).getBoolean("ok"));
-        java.io.File bf = new java.io.File(svc.getFilesDir(), "bgm/ocean.wav");
+        assertTrue(post("/api/bgm", "{\"action\":\"play\",\"id\":\"thu\"}").getString("error").contains("bị hỏng"));
+        java.io.File bf = new java.io.File(svc.getFilesDir(), "bgm/thu.mp3");
+        assertFalse(bf.exists());
+        served[0] = song;
+        assertEquals(100 / 44100.0, post("/api/bgm", "{\"action\":\"get\",\"id\":\"thu\"}").getDouble("len"), 1e-9);
         assertEquals(4000, bf.length());
-        JSONObject bp = post("/api/bgm", "{\"action\":\"play\",\"id\":\"ocean\"}");
-        assertEquals(bp.toString(), "ocean", bp.getString("bgm"));
-        assertEquals("ocean", get("/api/status").getString("bgm"));
+        int before = hits[0]; nhac.shutdown();
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/bgmfile?id=thu")).build()).execute()) { assertEquals(4000, r.body().bytes().length); }
+        try (Response r = http.newCall(new Request.Builder().url(url("/api/bgmfile?id=../../x")).build()).execute()) { assertEquals(404, r.code()); }
+        JSONObject bp = post("/api/bgm", "{\"action\":\"play\",\"id\":\"thu\"}");
+        assertEquals(bp.toString(), "thu", bp.getString("bgm"));
+        assertEquals("thu", get("/api/status").getString("bgm")); assertEquals(before, hits[0]);
+        assertTrue(post("/api/bgm", "{\"action\":\"play\",\"id\":\"tet\"}").getString("error").contains("Internet"));
         assertFalse("nhạc nền không bị tính là app khác", get("/api/status").getBoolean("otherMusic"));
         post("/api/ask", "{\"text\":\"tắt nhạc\"}");
         assertEquals("", get("/api/status").getString("bgm"));
