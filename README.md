@@ -1,9 +1,17 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.22.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.23.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.23 — bật tắt đèn, ổ cắm ngay từ loa
+
+- **Trang “Thiết bị trong nhà” có nút bật tắt**, chỉnh độ sáng, đổi màu, từng nút của công tắc nhiều nút, và “Tắt hết đèn”. Không cần Home Assistant.
+- **Ra lệnh bằng giọng nói**: “bật đèn phòng khách”, “để đèn bàn 30 phần trăm”, “đổi đèn bếp sang trắng ấm”, “tắt hết đèn”. Đặt tên cho thiết bị trên trang trước rồi gọi đúng tên đó. “Bật đèn”, “tắt đèn” trống không vẫn là đèn của loa.
+- Điều khiển thẳng trong WiFi nhà: Yeelight, WiZ, LIFX, TP-Link Kasa đời cũ, Tasmota, Shelly, WLED, Magic Home.
+- **Tuya / Smart Life**: cần khóa riêng của từng thiết bị. Trang có hướng dẫn lấy khóa một lần từ tài khoản nhà phát triển Tuya (miễn phí), hoặc nhập khóa bằng tay. Access ID / Secret không lưu trên loa.
+- Khóa cửa, cửa cuốn, báo động thì loa không điều khiển. Tapo, Xiaomi, Zigbee vẫn cần Home Assistant.
 
 ### Bản 2.22 — xem các thiết bị thông minh trong nhà
 

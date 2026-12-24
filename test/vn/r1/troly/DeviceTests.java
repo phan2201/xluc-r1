@@ -15,7 +15,76 @@ final class DeviceTests {
     static void eq(String n, Object want, Object got) { Tests.eq(n, want, got); }
     static String d(Devices.Round r, String ip) { Devices.Dev x = r.byIp.get(ip); return x == null ? "không có" : x.get("kind") + "|" + x.title() + "|" + x.get("brand") + "|" + x.get("model") + "|" + x.get("state") + "|" + x.get("local") + "|" + x.mac; }
 
+    static Devices.Dev dev(String via, String kind, String label) { Devices.Dev d = new Devices.Dev(); d.ip = "10.9.0." + label.hashCode() % 200; d.mac = label; d.label = label; d.via.add(via); d.set("kind", kind, 5); return d; }
+    static final java.util.List<Devices.Dev> HOME = new java.util.ArrayList<>();
+    static String say(String t) {
+        Control.Ask a = Control.parse(t, HOME);
+        if (a == null) return "-";
+        StringBuilder b = new StringBuilder();
+        for (Devices.Dev d : a.to) b.append(b.length() > 0 ? "+" : "").append(d.label);
+        Control.Cmd c = a.cmd;
+        return b + (c.on == null ? "" : c.on ? " bật" : " tắt") + (c.ch >= 0 ? " nút" + (c.ch + 1) : "") + (c.bright > 0 ? " " + c.bright + "%" : "") + (c.delta != 0 ? " " + c.delta : "") + (c.rgb >= 0 ? String.format(" #%06x", c.rgb) : "") + (c.temp > 0 ? " " + c.temp + "K" : "");
+    }
+    static Control.Cmd cmd(Boolean on, int bright, int rgb, int temp) { Control.Cmd c = new Control.Cmd(); c.on = on; c.bright = bright; c.rgb = rgb; c.temp = temp; return c; }
+
+    static void control() throws Exception {
+        for (String l : new String[]{"Đèn phòng khách", "Đèn phòng ngủ 1", "Đèn phòng ngủ 2", "Bếp", "Đèn bàn"}) HOME.add(dev("WiZ", "light", l));
+        for (String l : new String[]{"Quạt", "Công tắc sân", "Ổ cắm máy bơm"}) HOME.add(dev("Tasmota", "plug", l));
+        String[][] t = {
+                {"bật đèn phòng khách", "Đèn phòng khách bật"}, {"Loa ơi, tắt đèn phòng khách đi nhé!", "Đèn phòng khách tắt"}, {"mở đèn bếp", "Bếp bật"}, {"bật đèn ở bếp", "Bếp bật"},
+                {"bật đèn phòng ngủ", "Đèn phòng ngủ 1+Đèn phòng ngủ 2 bật"}, {"tắt đèn phòng ngủ hai", "Đèn phòng ngủ 2 tắt"}, {"tắt đèn phòng ngủ 1", "Đèn phòng ngủ 1 tắt"},
+                {"để đèn bàn ba mươi phần trăm", "Đèn bàn 30%"}, {"chỉnh độ sáng đèn bàn xuống 20%", "Đèn bàn 20%"}, {"cho đèn bàn sáng hơn một chút", "Đèn bàn 25"}, {"giảm độ sáng đèn bàn", "Đèn bàn -25"}, {"cho đèn bàn tối đi", "Đèn bàn -25"},
+                {"đổi đèn phòng khách sang màu đỏ", "Đèn phòng khách #ff0000"}, {"chuyển đèn phòng khách sang màu xanh lá cây", "Đèn phòng khách #00ff28"}, {"đổi đèn bếp sang trắng ấm", "Bếp 2700K"}, {"bật đèn bếp màu vàng", "Bếp bật #ffc800"},
+                {"tắt hết đèn", "Đèn phòng khách+Đèn phòng ngủ 1+Đèn phòng ngủ 2+Bếp+Đèn bàn tắt"}, {"tắt tất cả đèn trong nhà", "Đèn phòng khách+Đèn phòng ngủ 1+Đèn phòng ngủ 2+Bếp+Đèn bàn tắt"},
+                {"tắt quạt", "Quạt tắt"}, {"bật công tắc sân", "Công tắc sân bật"}, {"bật công tắc sân nút số 2", "Công tắc sân bật nút2"}, {"tắt ổ cắm máy bơm", "Ổ cắm máy bơm tắt"},
+                // không phải lệnh cho thiết bị, hoặc còn điều chưa hiểu: không làm bừa
+                {"bật đèn", "-"}, {"tắt đèn", "-"}, {"đổi đèn màu đỏ", "-"}, {"bật đèn phòng khách lúc 7 giờ", "-"}, {"tắt đèn phòng khách sau 10 phút", "-"}, {"đèn phòng khách có bật không", "-"}, {"bật đèn hành lang", "-"}, {"tắt tiếng quạt", "-"},
+                {"tắt tất cả đèn phòng khách", "-"}, {"mở bài đèn bàn", "-"}, {"tắt đèn phòng khách 30%", "-"}, {"để đèn bàn 300 phần trăm", "-"}, {"hôm nay trời thế nào", "-"}, {"tắt hết thiết bị", "-"}, {"bật nhạc phòng khách", "-"}};
+        for (String[] x : t) eq("câu nói: " + x[0], x[1], say(x[0]));
+
+        // Tuya: đời mới, đời cũ, công tắc nhiều nút
+        Control.St a = Tuya.state(new JSONObject("{\"20\":true,\"21\":\"white\",\"22\":505,\"23\":500,\"24\":\"000003e803e8\"}"));
+        eq("đèn Tuya đời mới", "bật 51% 4600", a.text() + " " + a.temp);
+        eq("đèn Tuya: màu", "{\"20\":true,\"21\":\"colour\",\"24\":\"000003e801fe\"}", Tuya.dpsFor(a, cmd(true, -1, 0xff0000, -1)).toString());
+        eq("đèn Tuya: 1% là mức thấp nhất", 10, Tuya.dpsFor(a, cmd(true, 1, -1, -1)).getInt("22"));
+        eq("đèn Tuya: 100%", 1000, Tuya.dpsFor(a, cmd(true, 100, -1, -1)).getInt("22"));
+        Control.St b = Tuya.state(new JSONObject("{\"1\":true,\"2\":\"colour\",\"3\":255,\"4\":0,\"5\":\"7f00000000ff7f\"}"));
+        eq("đèn Tuya đời cũ", true, b.old && b.on);
+        Control.St s = Tuya.state(new JSONObject("{\"1\":true,\"2\":false,\"9\":0,\"10\":0}"));
+        eq("công tắc Tuya hai nút", "plug bật 1/2", s.kind + " " + s.text());
+        eq("tắt cả công tắc hai nút", false, Tuya.dpsFor(s, cmd(false, -1, -1, -1)).getBoolean("2"));
+        eq("điều hòa Tuya: vẫn bật tắt được, không coi là ổ cắm", "", Tuya.state(new JSONObject("{\"1\":true,\"2\":26,\"3\":27,\"4\":\"cold\"}")).kind);
+        eq("rèm Tuya: chưa điều khiển", null, Tuya.state(new JSONObject("{\"1\":\"open\",\"2\":50}")));
+        eq("khóa cửa, cửa cuốn: không đụng tới", "true true false", Tuya.risky("ms") + " " + Tuya.risky("ckmkzq") + " " + Tuya.risky("dj"));
+        eq("base64", "TWE=|TWFu|Ma", new String(Tuya.android64("Ma".getBytes())) + "|" + new String(Tuya.android64("Man".getBytes())) + "|" + new String(Tuya.un64("TWE=")));
+
+        // gói gốc từ thư viện aiolifx và flux_led
+        Control.St l = new Control.St(); l.bright = 5; l.temp = 3500; l.rgb = -1;
+        byte[] c = Control.lifxColor(l, cmd(null, 5, -1, 3500));
+        eq("LIFX: có byte dự trữ rồi mới tới màu", "00" + "0000" + "0000" + "CD0C" + "AC0D" + "2C010000", Devices.hex(c, 0, c.length));
+        Control.St g = Control.magicState(Devices.unhex("813323610101ff0000000600003f")); g.bright = 30;
+        eq("Magic Home: đỏ 30%", "314C000000000F8C", Devices.hex(Control.magicCmds(g, cmd(null, 30, 0xff0000, -1)).get(0), 0, 8));
+        Control.St w = Control.wizState(new JSONObject("{\"state\":true}"), "ESP10_SOCKET_06");
+        try { Control.fit(w, cmd(null, 50, -1, -1)); eq("ổ cắm không chỉnh sáng", "báo lỗi", "không báo"); } catch (Exception e) { eq("ổ cắm không chỉnh sáng", "thiết bị không chỉnh được độ sáng", e.getMessage()); }
+
+        // khóa không lọt ra trang; khóa tay nhập sai độ dài thì không nhận
+        File dir = Files.createTempDirectory("thiet-bi").toFile();
+        Files.write(new File(dir, "tuya-keys.json").toPath(), "{\"bf1\":{\"key\":\"0123456789abcdef\",\"name\":\"Đèn sân\",\"cat\":\"dj\"},\"cua\":{\"key\":\"0123456789abcdef\",\"name\":\"Cửa cuốn\",\"cat\":\"ckmkzq\"}}".getBytes("UTF-8"));
+        Devices v = new Devices(new File(dir, "devices.json"));
+        Devices.Round r = new Devices.Round();
+        int k = 60; for (String id : new String[]{"bf1", "cua", "la"}) { Devices.Dev d = r.dev("10.0.0." + k++); d.via.add("Tuya"); d.id = "tuya" + id; d.set("kind", "smart", 3).set("brand", "Tuya", 4); }
+        v.done(r, System.currentTimeMillis() - 5);
+        String all = v.json().toString();
+        eq("khóa Tuya không gửi ra trang", false, all.contains("0123456789abcdef"));
+        eq("còn một thiết bị chưa có khóa", 1, v.json().getInt("noKey"));
+        String can = ""; JSONArray ls = v.json().getJSONArray("list");
+        for (int i = 0; i < ls.length(); i++) can += ls.getJSONObject(i).getString("title") + "=" + ls.getJSONObject(i).getBoolean("can") + ";";
+        eq("có khóa thì điều khiển được, trừ cửa cuốn", "Đèn sân=true;Cửa cuốn=false;Thiết bị Tuya / Smart Life=false;", can);
+        for (File f : dir.listFiles()) f.delete(); dir.delete();
+    }
+
     static void run() throws Exception {
+        control();
         JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File("test/thiet-bi.json").toPath()), "UTF-8"));
         Devices.Round r = new Devices.Round();
         Object[][] in = {{"yee", 1982, 10}, {"wiz", 38899, 11}, {"wizcfg", 38899, 11}, {"kasa", 9999, 12}, {"tapo", 20002, 13}, {"lifx", 56700, 14}, {"miio", 54321, 15}, {"magic", 48899, 16}, {"broadlink", 80, 17}, {"onvif", 3702, 18}};

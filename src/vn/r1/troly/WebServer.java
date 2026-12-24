@@ -686,6 +686,19 @@ public final class WebServer {
                 if (act.equals("scan")) svc.devices.scan();
                 else if (act.equals("rename")) { if (!svc.devices.rename(key, in.optString("name"))) throw new Exception("Không còn thiết bị này"); }
                 else if (act.equals("forget")) svc.devices.forget(key);
+                else if (act.equals("refresh")) svc.devices.refresh();
+                else if (act.equals("key")) svc.devices.setKey(key, in.optString("secret"));
+                else if (act.equals("tuya")) { int[] n = svc.devices.cloud(in.optString("id"), in.optString("secret"), in.optString("region")); return svc.devices.json().put("keys", n[0]).put("match", n[1]); }
+                else if (act.equals("lights")) { String a = svc.devices.voice(in.optBoolean("on") ? "bật tất cả đèn" : "tắt tất cả đèn"); if (a == null) throw new Exception("Chưa có đèn nào điều khiển được"); return svc.devices.json().put("message", a); }
+                else if (act.equals("set")) {
+                    Control.Cmd c = new Control.Cmd();
+                    if (in.has("on")) c.on = in.optBoolean("on");
+                    c.bright = Math.min(100, in.optInt("bright", -1)); c.temp = in.optInt("temp", -1); c.ch = in.optInt("ch", -1);
+                    String col = in.optString("rgb");
+                    if (col.matches("#[0-9a-fA-F]{6}")) c.rgb = Integer.parseInt(col.substring(1), 16);
+                    if (c.on == null && !c.level()) throw new Exception("Thiếu lệnh");
+                    svc.devices.control(key, c);
+                }
                 return svc.devices.json();
             }
             case "wifi": {                                         // tìm và kết nối WiFi

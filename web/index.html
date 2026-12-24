@@ -307,6 +307,8 @@ input[type=time],input[type=date]{width:100%;padding:11px 13px;border:1px solid 
 .nhv b{font-size:14.5px;line-height:1.25;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.nhv small{color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nhv i{position:absolute;right:12px;top:14px;font-style:normal;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:5px}.nhv i::before{content:"";width:8px;height:8px;border-radius:50%;background:#22c55e}.nhv.off{opacity:.55}.nhv.off i::before{background:var(--mute)}
 .nhvn{font-size:13px;font-weight:600;color:var(--mute);margin:16px 2px 8px}.nhvn:first-child{margin-top:4px}.nhvh{display:flex;align-items:center;gap:12px;margin-bottom:12px}.nhvh .ic{flex:none;width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff}.nhvt{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:14px;margin:12px 0}.nhvt span{color:var(--mute)}.nhvt b{font-weight:500;text-align:right;overflow-wrap:anywhere}
+.nhvw{position:relative;min-width:0;display:flex}.nhvw .nhv{flex:1}.nhvp{position:absolute;right:10px;top:10px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mute);display:grid;place-items:center;cursor:pointer;padding:0}.nhvp svg,.nhvb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.nhvp.on{background:var(--acc);border-color:transparent;color:#fff}.nhvp:disabled{opacity:.5}
+.nhvb{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;margin:4px 0 6px}.nhvc{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 4px}.nhvc button{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}.nhvc button.on{outline:3px solid var(--acc);outline-offset:2px}.nhvs{display:flex;align-items:center;gap:12px}.nhvs b{min-width:44px;text-align:right}.nhvo{margin:8px 0 12px;padding-left:20px;line-height:1.55}.nhvo li{margin-bottom:7px}
 /* ---------- lịch ---------- */
 .calh{display:flex;align-items:center;gap:8px;margin-bottom:10px}.calh b{font-size:17px;min-width:128px;text-align:center}.calh .ico{font-size:20px;line-height:1}#calNow{margin-left:auto}
 .calw,.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.calw span{text-align:center;font-size:12px;color:var(--mute);padding:4px 0}.calw span:last-child{color:#f0616d}
@@ -1079,8 +1081,23 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
     <div class="pbar hidden" id="dvPb" style="height:6px;margin-bottom:10px"><i id="dvBar"></i></div>
     <div id="dvL"><div class="empty">Đang xem…</div></div>
   </div>
+  <div class="card hidden" id="dvTy"><h3 id="dvTyT">Đồ Tuya / Smart Life</h3>
+    <p class="mute" style="margin:0 0 8px">Mỗi món Tuya có một khóa riêng, loa cần khóa đó mới bật tắt được. Làm một lần, sau đó loa điều khiển thẳng trong WiFi nhà.</p>
+    <details class="adv"><summary>Cách lấy khóa (khoảng 10 phút, miễn phí)</summary><ol class="nhvo">
+      <li>Thêm hết đồ Tuya vào app <b>Smart Life</b> hoặc <b>Tuya Smart</b>. Phải có tài khoản, không dùng chế độ khách.</li>
+      <li>Trên máy tính, mở <b>iot.tuya.com</b> và tạo tài khoản nhà phát triển. Chỗ hỏi loại tài khoản thì bấm bỏ qua (Skip this step).</li>
+      <li>Vào <b>Cloud</b> → <b>Create Cloud Project</b>. Ô Data Center chọn <b>Western America</b> (thường dùng cho tài khoản ở Việt Nam).</li>
+      <li>Mở dự án vừa tạo, thẻ <b>Service API</b>: phải thấy <b>IoT Core</b> và <b>Authorization</b>, thiếu thì bấm Go to Authorize để thêm.</li>
+      <li>Thẻ <b>Devices</b> → <b>Link App Account</b> → <b>Add App Account</b>, rồi dùng app Smart Life quét mã QR hiện ra (thẻ Tôi, nút quét ở góc trên).</li>
+      <li>Không thấy thiết bị nào hiện ra thì đổi Data Center của dự án rồi quét lại.</li>
+      <li>Thẻ <b>Overview</b>: chép <b>Access ID</b> và <b>Access Secret</b> vào hai ô dưới đây.</li></ol></details>
+    <label class="f">Access ID</label><input id="dvTi" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="f">Access Secret</label><input id="dvTs" type="password" autocomplete="off">
+    <button class="btn" id="dvTb" style="width:100%;margin-top:12px" onclick="dvCloud()">Lấy khóa</button>
+    <small class="mute" style="display:block;margin-top:8px">Hai mã này chỉ dùng một lần để hỏi máy chủ Tuya, loa không lưu lại. Xóa thiết bị khỏi app rồi thêm lại thì khóa đổi, phải lấy lại. Đã có khóa sẵn thì chạm vào thiết bị để nhập tay.</small>
+  </div>
   <div class="card"><details id="dvOth"><summary id="dvOT">Máy khác trong mạng</summary><div class="list" id="dvO" style="margin-top:8px"></div></details></div>
-  <div class="card info"><p style="margin:0">Loa hỏi các thiết bị đang <b>chung WiFi</b>, không cần Home Assistant và không gửi gì ra Internet. Thiết bị Zigbee, Bluetooth hoặc nối WiFi khác thì không hiện, chỉ thấy bộ trung tâm của chúng. Trang này để xem, chưa bật tắt được thiết bị.</p></div>
+  <div class="card info"><p style="margin:0">Loa nói chuyện thẳng với thiết bị <b>chung WiFi</b>, không cần Home Assistant. Bật tắt được: Yeelight, WiZ, LIFX, TP-Link Kasa, Tasmota, Shelly, WLED, Magic Home và Tuya / Smart Life (cần khóa). Đặt tên cho thiết bị rồi nói “bật đèn phòng khách”, “đèn bàn 30 phần trăm”, “tắt hết đèn”. Thiết bị Zigbee, Bluetooth chỉ hiện bộ trung tâm.</p></div>
   </div>
   <div class="pg" id="p-ha" data-title="Home Assistant">
   <div class="card" id="grp-ha">
@@ -1566,26 +1583,48 @@ var DVD={list:[],scanning:false,at:0},DVK=[['light','Đèn','#f59e0b','M9 18h6M1
  DVO={router:'Cục phát WiFi',phone:'Điện thoại, máy tính bảng',pc:'Máy tính',other:'Chưa rõ'};
 function dvKind(k){return DVK.filter(function(x){return x[0]===k})[0]||DVK[DVK.length-1]}
 function dvIcon(k){var x=dvKind(k);return'<span class="ic" style="background:'+x[2]+'"><svg viewBox="0 0 24 24"><path d="'+x[3]+'"/></svg></span>'}
-function dvLoad(auto){return api('devices',{},false).then(function(j){if(!j.list)return;DVD=j;dvDraw();if(auto&&!j.scanning&&Date.now()-j.at>12e4)dvScan()})}
+var DVP='<svg viewBox="0 0 24 24"><path d="M12 3.500v8M6.800 7a7.500 7.500 0 1 0 10.400 0"/></svg>',DVC=[['#ff0000','Đỏ'],['#ff6400','Cam'],['#ffc800','Vàng'],['#00ff28','Xanh lá'],['#00ffc8','Xanh ngọc'],['#0028ff','Xanh dương'],['#9600ff','Tím'],['#ff3c96','Hồng']],DVW=[[2700,'#ffc98a','Trắng ấm'],[4000,'#ffe9d2','Trắng tự nhiên'],[6500,'#eaf3ff','Trắng lạnh']];
+function dvNear(a,b){return!!a&&[1,3,5].every(function(i){return Math.abs(parseInt(a.substr(i,2),16)-parseInt(b.substr(i,2),16))<28})}
+function dvGet(k){return DVD.list.filter(function(x){return x.key===k})[0]}
+function dvLoad(auto){return api('devices',{action:'refresh'},false).then(function(j){if(!j.list)return;DVD=j;dvDraw.fast=auto;dvDraw();if(!/^dv[BK]$/.test((document.activeElement||{}).id||''))dvCtl();if(auto&&!j.scanning&&Date.now()-j.at>12e4)dvScan()})}
 function dvScan(){DVD.t0=Date.now();api('devices',{action:'scan'}).then(function(j){if(!j.list)return;j.t0=Date.now();DVD=j;dvDraw()})}
 function dvAgo(t){var m=Math.round((Date.now()-t)/6e4);return m<1?'vừa xong':m<60?m+' phút trước':m<1440?Math.round(m/60)+' giờ trước':Math.round(m/1440)+' ngày trước'}
 function dvSub(d){return[d.brand,d.model].filter(function(x,i,a){return x&&d.title.indexOf(x)<0&&a.indexOf(x)===i}).join(' · ')||d.ip}
 function dvDraw(){var L=DVD.list.filter(function(d){return d.smart}),O=DVD.list.filter(function(d){return!d.smart}),on=L.filter(function(d){return d.on}).length,h='';
   var by=function(a,b){return b.on-a.on||a.title.localeCompare(b.title,'vi')};
-  DVK.forEach(function(k){var x=L.filter(function(d){return dvKind(d.kind)===k}).sort(by);if(x.length)h+='<div class="nhvn">'+k[1]+' · '+x.length+'</div><div class="nhvg">'+x.map(function(d){
-    return'<button class="nhv'+(d.on?'':' off')+'" data-k="'+esc(d.key)+'" onclick="dvOpen(this.dataset.k)">'+dvIcon(d.kind)+'<i>'+(d.on?esc(d.state||'Có mạng'):'Vắng')+'</i><b>'+esc(d.title)+'</b><small>'+esc(dvSub(d))+'</small></button>'}).join('')+'</div>'});
+  DVK.forEach(function(k){var x=L.filter(function(d){return dvKind(d.kind)===k}).sort(by);if(x.length)h+='<div class="nhvn">'+k[1]+' · '+x.length+'</div><div class="nhvg">'+x.map(function(d){var c=d.can&&d.on,o=d.ctl&&d.ctl.on;
+    return'<div class="nhvw"><button class="nhv'+(d.on?'':' off')+'" data-k="'+esc(d.key)+'" onclick="dvOpen(this.dataset.k)">'+dvIcon(d.kind)+(c?'':'<i>'+(d.on?esc(d.tuya&&!d.hasKey?'Cần khóa':d.state||'Có mạng'):'Vắng')+'</i>')+'<b>'+esc(d.title)+'</b><small>'+esc(c?d.err?'Không trả lời':d.state?d.state.charAt(0).toUpperCase()+d.state.slice(1):dvSub(d):dvSub(d))+'</small></button>'+
+     (c?'<button class="nhvp'+(o?' on':'')+'" aria-label="'+(o?'Tắt ':'Bật ')+esc(d.title)+'" aria-pressed="'+!!o+'" data-k="'+esc(d.key)+'" onclick="dvTog(this)">'+DVP+'</button>':'')+'</div>'}).join('')+'</div>'});
+  var li=L.filter(function(d){return d.can&&d.on&&d.kind==='light'}),lit=li.some(function(d){return d.ctl&&d.ctl.on});
+  if(li.length>1)h='<button class="btn ghost" style="width:100%;margin-bottom:4px" onclick="dvAll('+!lit+')">'+(lit?'Tắt hết đèn':'Bật hết đèn')+'</button>'+h;
+  $('dvTy').classList.toggle('hidden',!DVD.noKey);$('dvTyT').textContent=(DVD.noKey||'')+' thiết bị Tuya / Smart Life cần khóa';
   $('dvT').textContent=L.length?on+' thiết bị đang có mạng':'Thiết bị thông minh';
   $('dvL').innerHTML=h||'<div class="empty">'+(DVD.scanning?'Đang dò các thiết bị trong WiFi nhà…':DVD.problem?'Chưa dò được: '+esc(DVD.problem):DVD.at?'Chưa thấy thiết bị thông minh nào chung WiFi với loa.':'Bấm “Dò lại” để tìm thiết bị.')+'</div>';
   $('dvOth').parentNode.classList.toggle('hidden',!O.length);$('dvOT').textContent='Máy khác trong mạng · '+O.length;
   $('dvO').innerHTML=O.sort(function(a,b){return Object.keys(DVO).indexOf(a.kind)-Object.keys(DVO).indexOf(b.kind)||a.title.localeCompare(b.title,'vi')}).map(function(d){return'<div class="it" style="cursor:pointer" data-k="'+esc(d.key)+'" onclick="dvOpen(this.dataset.k)"><div class="m"><b>'+esc(d.title)+'</b><small>'+esc([DVO[d.kind]||'',d.ip].filter(Boolean).join(' · '))+'</small></div></div>'}).join('');
   $('dvBtn').disabled=!!DVD.scanning;$('dvBtn').textContent=DVD.scanning?'Đang dò… '+(DVD.found||''):'Dò lại';$('dvPb').classList.toggle('hidden',!DVD.scanning);if(DVD.scanning)$('dvBar').style.width=Math.min(96,(Date.now()-(DVD.t0||Date.now()))/110)+'%';
-  if(DVD.scanning&&pageOn('p-nha')){clearTimeout(dvDraw._t);dvDraw._t=setTimeout(function(){var t=DVD.t0;api('devices',{},false).then(function(j){if(!j.list)return;j.t0=t;DVD=j;dvDraw()})},1000)}}
-function dvOpen(key){var d=DVD.list.filter(function(x){return x.key===key})[0];if(!d)return;var row=function(a,b){return b?'<span>'+a+'</span><b>'+esc(b)+'</b>':''};
-  shOpen('<div class="nhvh">'+(d.smart?dvIcon(d.kind):'')+'<div style="min-width:0"><h3 style="margin:0;overflow-wrap:anywhere">'+esc(d.title)+'</h3><small class="mute">'+(d.on?'Đang có mạng':'Không thấy ở lần dò gần nhất, thấy lần cuối '+dvAgo(d.seen))+'</small></div></div>'+
-   '<label class="f">Đặt tên cho dễ nhớ</label><input id="dvN" maxlength="60" placeholder="ví dụ: Đèn phòng khách" value="'+esc(d.label)+'">'+
-   '<div class="nhvt">'+row('Loại',d.smart?dvKind(d.kind)[1]:DVO[d.kind])+row('Hãng',d.brand)+row('Mẫu máy',d.model)+row('Tên trên máy',d.name)+row('Trạng thái',d.state&&d.state.charAt(0).toUpperCase()+d.state.slice(1))+row('Địa chỉ',d.ip)+row('MAC',d.mac)+row('Nhận ra qua',(d.via||[]).join(', '))+'</div>'+
-   (d.smart?'<small class="mute" style="display:block">'+(d.local==='open'?'Loại này cho điều khiển ngay trong WiFi nhà, không cần mã.':d.local==='key'?'Loại này cần ghép đôi, mã hoặc tài khoản của hãng thì mới điều khiển được.':'Chưa rõ loại này có cho điều khiển trong mạng nhà không.')+'</small>':'')+
-   '<div class="row shb">'+(d.on?'':'<button class="btn ghost bad" onclick="dvDel()">Bỏ khỏi danh sách</button>')+'<span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button><button class="btn" onclick="dvSave()">Lưu tên</button></div>');dvOpen.k=key}
+  if(DVD.scanning&&pageOn('p-nha')){clearTimeout(dvDraw._t);dvDraw._t=setTimeout(function(){var t=DVD.t0;api('devices',{},false).then(function(j){if(!j.list)return;j.t0=t;DVD=j;dvDraw()})},1000)}
+  else if(pageOn('p-nha')){clearTimeout(dvDraw._t);dvDraw._t=setTimeout(function(){if(pageOn('p-nha')&&!document.hidden&&!dvSet.busy)dvLoad();else dvDraw._t=setTimeout(dvDraw,8000)},dvDraw.fast?1300:8000);dvDraw.fast=0}}
+function dvSet(k,o){dvSet.busy=(dvSet.busy||0)+1;o.action='set';o.key=k;return api('devices',o).then(function(j){dvSet.busy--;if(j.list){j.t0=DVD.t0;DVD=j}dvDraw();dvCtl();return j})}
+function dvTog(b){var d=dvGet(b.dataset.k);if(!d)return;b.disabled=true;dvSet(d.key,{on:!(d.ctl&&d.ctl.on)})}
+function dvAll(on){api('devices',{action:'lights',on:on}).then(function(j){if(!j.list)return;DVD=j;dvDraw();toast(j.message)})}
+function dvCloud(){var b=$('dvTb');b.disabled=true;b.textContent='Đang hỏi máy chủ Tuya…';api('devices',{action:'tuya',id:v('dvTi').trim(),secret:v('dvTs').trim(),region:''}).then(function(j){b.disabled=false;b.textContent='Lấy khóa';if(!j.list)return;$('dvTs').value='';DVD=j;dvDraw.fast=1;dvDraw();toast(j.match?'Đã có khóa của '+j.match+' thiết bị trong nhà':'Lấy được '+j.keys+' khóa nhưng chưa thấy thiết bị nào trong WiFi này',!j.match)})}
+function dvKey(){api('devices',{action:'key',key:dvOpen.k,secret:v('dvK')}).then(function(j){if(!j.list)return;DVD=j;dvDraw();dvOpen(dvOpen.k);toast('Khóa đúng, điều khiển được rồi')})}
+/* phần điều khiển trong bảng nổi: vẽ lại riêng để không mất tên đang gõ */
+function dvCtl(){var e=$('dvX'),d=dvGet(dvOpen.k);if(!e||!d)return;var c=d.ctl||{},h='';
+  if(d.can){h='<button class="btn nhvb'+(c.on?'':' ghost')+'" onclick="dvSet(dvOpen.k,{on:'+!c.on+'})">'+DVP+(c.on?'Đang bật, chạm để tắt':c.on===false?'Đang tắt, chạm để bật':'Bật')+'</button>';
+   if(c.ch)h+='<div class="row" style="flex-wrap:wrap">'+c.ch.map(function(o,i){return'<button class="btn sm'+(o?'':' ghost')+'" onclick="dvSet(dvOpen.k,{ch:'+i+',on:'+!o+'})">Nút '+(i+1)+(o?' bật':' tắt')+'</button>'}).join('')+'</div>';
+   if(c.cb)h+='<label class="f" for="dvB">Độ sáng</label><div class="nhvs"><input type="range" id="dvB" min="1" max="100" value="'+(c.bright>0?c.bright:50)+'" oninput="$(\'dvBv\').textContent=this.value+\'%\'" onchange="dvSet(dvOpen.k,{bright:+this.value})"><b id="dvBv">'+(c.bright>0?c.bright+'%':'')+'</b></div>';
+   if(c.ct||c.cc)h+='<label class="f">Màu</label><div class="nhvc">'+(c.ct?DVW:[]).map(function(w){return'<button style="background:'+w[1]+'" class="'+(c.temp>0&&Math.abs(c.temp-w[0])<700?'on':'')+'" title="'+w[2]+'" aria-label="'+w[2]+'" onclick="dvSet(dvOpen.k,{temp:'+w[0]+'})"></button>'}).join('')+(c.cc?DVC:[]).map(function(w){return'<button style="background:'+w[0]+'" class="'+(dvNear(c.rgb,w[0])?'on':'')+'" title="'+w[1]+'" aria-label="'+w[1]+'" onclick="dvSet(dvOpen.k,{rgb:\''+w[0]+'\'})"></button>'}).join('')+'</div>';
+   if(d.err)h+='<small class="mute" style="display:block">Lần hỏi gần nhất: '+esc(d.err)+'.</small>'}
+  else if(d.tuya&&!d.hasKey)h='<label class="f">Khóa của thiết bị (16 ký tự)</label><div class="row"><input id="dvK" style="flex:1" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" onclick="dvKey()">Thử khóa</button></div><small class="mute" style="display:block">Chưa có khóa thì xem mục “cần khóa” ở cuối trang Thiết bị trong nhà.</small>';
+  e.innerHTML=h}
+function dvOpen(key){var d=dvGet(key);if(!d)return;var row=function(a,b){return b?'<span>'+a+'</span><b>'+esc(b)+'</b>':''};
+  shOpen('<div class="nhvh">'+(d.smart?dvIcon(d.kind):'')+'<div style="min-width:0"><h3 style="margin:0;overflow-wrap:anywhere">'+esc(d.title)+'</h3><small class="mute">'+(d.on?'Đang có mạng':'Không thấy ở lần dò gần nhất, thấy lần cuối '+dvAgo(d.seen))+'</small></div></div><div id="dvX"></div>'+
+   '<label class="f">Đặt tên cho dễ nhớ</label><input id="dvN" maxlength="60" placeholder="ví dụ: Đèn phòng khách" value="'+esc(d.label)+'">'+(d.can?'<small class="mute" style="display:block">'+(d.label||d.name?'Gọi bằng tên này: “loa ơi, bật '+esc((d.label||d.name).replace(/^./,function(x){return x.toLowerCase()}))+'”.':'Có tên rồi thì bật tắt được bằng giọng nói.')+'</small>':'')+
+   '<details class="adv"'+(d.can?'':' open')+'><summary>Thông tin thiết bị</summary><div class="nhvt">'+row('Loại',d.smart?dvKind(d.kind)[1]:DVO[d.kind])+row('Hãng',d.brand)+row('Mẫu máy',d.model)+row('Tên trên máy',d.name)+row('Trạng thái',d.state&&d.state.charAt(0).toUpperCase()+d.state.slice(1))+row('Địa chỉ',d.ip)+row('MAC',d.mac)+row('Nhận ra qua',(d.via||[]).join(', '))+'</div></details>'+
+   (d.smart&&!d.can&&!d.tuya?'<small class="mute" style="display:block">'+(/^(camera|sensor|hub|remote|tv)$/.test(d.kind)?'Loại này loa chỉ hiện để xem.':'Loa chưa điều khiển thẳng được loại này. Có Home Assistant thì vẫn ra lệnh được qua đó.')+'</small>':'')+
+   '<div class="row shb">'+(d.on?'':'<button class="btn ghost bad" onclick="dvDel()">Bỏ khỏi danh sách</button>')+'<span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button><button class="btn" onclick="dvSave()">Lưu tên</button></div>');dvOpen.k=key;dvCtl()}
 function dvSave(){api('devices',{action:'rename',key:dvOpen.k,name:v('dvN')}).then(function(j){if(!j.list)return;shClose();DVD=j;dvDraw();toast('Đã lưu tên')})}
 function dvDel(){api('devices',{action:'forget',key:dvOpen.k}).then(function(j){if(!j.list)return;shClose();DVD=j;dvDraw();st()})}
 

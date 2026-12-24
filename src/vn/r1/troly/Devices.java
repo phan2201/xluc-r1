@@ -33,7 +33,7 @@ import org.json.JSONObject;
 /**
  * Dò thiết bị thông minh đang chung WiFi với loa, không qua Home Assistant hay đám mây: hỏi cả mạng bằng các giao thức chuẩn
  * (mDNS, SSDP, ONVIF) và câu chào riêng của từng hãng (Yeelight, WiZ, TP-Link, LIFX, Tuya, Xiaomi, Broadlink, Magic Home), rồi đoán thêm
- * theo địa chỉ MAC. Chỉ hỏi "ai đó", không gửi lệnh điều khiển. Kết quả lưu ở devices.json.
+ * theo địa chỉ MAC. Bật tắt, chỉnh sáng, đổi màu qua Control / Tuya. Kết quả lưu ở devices.json, khóa Tuya ở tuya-keys.json.
  */
 final class Devices {
     private static final Charset U8 = Charset.forName("UTF-8"), L1 = Charset.forName("ISO-8859-1");
@@ -46,6 +46,8 @@ final class Devices {
         private final Map<String, Integer> rank = new HashMap<>();
         final java.util.TreeSet<String> via = new java.util.TreeSet<>();
         long seen;
+        volatile Control.St st;                                        // trạng thái lần hỏi gần nhất
+        volatile String err = "";
 
         /** Nhiều nguồn cùng nói về một thiết bị: nguồn đáng tin hơn (rank lớn) thắng. */
         Dev set(String k, String x, int r) {
@@ -71,7 +73,7 @@ final class Devices {
         }
         JSONObject json(boolean on) throws Exception {
             JSONObject o = new JSONObject().put("key", key()).put("ip", ip).put("mac", mac).put("title", title()).put("label", label).put("on", on).put("smart", smart()).put("seen", seen).put("via", new JSONArray(via));
-            for (String k : new String[]{"name", "kind", "brand", "model", "state", "local"}) o.put(k, get(k));
+            for (String k : new String[]{"name", "kind", "brand", "model", "state", "local", "ver", "cat"}) o.put(k, get(k));
             return o;
         }
     }
@@ -212,7 +214,7 @@ final class Devices {
                 Dev d = dev(o.optString("ip").matches("\\d+(\\.\\d+){3}") ? o.optString("ip") : ip); d.via.add("Tuya");
                 d.id = "tuya" + o.optString("gwId");
                 d.set("brand", "Tuya", 4).set("kind", "smart", 3).set("local", "key", 5);
-                if (!o.optString("version").isEmpty()) d.set("model", "Tuya " + o.optString("version"), 1);
+                if (!o.optString("version").isEmpty()) d.set("model", "Tuya " + o.optString("version"), 1).set("ver", o.optString("version"), 5);
             } catch (Exception ignored) { }
         }
 
@@ -261,6 +263,7 @@ final class Devices {
                     d.set("name", name, 4).set("model", t.get("md"), 2).set("kind", k, 5).set("local", "key", 2); break;
                 }
                 case "shelly": d.via.add("Shelly"); d.set("brand", "Shelly", 6).set("name", name, 3).set("model", t.get("app"), 4).set("local", "open", 6).set("kind", low.matches(".*(bulb|rgbw|duo|vintage|dimmer).*") || String.valueOf(t.get("app")).toLowerCase(Locale.US).matches(".*(bulb|rgbw|dimmer).*") ? "light" : low.matches(".*(ht|motion|flood|smoke|dw).*") ? "sensor" : "plug", 5); break;
+                case "http": if (low.matches("^shelly.*")) { d.via.add("Shelly"); d.set("brand", "Shelly", 6).set("name", name, 3).set("local", "open", 6).set("kind", low.matches(".*(bulb|rgbw|duo|vintage|dimmer).*") ? "light" : low.matches("^shelly(ht|motion|flood|smoke|dw|gas).*") ? "sensor" : "plug", 4); } break;       // Shelly đời 1 chỉ rao "http"
                 case "wled": d.via.add("WLED"); d.set("brand", "WLED", 6).set("name", name, 5).set("kind", "light", 6).set("local", "open", 6); break;
                 case "esphomelib": d.via.add("ESPHome"); d.set("brand", "ESPHome", 6).set("name", t.get("friendly_name") != null ? t.get("friendly_name") : name, 5).set("model", t.get("board"), 2).set("kind", "smart", 3).set("local", "key", 5); mac(d, t.get("mac")); break;
                 case "ewelink": d.via.add("eWeLink"); d.set("brand", "Sonoff", 6).set("name", name, 2).set("kind", String.valueOf(t.get("type")).contains("light") ? "light" : "plug", 5).set("local", "key", 5); break;
@@ -379,7 +382,7 @@ final class Devices {
     }
 
     static final String[] TYPES = {"_googlecast._tcp", "_hap._tcp", "_shelly._tcp", "_wled._tcp", "_esphomelib._tcp", "_ewelink._tcp", "_miio._udp", "_hue._tcp", "_airplay._tcp", "_raop._tcp", "_sonos._tcp", "_spotify-connect._tcp", "_androidtvremote2._tcp",
-            "_amzn-wplay._tcp", "_nanoleafapi._tcp", "_elg._tcp", "_matter._tcp", "_matterc._udp", "_home-assistant._tcp", "_ipp._tcp", "_pdl-datastream._tcp", "_axis-video._tcp", "_rtsp._tcp", "_companion-link._tcp", "_workstation._tcp", "_smb._tcp"};
+            "_amzn-wplay._tcp", "_nanoleafapi._tcp", "_elg._tcp", "_matter._tcp", "_matterc._udp", "_home-assistant._tcp", "_ipp._tcp", "_pdl-datastream._tcp", "_axis-video._tcp", "_rtsp._tcp", "_companion-link._tcp", "_workstation._tcp", "_smb._tcp", "_http._tcp"};
 
     // ------------------------------------------------------------------ dò thật
 
@@ -390,7 +393,7 @@ final class Devices {
     private volatile String problem = "";
     private volatile Round live;
 
-    Devices(File file) { this.file = file; load(); }
+    Devices(File file) { this.file = file; loadKeys(); load(); }
 
     /** Bắt đầu dò ở luồng riêng; đang dò rồi thì thôi. */
     synchronized void scan() {
@@ -404,6 +407,7 @@ final class Devices {
                 live = r;
                 search(r);
                 done(r, t0);
+                refresh();
                 problem = "";
                 L.i("Dò thiết bị: thấy " + r.byIp.size() + " máy trong mạng");
             } catch (Throwable e) { problem = String.valueOf(e.getMessage()); L.i("Dò thiết bị: " + e); }
@@ -594,13 +598,141 @@ final class Devices {
         for (Dev d : r.byIp.values()) {
             Dev o = known.remove(d.key());
             if (o == null) for (Dev k : known.values()) if (!k.id.isEmpty() && k.id.equals(d.id) || k.mac.isEmpty() && k.ip.equals(d.ip)) { o = k; break; }
-            if (o != null) { known.remove(o.key()); d.label = o.label; }
+            if (o != null) {
+                known.remove(o.key()); d.label = o.label; d.st = o.st; d.err = o.err;
+                // máy này lần này chỉ thấy qua MAC (bận, rơi gói): giữ những gì đã biết về nó
+                if (Control.proto(d).isEmpty() && !Control.proto(o).isEmpty()) { d.via.addAll(o.via); if (d.id.isEmpty()) d.id = o.id; for (String k : new String[]{"name", "kind", "brand", "model", "local", "ver", "cat"}) d.set(k, o.get(k), 1); }
+            }
+            tuyaInfo(d);
             known.put(d.key(), d);
         }
         long old = System.currentTimeMillis() - 30 * 86400000L;
         for (java.util.Iterator<Dev> i = known.values().iterator(); i.hasNext(); ) { Dev d = i.next(); if (d.seen < (d.smart() || !d.label.isEmpty() ? old : t0)) i.remove(); }      // điện thoại, máy tính vắng thì thôi, thiết bị thông minh nhớ 30 ngày
         lastScan = t0;
         save();
+    }
+
+    // ------------------------------------------------------------------ điều khiển
+
+    private final Map<String, JSONObject> keys = new java.util.concurrent.ConcurrentHashMap<>();      // mã thiết bị Tuya → {key, name, cat, model}
+    private final Map<String, Object> locks = new HashMap<>();
+    private File keyFile() { return file == null ? null : new File(file.getParentFile(), "tuya-keys.json"); }
+    private void loadKeys() {
+        try {
+            if (file == null || !keyFile().exists()) return;
+            JSONObject o = new JSONObject(text(keyFile().getPath()));
+            for (java.util.Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); keys.put(k, o.getJSONObject(k)); }
+        } catch (Exception e) { L.e("Không đọc được khóa Tuya", e); }
+    }
+    private void saveKeys() {
+        try (FileOutputStream o = new FileOutputStream(keyFile())) { o.write(new JSONObject(keys).toString().getBytes(U8)); } catch (Exception e) { L.e("Không lưu được khóa Tuya", e); }
+    }
+    private String keyOf(Dev d) { JSONObject k = d.id.startsWith("tuya") ? keys.get(d.id.substring(4)) : null; return k == null ? "" : k.optString("key"); }
+    /** Tên và loại lấy từ tài khoản Tuya. */
+    private void tuyaInfo(Dev d) {
+        JSONObject k = d.id.startsWith("tuya") ? keys.get(d.id.substring(4)) : null;
+        if (k == null) return;
+        String kind = Tuya.kind(k.optString("cat"));
+        d.set("name", k.optString("name"), 6).set("model", k.optString("model"), 3).set("cat", k.optString("cat"), 6);
+        if (!kind.isEmpty()) d.set("kind", kind, 6);
+    }
+
+    /** Loa bật tắt được thiết bị này không (đủ khóa, đúng loại). */
+    boolean can(Dev d) {
+        String p = Control.proto(d);
+        if (p.isEmpty() || d.get("kind").matches("camera|sensor|hub|remote|router|tv") || Tuya.risky(d.get("cat"))) return false;
+        return !p.equals("Tuya") || !keyOf(d).isEmpty();
+    }
+    private Object lock(String key) { synchronized (locks) { Object o = locks.get(key); if (o == null) locks.put(key, o = new Object()); return o; } }
+    private synchronized Dev find(String key) { return known.get(key); }
+
+    private void learn(Dev d, Control.St s) {
+        d.st = s; d.err = "";
+        d.set("state", s.text(), 9);
+        if (!s.kind.isEmpty() && d.via.contains("Tuya")) d.set("kind", s.kind, 5);
+        else if (s.kind.equals("light")) d.set("kind", "light", 5);
+    }
+
+    /** Làm một lệnh; ném lỗi đã nói dễ hiểu. */
+    void control(Dev d, Control.Cmd c) throws Exception {
+        if (!can(d)) throw new Exception(d.via.contains("Tuya") && keyOf(d).isEmpty() ? "chưa có khóa của thiết bị Tuya này" : "loa chưa điều khiển được loại này");
+        try { synchronized (lock(d.key())) { learn(d, Control.set(d, keyOf(d), c)); } d.seen = Math.max(d.seen, System.currentTimeMillis()); }
+        catch (Exception e) {
+            String m = Control.say(e);
+            L.i("Thiết bị " + d.title() + " (" + d.ip + "): " + e);
+            if (m.startsWith("không trả lời")) { d.err = m; scan(); }            // có thể bộ phát WiFi vừa đổi địa chỉ của nó
+            throw new Exception(m);
+        }
+    }
+    void control(String key, Control.Cmd c) throws Exception { Dev d = find(key); if (d == null) throw new Exception("Không còn thiết bị này"); try { control(d, c); } catch (Exception e) { throw new Exception(Control.cap(e.getMessage())); } }
+
+    private volatile long asked = 0;
+    /** Hỏi lại trạng thái mọi thiết bị điều khiển được, ở luồng riêng. */
+    void refresh() {
+        long now = System.currentTimeMillis();
+        if (now - asked < 2500) return;
+        asked = now;
+        List<Dev> l = new ArrayList<>();
+        synchronized (this) { for (Dev d : known.values()) if (can(d) && d.seen >= lastScan) l.add(d); }
+        java.util.concurrent.ExecutorService x = java.util.concurrent.Executors.newFixedThreadPool(6);
+        for (final Dev d : l) x.execute(new Runnable() { @Override public void run() {
+            try { synchronized (lock(d.key())) { learn(d, Control.get(d, keyOf(d))); } } catch (Throwable e) { d.err = Control.say(e); }
+        } });
+        x.shutdown();
+    }
+
+    /** Câu nói nhắm tới thiết bị trong nhà: làm luôn và trả về câu xác nhận; null nếu không phải. */
+    String voice(String text) {
+        List<Dev> l = new ArrayList<>();
+        synchronized (this) { for (Dev d : known.values()) if (can(d)) l.add(d); }
+        final Control.Ask a = Control.parse(text, l);
+        if (a == null) return null;
+        final java.util.concurrent.atomic.AtomicInteger ok = new java.util.concurrent.atomic.AtomicInteger();
+        final String[] why = {""};
+        java.util.concurrent.ExecutorService x = java.util.concurrent.Executors.newFixedThreadPool(Math.min(8, a.to.size()));
+        for (final Dev d : a.to) x.execute(new Runnable() { @Override public void run() {
+            Control.Cmd c = new Control.Cmd(), f = a.cmd;
+            c.on = f.on; c.bright = f.bright; c.delta = f.delta; c.rgb = f.rgb; c.temp = f.temp; c.ch = f.ch;
+            try { control(d, c); ok.incrementAndGet(); if (a.to.size() == 1 && f.delta != 0) a.cmd.bright = c.bright; } catch (Throwable e) { why[0] = String.valueOf(e.getMessage()); }
+        } });
+        x.shutdown();
+        try { x.awaitTermination(6, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        String r = Control.reply(a, ok.get(), why[0].isEmpty() ? "không trả lời" : why[0]);
+        L.i("Thiết bị trong nhà: " + r);
+        return r;
+    }
+
+    /** Nhập khóa bằng tay cho một thiết bị Tuya; thử luôn, sai thì không nhận. */
+    void setKey(String key, String secret) throws Exception {
+        Dev d = find(key);
+        if (d == null || !d.id.startsWith("tuya")) throw new Exception("Không còn thiết bị này");
+        secret = secret.trim();
+        if (secret.length() != 16) throw new Exception("Khóa phải đúng 16 ký tự");
+        try { synchronized (lock(d.key())) { learn(d, Control.get(d, secret)); } }
+        catch (Exception e) { throw new Exception("Chưa dùng được khóa này: " + Control.say(e)); }
+        JSONObject k = keys.get(d.id.substring(4));
+        if (k == null) keys.put(d.id.substring(4), k = new JSONObject());
+        k.put("key", secret);
+        saveKeys();
+        synchronized (this) { save(); }
+    }
+
+    /** Lấy khóa của mọi thiết bị trong tài khoản; Access ID / Secret chỉ dùng một lần, không lưu. Trả về {số khóa, số thiết bị khớp trong nhà}. */
+    int[] cloud(String id, String secret, String region) throws Exception {
+        if (id.trim().isEmpty() || secret.trim().isEmpty()) throw new Exception("Nhập Access ID và Access Secret trước đã");
+        JSONArray a = Tuya.fetch(id.trim(), secret.trim(), region);
+        int n = 0, m = 0;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.getJSONObject(i);
+            if (o.optString("key").length() != 16 || o.optString("id").isEmpty()) continue;
+            keys.put(o.optString("id"), new JSONObject().put("key", o.optString("key")).put("name", o.optString("name")).put("cat", o.optString("cat")).put("model", o.optString("model")));
+            n++;
+        }
+        saveKeys();
+        synchronized (this) { for (Dev d : known.values()) if (!keyOf(d).isEmpty()) { tuyaInfo(d); m++; } save(); }
+        L.i("Khóa Tuya: nhận " + n + ", khớp " + m + " thiết bị trong nhà");
+        asked = 0; refresh();
+        return new int[]{n, m};
     }
 
     synchronized boolean rename(String key, String name) {
@@ -617,11 +749,18 @@ final class Devices {
     synchronized JSONObject json() throws Exception {
         JSONArray a = new JSONArray();
         java.util.Set<String> ips = new java.util.HashSet<>();
-        for (Dev d : known.values()) { a.put(d.json(d.seen >= lastScan)); ips.add(d.ip); }
+        int tuya = 0;
+        for (Dev d : known.values()) {
+            JSONObject o = d.json(d.seen >= lastScan).put("can", can(d)).put("err", d.err);
+            Control.St s = d.st;
+            if (s != null) o.put("ctl", s.json());
+            if (d.via.contains("Tuya")) { boolean k = !keyOf(d).isEmpty(); o.put("tuya", true).put("hasKey", k); if (!k) tuya++; }
+            a.put(o); ips.add(d.ip);
+        }
         Round r = live;
         int found = 0;
         if (r != null) synchronized (r) { found = r.byIp.size(); }
-        return new JSONObject().put("ok", true).put("list", a).put("scanning", scanning).put("found", found).put("at", lastScan).put("problem", problem);
+        return new JSONObject().put("ok", true).put("list", a).put("scanning", scanning).put("found", found).put("at", lastScan).put("problem", problem).put("noKey", tuya);
     }
 
     synchronized int count() { int n = 0; for (Dev d : known.values()) if (d.smart() && d.seen >= lastScan) n++; return n; }
@@ -647,7 +786,7 @@ final class Devices {
                 JSONObject o = a.getJSONObject(i);
                 Dev d = new Dev();
                 d.ip = o.optString("ip"); d.mac = o.optString("mac"); d.id = o.optString("id"); d.label = o.optString("label"); d.seen = o.optLong("seen");
-                for (String k : new String[]{"name", "kind", "brand", "model", "state", "local"}) d.set(k, o.optString(k), 0);
+                for (String k : new String[]{"name", "kind", "brand", "model", "state", "local", "ver", "cat"}) d.set(k, o.optString(k), 0);
                 JSONArray v = o.optJSONArray("via");
                 for (int k = 0; v != null && k < v.length(); k++) d.via.add(v.optString(k));
                 known.put(d.key(), d);

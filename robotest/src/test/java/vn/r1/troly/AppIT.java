@@ -1619,4 +1619,40 @@ public class AppIT {
         post("/api/devices", "{\"action\":\"forget\",\"key\":\"78:11:DC:00:00:01\"}");
         assertFalse(post("/api/devices", "{}").toString().contains("Đèn trần"));
     }
+
+    /** Đèn WiZ giả ở máy này: bật bằng trang web và bằng giọng nói. */
+    @Test public void controlHomeLight() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        final JSONObject st = new JSONObject().put("state", false).put("dimming", 50).put("temp", 2700);
+        final java.net.DatagramSocket u = new java.net.DatagramSocket(38899, java.net.InetAddress.getByName("127.0.0.1"));
+        Thread t = new Thread(() -> {
+            byte[] b = new byte[2000];
+            while (!u.isClosed()) try {
+                java.net.DatagramPacket p = new java.net.DatagramPacket(b, b.length);
+                u.receive(p);
+                JSONObject o = new JSONObject(new String(b, 0, p.getLength(), "UTF-8")), q = o.getJSONObject("params");
+                synchronized (st) { for (java.util.Iterator<String> i = q.keys(); i.hasNext(); ) { String k = i.next(); st.put(k, q.get(k)); } }
+                byte[] r = new JSONObject().put("result", o.getString("method").equals("setPilot") ? new JSONObject().put("success", true) : new JSONObject(st.toString())).toString().getBytes("UTF-8");
+                u.send(new java.net.DatagramPacket(r, r.length, p.getSocketAddress()));
+            } catch (Exception ignored) { }
+        });
+        t.setDaemon(true); t.start();
+        try {
+            Devices.Round r = new Devices.Round();
+            Devices.Dev d = r.dev("127.0.0.1"); d.via.add("WiZ"); d.mac = "A8:BB:50:00:00:01";
+            d.set("kind", "light", 5).set("brand", "WiZ", 5).set("model", "ESP01_SHTW1C_31", 5);
+            svc.devices.done(r, System.currentTimeMillis() - 500);
+            post("/api/devices", "{\"action\":\"rename\",\"key\":\"A8:BB:50:00:00:01\",\"name\":\"Đèn phòng khách\"}");
+            JSONObject o = post("/api/devices", "{\"action\":\"set\",\"key\":\"A8:BB:50:00:00:01\",\"on\":true}").getJSONArray("list").getJSONObject(0);
+            assertTrue(o.toString(), o.getJSONObject("ctl").getBoolean("on")); assertTrue(st.getBoolean("state")); assertEquals("bật 50%", o.getString("state"));
+            assertEquals("Đã tắt đèn phòng khách.", svc.localCommand("tắt đèn phòng khách")); assertFalse(st.getBoolean("state"));
+            assertEquals("Đèn phòng khách sáng 30 phần trăm.", svc.localCommand("để đèn phòng khách ba mươi phần trăm")); assertEquals(30, st.getInt("dimming")); assertTrue(st.getBoolean("state"));
+            assertEquals("Đèn phòng khách: thiết bị không đổi được màu.", svc.localCommand("đổi đèn phòng khách sang màu đỏ"));
+            assertEquals("đèn của loa vẫn là việc của loa", "Đã tắt đèn.", svc.localCommand("tắt đèn"));
+            assertFalse(post("/api/devices", "{\"action\":\"set\",\"key\":\"la\",\"on\":true}").getBoolean("ok"));
+            assertFalse(post("/api/devices", "{\"action\":\"set\",\"key\":\"A8:BB:50:00:00:01\"}").getBoolean("ok"));
+        } finally { u.close(); }
+        String gone = svc.localCommand("bật đèn phòng khách");
+        assertTrue(gone, gone.startsWith("Đèn phòng khách: không trả lời"));
+    }
 }

@@ -1150,8 +1150,10 @@ public class TroLyService extends Service {
         }
     }
 
-    /** Lệnh thiết bị trong nhà gửi Home Assistant; null nếu không phải / HA không hiểu. */
+    /** Lệnh thiết bị trong nhà: loa làm trực tiếp, không được thì gửi Home Assistant; null nếu không phải / không hiểu. */
     String tryHome(String text) {
+        String direct = devices == null ? null : devices.voice(text);        // thiết bị loa tự điều khiển được: nhanh hơn, không cần Home Assistant
+        if (direct != null) return direct;
         if (!ha.voiceEnabled() || !HomeAssistant.homeLike(text)) return null;
         Commands.Cmd own = Commands.parse(text);                // "bật tiếng quạt", "tắt báo thức": việc của loa, không phải thiết bị trong nhà
         if (own != null && (own.type == Commands.Type.AMBIENT || own.type == Commands.Type.CAL || own.type == Commands.Type.TIMER)) return null;

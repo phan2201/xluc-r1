@@ -6,8 +6,21 @@ HTML=ROOT+'/web/index.html'; THEME=sys.argv[1]; PORT=int(sys.argv[2]); GLASS=sys
 import re
 def dv(i,kind,name,brand,model,state='',local='',on=True,title='',via=()): return dict(key='AA:BB:CC:00:00:%02X'%i,ip='192.168.1.%d'%(20+i),mac='AA:BB:CC:00:00:%02X'%i,title=title or name,label='',name=name,kind=kind,brand=brand,model=model,state=state,local=local,on=on,smart=kind not in('router','phone','pc','other'),seen=int(time.time()*1000)-(0 if on else 9e6),via=list(via))
 DV={'t':time.time()}
+def ctl(d,**k): d.update(can=True,ctl=dict(dict(on=True,bright=-1,temp=-1,rgb='',cb=False,cc=False,ct=False),**k))
 DVL=[dv(1,'light','Đèn phòng khách','Yeelight','color4','bật 80%','open',via=['Yeelight']),dv(2,'light','','WiZ','ESP01_SHRGB1C_31','tắt','open',title='Đèn WiZ',via=['WiZ']),dv(3,'plug','Ổ cắm quạt','TP-Link','HS100(EU)','bật','open',via=['TP-Link Kasa']),dv(4,'camera','HIKVISION DS-2CD1021G0E-I','HIKVISION','DS-2CD1021G0E-I','','key',via=['ONVIF']),
  dv(5,'tv','TV Samsung phòng ngủ','Samsung','UA55AU7700','','',via=['AirPlay','UPnP']),dv(6,'smart','','Tuya','Tuya 3.3','','key',title='Thiết bị Tuya / Smart Life',via=['Tuya']),dv(7,'clean','','Xiaomi','rockrobo.vacuum.v1','','key',False,title='Robot hút bụi Xiaomi',via=['Xiaomi']),dv(8,'router','','Viettel','',title='Cục phát WiFi Viettel'),dv(9,'phone','iPhone của Lan','Apple','')]
+ctl(DVL[0],bright=80,temp=4000,cb=True,cc=True,ct=True); ctl(DVL[1],on=False,bright=50,temp=2700,cb=True,cc=True,ct=True); ctl(DVL[2]); DVL[5].update(tuya=True,hasKey=False)
+DVL.append(dv(10,'plug','Công tắc bếp','Tuya','2 gang','bật 1/2','key',via=['Tuya'])); DVL[-1].update(tuya=True,hasKey=True); ctl(DVL[-1],ch=[True,False])
+def dset(d,b):
+    c=d['ctl']; 
+    if 'on' in b:
+        if 'ch' in b: c['ch'][b['ch']]=b['on']; c['on']=any(c['ch'])
+        else: c['on']=b['on']; c.get('ch') and c.update(ch=[b['on']]*len(c['ch']))
+    else: c['on']=True
+    if 'bright' in b: c['bright']=b['bright']
+    if 'rgb' in b: c.update(rgb=b['rgb'],temp=-1)
+    if 'temp' in b: c.update(temp=b['temp'],rgb='')
+    d['state']='tắt' if not c['on'] else 'bật'+(' %d%%'%c['bright'] if c['cb'] else ' %d/%d'%(sum(c['ch']),len(c['ch'])) if c.get('ch') else '')
 CUR=['2.17',44,'']; GOT=[]
 A=open(ROOT+'/src/vn/r1/troly/Ambient.java',encoding='utf-8').read()
 def arr(n): b=A[A.index(n+' = {'):]; b=b[:b.index('};')]; return re.findall(r'"([^"]*)"',b)
@@ -40,8 +53,12 @@ class H(http.server.BaseHTTPRequestHandler):
             if a=='scan': DV['t']=time.time()
             if a=='rename': [d.update(label=b['name'],title=b['name'] or d['name'] or d['title']) for d in DVL if d['key']==b['key']]
             if a=='forget': DVL[:]=[d for d in DVL if d['key']!=b['key']]
+            if a=='set': [dset(d,b) for d in DVL if d['key']==b['key']]
+            if a=='lights': [dset(d,dict(on=b['on'])) for d in DVL if d.get('can') and d['kind']=='light']
+            if a=='key' and len(b['secret'])!=16: return self.send(dict(ok=False,error='Khóa phải đúng 16 ký tự'))
+            if a in('key','tuya'): [(d.update(hasKey=True,kind='light',name='Đèn sân',title='Đèn sân'),ctl(d,on=False,bright=60,cb=True)) for d in DVL if d.get('tuya') and not d['hasKey']]
             run=time.time()-DV['t']<4
-            return self.send(dict(ok=True,list=DVL,scanning=run,found=int((time.time()-DV['t'])*4) if run else 0,at=int(DV['t']*1000),problem=''))
+            return self.send(dict(ok=True,list=DVL,scanning=run,found=int((time.time()-DV['t'])*4) if run else 0,at=int(DV['t']*1000),problem='',noKey=sum(1 for d in DVL if d.get('tuya') and not d['hasKey']),keys=3,match=1,message='Đã tắt 2 đèn.'))
         if p=='/api/ping': return self.send(dict(ok=True))
         if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
         if p=='/api/apkupload':
