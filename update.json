@@ -1,9 +1,9 @@
 {
- "versionCode": 50,
- "versionName": "2.20",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/8891486e7243cd7497af06df0c25de25fec753af/XLUC-R1-2.20.apk",
- "sha256": "18660003339311e4d68a679da03366c67de4677ee0d435aa0865aea75fb64416",
- "size": 10008045,
- "notes": "Nhạc nền theo chủ đề soạn lại hoàn toàn: 24 bản, tiếng nhạc cụ thật, lặp liền tiếng. Kèm AirPlay (2.19) và các sửa của 2.18.2",
- "source": "05aa7ee7631a58768f5ec7e17ed3d1e22e4fce34"
+ "versionCode": 53,
+ "versionName": "2.22",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/286f597ff0cdec670f3cd7f3e72f5ef0aec21975/XLUC-R1-2.22.apk",
+ "sha256": "5089612f586673e53fa5e6ded4e9756eff42128d880a6e4ae17e52fbbb5308a5",
+ "size": 10213632,
+ "notes": "Trang Thiết bị trong nhà: loa tự dò và hiện các thiết bị thông minh chung WiFi, không cần Home Assistant. Kèm sửa nhạc nền ra loa và thẻ Lịch của 2.21.1",
+ "source": "ee332ed991b96338e8ae2efca309d28b29f28ca0"
 }
