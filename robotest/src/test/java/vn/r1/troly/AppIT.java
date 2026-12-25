@@ -1797,6 +1797,21 @@ public class AppIT {
     }
 
     /** Loa của chủ app: mở đủ mãi, có bảng tạo key; loa khác không thấy. Báo đang dùng app: đúng nội dung, tắt được. */
+    /** Dùng đủ 15 ngày liên tục thì mở mục ẩn, báo đúng một lần, người dùng giấu đi thì không tự mở lại. */
+    @Test public void fifteenDaysUnlockSounds() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        svc.getSharedPreferences("streak", 0).edit().clear().commit();
+        long t = 1798074000000L;                                                    // 24/12/2026
+        for (int d = 0; d < 14; d++) svc.streakTick(t + d * 86400000L);
+        assertFalse(svc.cfg.b("uiLab")); assertFalse(get("/api/status").getBoolean("labNew"));
+        svc.streakTick(t + 14 * 86400000L);
+        assertTrue(svc.cfg.b("uiLab")); assertTrue(get("/api/status").getBoolean("labNew"));
+        assertTrue(post("/api/labseen", "{}").getBoolean("ok")); assertFalse(get("/api/status").getBoolean("labNew"));
+        post("/api/config", "{\"uiLab\":\"false\"}");
+        for (int d = 15; d < 40; d++) svc.streakTick(t + d * 86400000L);
+        assertFalse(svc.cfg.b("uiLab")); assertFalse(get("/api/status").getBoolean("labNew"));
+    }
+
     @Test public void ownerPanelAndReport() throws Exception {
         start("mode", "claude", "claudeKey", "k");
         svc.getSharedPreferences("key", 0).edit().clear().putString("code", "R1-AAAA-BBBB").putLong("run", 900 * 86400000L).commit();

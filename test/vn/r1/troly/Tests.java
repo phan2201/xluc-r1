@@ -695,6 +695,16 @@ public class Tests {
         eq("gợi ý lỗi không lộ địa chỉ", " [siu=1 itag=140 c=VISIONOS]", Relay.hint("https://x.googlevideo.com/videoplayback?expire=1&ip=1.2.3.4&siu=1&itag=140&c=VISIONOS&sig=abc"));
         eq("link nội bộ đã bỏ", true, Relay.gone("http://127.0.0.1:8080/relay/0123456789abcdef.m4a"));
         eq("link ngoài không bị coi là đã bỏ", false, Relay.gone("https://stream.nct.vn/relay/a.mp3"));
+        // ---- dùng liên tục 15 ngày
+        java.util.TimeZone tzv = java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh");
+        int[] sk = {0, 0};
+        for (int i = 0; i < 14; i++) sk = Streak.step(sk[0], sk[1], Days.plus(20261220, i, tzv), tzv);
+        eq("14 ngày liền, qua năm mới", "20270102,14", sk[0] + "," + sk[1]);
+        eq("cùng ngày không cộng thêm", 14, Streak.step(sk[0], sk[1], 20270102, tzv)[1]);
+        eq("ngày thứ 15", 15, Streak.step(sk[0], sk[1], 20270103, tzv)[1]);
+        eq("bỏ một ngày thì đếm lại", 1, Streak.step(sk[0], sk[1], 20270104, tzv)[1]);
+        eq("vừa cắm điện còn 20/01/2015: bỏ qua", "20270102,14", Streak.step(sk[0], sk[1], 20150120, tzv)[0] + "," + Streak.step(sk[0], sk[1], 20150120, tzv)[1]);
+        eq("đồng hồ lùi lại: giữ số ngày", "20270101,14", Streak.step(sk[0], sk[1], 20270101, tzv)[0] + "," + Streak.step(sk[0], sk[1], 20270101, tzv)[1]);
         // ---- YouTube từ chối: tìm đúng bài trên NhacCuaTui
         String pbn = "PBN 101 | Quang Lê - Bài Ca Tết Cho Em (Quốc Dũng)";
         eq("chữ tìm bài thay", "Quang Lê Bài Ca Tết Cho Em", Music.songQuery(pbn));

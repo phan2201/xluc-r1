@@ -40,6 +40,7 @@ public class TroLyService extends Service {
     Resume resume;
     private Resume.State resumeState;
     Activation key;
+    volatile Streak streak;
     volatile Dlna dlna;
     volatile YtCast yt;
     volatile AirPlay air;
@@ -119,7 +120,7 @@ public class TroLyService extends Service {
         String last = Crash.takeLast(this);
         if (last != null) L.i("Lần chạy trước app bị lỗi, gửi đoạn này để được sửa:\n" + last);
         YouTubeSource.checkLastRun(getFilesDir());
-        key = new Activation(this); wasOn = key.on();
+        key = new Activation(this); wasOn = key.on(); streak = new Streak(this);
         cfg = new Cfg(this);
         cfg.act = key;
         L.persist(new java.io.File(getFilesDir(), "errors.txt"));
@@ -1176,6 +1177,14 @@ public class TroLyService extends Service {
     private boolean wasOn;
     private final Report report = new Report();
     /** Mỗi phút: tính thời gian dùng thử, hết hạn thì thu về phần cơ bản, nhắc nhẹ lúc loa rảnh ban ngày. */
+    /** Đủ 15 ngày dùng liên tục: hiện mục ẩn, trang điều khiển báo một lần. */
+    void streakTick(long now) throws Exception {
+        if (!streak.tick(now, tz()) || cfg.b("uiLab")) return;
+        cfg.update(new JSONObject().put("uiLab", "true"));
+        streak.fresh(true);
+        L.i("Dùng loa đủ " + Streak.DAYS + " ngày liên tục: đã mở thêm Kho âm thanh");
+    }
+
     private void keyTick() {
         if (key.dormant()) return;
         key.ran(60000);
@@ -1598,7 +1607,7 @@ public class TroLyService extends Service {
                 if (tick % 30 == 1 && !ringing) nightCheck();
                 if (tick % 60 == 9) sleep.tick();
                 if (tick % 10 == 7) btnReader.applyGrab();
-                if (tick % 60 == 30) keyTick();
+                if (tick % 60 == 30) { streakTick(System.currentTimeMillis()); keyTick(); }
                 if (tick == 600) updater.markHealthy();
                 if (tick % 30 == 5) btAutoOff();             // chạy ổn 10 phút sau khi cập nhật
             } catch (InterruptedException e) { return;
@@ -2029,7 +2038,7 @@ public class TroLyService extends Service {
                 .put("timers", timers.json(System.currentTimeMillis(), tz()))
                 .put("ringing", ringing)
                 .put("errors", L.errorCount())
-                .put("devs", devices.count()).put("key", key.dormant() ? "" : key.trial() ? "trial" : key.on() ? "on" : "off").put("keyLeft", key.daysLeft()).put("owner", key.owner())
+                .put("devs", devices.count()).put("key", key.dormant() ? "" : key.trial() ? "trial" : key.on() ? "on" : "off").put("keyLeft", key.daysLeft()).put("owner", key.owner()).put("labNew", streak.fresh())
                 .put("ap", Net.hotspot).put("apNote", hotspot.note)
                 .put("airInfo", air == null ? "Đang tắt" : air.info()).put("cast", player.casting())
                 .put("dlna", dlna != null && dlna.running())

@@ -724,6 +724,7 @@ public final class WebServer {
                 }
                 return svc.devices.json();
             }
+            case "labseen": svc.streak.fresh(false); return ok();
             case "key": {                                          // key của loa
                 if (!in.optString("key").trim().isEmpty()) { svc.key.enter(in.optString("key")); svc.onConfigChanged(); }
                 return svc.key.json();

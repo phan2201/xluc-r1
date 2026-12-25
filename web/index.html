@@ -558,6 +558,7 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
 
 </div><div class="col">
   <div id="ringBar" class="card ringc hidden"><b>🔔 <span id="ringT">Đang kêu</span></b><div class="row"><button class="btn ghost" id="ringSn" onclick="ringSnooze()">Báo lại sau</button><button class="btn red" onclick="ringStop()">Tắt</button></div></div>
+  <div class="card hidden" id="labBar"><h3 style="margin:0"><span style="flex:1">Bạn vừa mở khóa Kho âm thanh<small class="mute" style="display:block;font-weight:400;margin-top:3px">Quà cho 15 ngày dùng loa liên tục: tự chọn tiếng khi gọi và khi tạm biệt</small></span></h3><div class="row" style="margin-top:12px"><button class="btn" onclick="labSeen(1)">Xem ngay</button><button class="btn ghost" onclick="labSeen(0)">Để sau</button></div></div>
   <div class="card hidden" id="keyBar"><h3 style="margin:0"><span style="flex:1"><span id="keyBarT"></span><small class="mute" id="keyBarS" style="display:block;font-weight:400;margin-top:3px"></small></span><button class="btn sm" onclick="keySheet()">Nhập key</button></h3></div>
   <div class="card" id="upCard"><h3><span style="flex:1">Sắp tới</span><button class="btn sm ghost" onclick="go('cal')">Mở lịch</button></h3><div id="upL"></div></div>
 
@@ -1593,6 +1594,8 @@ function dvKind(k){return DVK.filter(function(x){return x[0]===k})[0]||DVK[DVK.l
 function dvIcon(k){var x=dvKind(k);return'<span class="ic" style="background:'+x[2]+'"><svg viewBox="0 0 24 24"><path d="'+x[3]+'"/></svg></span>'}
 var DVP='<svg viewBox="0 0 24 24"><path d="M12 3.500v8M6.800 7a7.500 7.500 0 1 0 10.400 0"/></svg>',DVC=[['#ff0000','Đỏ'],['#ff6400','Cam'],['#ffc800','Vàng'],['#00ff28','Xanh lá'],['#00ffc8','Xanh ngọc'],['#0028ff','Xanh dương'],['#9600ff','Tím'],['#ff3c96','Hồng']],DVW=[[2700,'#ffc98a','Trắng ấm'],[4000,'#ffe9d2','Trắng tự nhiên'],[6500,'#eaf3ff','Trắng lạnh']];
 /* ---------- key của loa ---------- */
+function labBar(){if(S.labNew&&CFG.uiLab&&!lab()){CFG.uiLab='true';sdOpts()}$('labBar').classList.toggle('hidden',!S.labNew)}
+function labSeen(open){S.labNew=false;labBar();api('labseen',{});if(open)go('set','grp-lib')}
 function keyBar(){var k=S.key||'',show=k==='off'||k==='trial';$('keyBar').classList.toggle('hidden',!show);if(!show)return;
   $('keyBarT').textContent=k==='trial'?'Dùng thử còn '+S.keyLeft+' ngày':'Đang dùng phần cơ bản';$('keyBarS').textContent=k==='trial'?'Đang mở đủ mọi tính năng':'Nhập key để mở đủ tính năng'}
 function keySheet(why){shOpen('<h3 style="margin:0 0 8px">Key của loa</h3>'+(why?'<p style="margin:0 0 10px">'+esc(why)+'</p>':'')+'<div id="keyS"><div class="empty">Đang xem…</div></div><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');keyLoad('keyS')}
@@ -2554,7 +2557,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('ytSt').textContent=j.ytInfo||'';$('airSt').textContent=j.airInfo||'';$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
-  document.querySelectorAll('.chu').forEach(function(e){e.classList.toggle('hidden',!S.owner)});keyBar();$('dvSum').textContent=S.devs?S.devs+' thiết bị đang chung WiFi với loa':'Xem các thiết bị đang chung WiFi với loa';musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
+  document.querySelectorAll('.chu').forEach(function(e){e.classList.toggle('hidden',!S.owner)});keyBar();labBar();$('dvSum').textContent=S.devs?S.devs+' thiết bị đang chung WiFi với loa':'Xem các thiết bị đang chung WiFi với loa';musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
   .catch(function(){if(++failCount>1){$('conn').className='dot off';$('sub').textContent='Mất kết nối với loa — đang thử lại…'}})}
 fetch('/api/config').then(function(r){return r.json()}).then(fill);
 st();setInterval(st,1500);setInterval(function(){if(pageOn('p-log')&&$('autoLog').checked)log()},3000);
