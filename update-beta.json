@@ -1,9 +1,9 @@
 {
- "versionCode": 54,
- "versionName": "2.23",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/cb9da567d6ba80900f589b7da9a73d5bda43864a/XLUC-R1-2.23.apk",
- "sha256": "f994a48169f019ba7988ada3d05bc22491f8f4f9725c0238da74f59ba8d98618",
+ "versionCode": 55,
+ "versionName": "2.23.1",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/a1388f703b92d70c54d8afb016ab9061316cb72c/XLUC-R1-2.23.1.apk",
+ "sha256": "a6ea4a5669e3805eec0ee2c7f75ac6d81dbe3f6999df05323678d5b727907542",
  "size": 10242304,
- "notes": "Bật tắt, chỉnh sáng, đổi màu đèn và ổ cắm trong nhà ngay từ loa: trên trang Thiết bị trong nhà hoặc bằng giọng nói. Hỗ trợ Yeelight, WiZ, LIFX, Kasa, Tasmota, Shelly, WLED, Magic Home, Tuya / Smart Life (cần khóa)",
- "source": "7068ba7a4f50b264251c65417df63826bdd18527"
+ "notes": "Sửa lỗi app tự khởi động lại sau khi cắm điện, nhạc phát tiếp sau mất điện, DLNA mở được bài có tên tiếng Việt và báo rõ hỏng ở đâu",
+ "source": "c1dea77a942d8834291272627e2c01e342f51d41"
 }
