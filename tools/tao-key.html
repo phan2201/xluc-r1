@@ -3,15 +3,19 @@
 *{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;background:var(--b);color:var(--f);max-width:640px;margin:0 auto;padding:20px 16px 60px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 10px}section{background:var(--c);border:1px solid var(--l);border-radius:16px;padding:16px;margin:16px 0}label{display:block;font-size:14px;color:var(--m);margin:12px 0 4px}
 input,select,textarea{width:100%;font:inherit;padding:11px;border:1px solid var(--l);border-radius:10px;background:var(--b);color:var(--f)}textarea{font-family:ui-monospace,monospace;font-size:14px}button{font:inherit;font-weight:600;padding:11px 16px;border:0;border-radius:10px;background:var(--a);color:#fff;cursor:pointer;margin:10px 8px 0 0}button.g{background:transparent;color:var(--f);border:1px solid var(--l)}
 .m{color:var(--m);font-size:14px}.w{color:#c0392b;font-weight:600}.h{display:none}table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 4px;border-top:1px solid var(--l);overflow-wrap:anywhere}</style></head><body>
-<h1>Tạo key XLUC R1</h1><p class="m">Chạy hoàn toàn trên máy bạn, không gửi gì đi đâu. Khóa bí mật nằm trong file bạn cất giữ.</p>
+<p id="bk" class="h" style="margin:0 0 10px"><a href="/" style="color:var(--a);text-decoration:none;font-weight:600">‹ Về trang của loa</a></p>
+<h1 id="h1">Tạo key XLUC R1</h1><p class="m" id="sub">Chạy hoàn toàn trên máy bạn, không gửi gì đi đâu. Khóa bí mật nằm trong file bạn cất giữ.</p>
 <section id="s1"><h2>1. Khóa của bạn</h2><p class="m" id="kt">Lần đầu thì bấm “Tạo khóa mới” rồi cất kỹ file tải về. Những lần sau mở lại đúng file đó.</p>
 <button id="bn" onclick="mk()">Tạo khóa mới</button><button class="g" onclick="$('ff').click()">Mở file khóa</button><input type="file" id="ff" class="h" accept=".json,application/json,text/plain">
+<div id="rm" class="h"><button class="g" id="rb" onclick="rem()">Nhớ khóa trên máy này</button><p class="m" id="rt">Nhớ rồi thì lần sau vào là tạo key được ngay. Chỉ nên bật trên điện thoại riêng của bạn.</p></div>
 <div id="pv" class="h"><label>Khóa công khai (gửi dòng này để gắn vào app)</label><textarea id="pb" rows="3" readonly></textarea><button onclick="cp('pb')">Chép khóa công khai</button><button class="g" onclick="dl()">Tải lại file khóa</button><p class="w">Đừng gửi file khóa cho ai. Mất file là không tạo thêm key được, lộ file là người khác tự tạo được key.</p></div></section>
 <section id="s2" class="h"><h2>2. Tạo key cho một loa</h2><label>Mã máy (người dùng gửi)</label><input id="cd" placeholder="R1-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"><label>Tên người dùng (để bạn nhớ, không nằm trong key)</label><input id="nm" autocomplete="off">
 <label>Thời hạn</label><select id="ex"><option value="0">Dùng mãi</option><option value="365">1 năm</option><option value="30">30 ngày</option></select><button onclick="gen()">Tạo key</button>
 <div id="ov" class="h"><label>Gửi nguyên đoạn này cho người dùng</label><textarea id="ot" rows="6" readonly></textarea><button onclick="cp('ot')">Chép</button></div></section>
-<section id="s3" class="h"><h2>Đã tạo</h2><table id="tb"></table><button class="g" onclick="csv()">Tải danh sách</button><p class="m">Danh sách chỉ lưu trong trình duyệt này.</p></section>
+<section id="s4" class="h"><h2>Các loa dùng app</h2><p id="ds" class="m"></p><div id="dp" class="h"><label>Mật khẩu xem (bạn đặt trong Google Sheet)</label><input id="pw" type="password" autocomplete="off"><button onclick="devs(1)">Xem</button></div><table id="dt"></table><button class="g h" id="dr" onclick="devs(1)">Tải lại</button></section>
+<section id="s3" class="h"><h2>Key đã tạo</h2><table id="tb"></table><button class="g" onclick="csv()">Tải danh sách</button><p class="m">Danh sách chỉ lưu trong trình duyệt này.</p></section>
 <script>
+/*XLUC*/
 /*KEY-BEGIN*/
 var P=0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn,N=0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n,GX=0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n,GY=0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n;
 var B32='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -40,16 +44,30 @@ function norm(c){c=c.toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/^R1/,'').re
 function makeKey(d,code,days,now){var e=days?Math.floor((now-1577836800000)/864e5)+days:0;return b32([1,e>>8&255,e&255].concat(sign(d,'XLUC-R1|'+code+'|1|'+e))).replace(/(.{6})(?!$)/g,'$1-')}
 /*KEY-END*/
 function $(i){return document.getElementById(i)}
-var D=null,H=[];try{H=JSON.parse(localStorage.getItem('xluc-keys')||'[]')}catch(e){}
-function use(d){D=d;$('pb').value=pubOf(d);$('pv').className='';$('s2').className='';$('bn').className='h';$('kt').textContent='Đã mở khóa. Có thể tạo key.';list()}
+var D=null,H=[],X=window.XLUC||null;function lget(k){try{return localStorage.getItem(k)||''}catch(e){return''}}function lset(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}try{H=JSON.parse(localStorage.getItem('xluc-keys')||'[]')}catch(e){}
+function use(d){D=d;$('pb').value=pubOf(d);if(X){$('rm').className='';remT()}else $('pv').className='';$('s2').className='';$('bn').className='h';$('kt').textContent='Đã mở khóa. Có thể tạo key.';list()}
 function mk(){var a=new Uint8Array(40);crypto.getRandomValues(a);var d=md(big(Array.from(a)),N-1n)+1n;use(d);dl()}
 function save(n,t,y){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:y}));a.download=n;document.body.appendChild(a);a.click();a.remove()}
 function dl(){save('XLUC-R1-khoa-tao-key.json',JSON.stringify({ghichu:'KHÓA BÍ MẬT để tạo key XLUC R1. Không gửi cho ai.',d:hx(by(D)),pub:pubOf(D)},null,1),'application/json')}
-$('ff').onchange=function(){var f=this.files[0];this.value='';if(!f)return;f.text().then(function(t){try{var o=JSON.parse(t),d=BigInt('0x'+o.d);if(d<=0n||d>=N||pubOf(d)!==o.pub)throw 0;use(d)}catch(e){alert('File này không phải file khóa, hoặc đã hỏng.')}})};
+$('ff').onchange=function(){var f=this.files[0];this.value='';if(!f)return;f.text().then(function(t){try{var o=JSON.parse(t),d=BigInt('0x'+o.d);if(d<=0n||d>=N||pubOf(d)!==o.pub)throw 0;if(X&&o.pub!==X.pub){alert('File này là khóa khác, không khớp với app. Hãy chọn đúng file khóa đã dùng khi gắn vào app.');return}use(d)}catch(e){alert('File này không phải file khóa, hoặc đã hỏng.')}})};
 function gen(){var c=norm($('cd').value);if(!c){alert('Mã máy chưa đúng. Mã có dạng R1-XXXX-XXXX.');return}$('cd').value=c;var n=+$('ex').value,k=makeKey(D,c,n,Date.now());$('ot').value='Key XLUC R1 cho loa '+c+(n?' ('+(n===365?'1 năm':n+' ngày')+')':'')+'\nDán vào trang của loa: Cài đặt → Key của loa.\nKEY: '+k;$('ov').className='';
-  H.unshift({t:Date.now(),c:c,n:$('nm').value.trim(),e:n,k:k});try{localStorage.setItem('xluc-keys',JSON.stringify(H))}catch(e){}$('nm').value='';list()}
+  H.unshift({t:Date.now(),c:c,n:$('nm').value.trim(),e:n,k:k});try{localStorage.setItem('xluc-keys',JSON.stringify(H))}catch(e){}if(X&&X.url&&lget('xluc-pw'))ask({w:lget('xluc-pw'),add:{c:c,n:H[0].n,e:n}}).then(function(){devs(0)}).catch(function(){});$('nm').value='';list()}
 function list(){$('s3').className=H.length?'':'h';$('tb').textContent='';H.slice(0,200).forEach(function(x){var r=$('tb').insertRow();[new Date(x.t).toLocaleDateString('vi'),x.c,x.n||'',x.e?x.e+' ngày':'mãi'].forEach(function(y){r.insertCell().textContent=y})})}
 function csv(){save('danh-sach-key.csv','\ufeffNgày,Mã máy,Tên,Hạn (ngày; 0 = mãi),Key\n'+H.map(function(x){return[new Date(x.t).toISOString().slice(0,10),x.c,'"'+(x.n||'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',x.e,x.k].join(',')}).join('\n'),'text/csv')}
 function cp(i){var e=$(i);e.select();if(navigator.clipboard&&isSecureContext)navigator.clipboard.writeText(e.value);else document.execCommand('copy')}
+/* ---- bảng của chủ app, mở từ loa của chủ (/chu) ---- */
+function remT(){var on=!!lget('xluc-d');$('rb').textContent=on?'Quên khóa trên máy này':'Nhớ khóa trên máy này'}
+function rem(){lset('xluc-d',lget('xluc-d')?'':hx(by(D)));remT()}
+function ask(o){return fetch(X.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(r){return r.json()})}
+function ago(t){var h=(Date.now()-t)/36e5;return h<1?'vừa xong':h<24?Math.floor(h)+' giờ trước':Math.floor(h/24)+' ngày trước'}
+function devs(sayErr){if(sayErr&&$('pw').value)lset('xluc-pw',$('pw').value.trim());var w=lget('xluc-pw');if(!X.url){$('ds').textContent='Chưa nối nơi nhận thông tin, nên mới chỉ có danh sách key đã tạo ở dưới.';return}
+  if(!w){$('dp').className='';$('ds').textContent='Mỗi loa báo về một lần một ngày. Nhập mật khẩu để xem.';return}
+  $('ds').textContent='Đang tải…';ask({w:w}).then(function(j){if(!j.ok){lset('xluc-pw','');$('dp').className='';$('ds').textContent='Mật khẩu không đúng.';return}$('dp').className='h';$('dr').className='g';draw(j.list||[])}).catch(function(){$('ds').textContent='Không tải được danh sách. Kiểm tra Internet của điện thoại rồi bấm Tải lại.';$('dr').className='g'})}
+function draw(L){var N0={},now=Date.now(),K={trial:'dùng thử',on:'có key',off:'phần cơ bản',owner:'loa của bạn'};H.forEach(function(x){if(x.n&&!N0[x.c])N0[x.c]=x.n});L.sort(function(a,b){return b.l-a.l});
+  var on=L.filter(function(x){return x.l&&now-x.l<1296e5}).length;$('ds').textContent=on+' loa đang dùng, '+L.filter(function(x){return x.l}).length+' loa từng dùng. “Đang dùng” là có báo về trong 36 giờ qua.';$('dt').textContent='';
+  L.forEach(function(x){var r=$('dt').insertRow(),a=r.insertCell(),b=r.insertCell(),n=x.n||N0[x.c]||'';var t=document.createElement('b');t.textContent=n||x.c;a.appendChild(t);var s=document.createElement('div');s.className='m';s.textContent=(n?x.c+' · ':'')+(x.v?'bản '+x.v+' · ':'')+(K[x.k]||'chưa báo về');a.appendChild(s);
+    b.style.textAlign='right';b.textContent=!x.l?'chưa thấy':now-x.l<1296e5?'Đang dùng':ago(x.l);if(x.l&&now-x.l<1296e5)b.style.color='#1f9d55'})}
+if(X){$('bk').className='';$('bn').className='h';$('h1').textContent='Bảng của chủ app';document.title='Bảng của chủ app';$('sub').textContent='Chỉ hiện trên loa của bạn. File khóa chỉ được đọc trong trình duyệt này, không gửi sang loa.';$('kt').textContent='Mở file khóa đã cất để tạo key.';$('s4').className='';
+  if(lget('xluc-d'))try{var d0=BigInt('0x'+lget('xluc-d'));if(pubOf(d0)===X.pub)use(d0);else lset('xluc-d','')}catch(e){lset('xluc-d','')}devs(0)}
 list();
 </script></body></html>

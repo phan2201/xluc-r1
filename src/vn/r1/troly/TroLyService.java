@@ -1174,10 +1174,12 @@ public class TroLyService extends Service {
     }
 
     private boolean wasOn;
+    private final Report report = new Report();
     /** Mỗi phút: tính thời gian dùng thử, hết hạn thì thu về phần cơ bản, nhắc nhẹ lúc loa rảnh ban ngày. */
     private void keyTick() {
         if (key.dormant()) return;
         key.ran(60000);
+        report.tick(cfg.b("keyReport"), key.code(), updater.currentName(), key.owner() ? "owner" : key.trial() ? "trial" : key.on() ? "on" : "off");
         boolean on = key.on();
         if (on != wasOn) { wasOn = on; if (!on) { L.i("Key: hết thời gian dùng thử, còn phần cơ bản"); sleep.stop(3); bgm.stop(); } onConfigChanged(); }
         String m = key.remind();
@@ -2027,7 +2029,7 @@ public class TroLyService extends Service {
                 .put("timers", timers.json(System.currentTimeMillis(), tz()))
                 .put("ringing", ringing)
                 .put("errors", L.errorCount())
-                .put("devs", devices.count()).put("key", key.dormant() ? "" : key.trial() ? "trial" : key.on() ? "on" : "off").put("keyLeft", key.daysLeft())
+                .put("devs", devices.count()).put("key", key.dormant() ? "" : key.trial() ? "trial" : key.on() ? "on" : "off").put("keyLeft", key.daysLeft()).put("owner", key.owner())
                 .put("ap", Net.hotspot).put("apNote", hotspot.note)
                 .put("airInfo", air == null ? "Đang tắt" : air.info()).put("cast", player.casting())
                 .put("dlna", dlna != null && dlna.running())

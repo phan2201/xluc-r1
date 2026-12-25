@@ -25,11 +25,26 @@ public final class Relay {
     /** PASS: chuyển nguyên. TRANSMUX: M4A chia đoạn -> AAC ADTS. AUTO: xem phần đầu file rồi chọn. */
     static final int PASS = 0, TRANSMUX = 1, AUTO = 2;
 
-    static final class Entry {
-        final String url, type; final Map<String, String> headers; final int mode;
-        volatile Boolean fragmented;
-        Entry(String url, Map<String, String> headers, String type, int mode) { this.url = url; this.headers = headers; this.type = type; this.mode = mode; }
+    /** Đường dẫn tải + header đi kèm. */
+    static final class Link {
+        final String url; final Map<String, String> headers;
+        Link(String url, Map<String, String> headers) { this.url = url; this.headers = headers; }
     }
+    /** Xin lại đường dẫn mới cho đúng bài đó. */
+    interface Renew { Link again() throws Exception; }
+
+    static final class Entry {
+        final String type; final int mode; final Renew renew;
+        volatile Link link;
+        volatile Boolean fragmented;
+        volatile long total = -1;        // dung lượng bài; đường dẫn mới phải trỏ tới đúng file này mới nối tiếp được
+        volatile int fails = 0;          // số lần xin lại hỏng liên tiếp
+        volatile boolean refused = false;
+        Entry(Link link, String type, int mode, Renew renew) { this.link = link; this.type = type; this.mode = mode; this.renew = renew; }
+    }
+
+    /** Mỗi lượt đọc xin lại tối đa ROUND đường dẫn; hỏng liên tiếp MAX lần thì thôi hẳn (hỏi dồn dập dễ bị chặn cả mạng). */
+    static final int ROUND = 4, MAX = 8;
 
     private static final Map<String, Entry> MAP = new LinkedHashMap<String, Entry>(16, 0.75f, true) {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Relay.Entry> e) { return size() > 30; }
@@ -53,13 +68,17 @@ public final class Relay {
     }
 
     public static String register(String url, Map<String, String> headers, String ext, int mode) {
+        return register(new Link(url, headers), ext, mode, null);
+    }
+
+    static String register(Link link, String ext, int mode, Renew renew) {
         byte[] b = new byte[8];
         RND.nextBytes(b);
         StringBuilder t = new StringBuilder();
         for (byte x : b) t.append(String.format("%02x", x & 0xff));
         String type = "m4a".equals(ext) ? "audio/mp4" : "webm".equals(ext) ? "audio/webm" : "mp3".equals(ext) ? "audio/mpeg"
                 : "aac".equals(ext) ? "audio/aac" : "application/octet-stream";
-        synchronized (MAP) { MAP.put(t.toString(), new Entry(url, headers, type, mode)); }
+        synchronized (MAP) { MAP.put(t.toString(), new Entry(link, type, mode, renew)); }
         return "http://127.0.0.1:" + WebServer.port + "/relay/" + t + "." + ext;
     }
 
@@ -78,9 +97,70 @@ public final class Relay {
         try { return i < 0 ? -1 : Long.parseLong(contentRange.substring(i + 1).trim()); } catch (NumberFormatException e) { return -1; }
     }
 
+    /** YouTube hay cho tải đoạn đầu rồi từ chối phần còn lại của đường dẫn đó; đường dẫn cũ quá vài giờ cũng hết hạn. */
+    static boolean isRefusal(int code) { return code == 403 || code == 404 || code == 410; }
+
+    /** Bài vừa hỏng vì nguồn từ chối (đã xin lại mà không được)? */
+    static boolean refused(String local) {
+        Matcher m = Pattern.compile("/relay/([0-9a-f]+)\\.").matcher(local == null ? "" : local);
+        if (!m.find()) return false;
+        synchronized (MAP) { Entry e = MAP.get(m.group(1)); return e != null && e.refused; }
+    }
+
+    /** Link nội bộ đã bị bỏ khỏi bộ nhớ (chỉ giữ 30 bài gần nhất)? Phát lại bài cũ thì phải lấy link mới. */
+    static boolean gone(String local) {
+        Matcher m = Pattern.compile("^http://127\\.0\\.0\\.1:\\d+/relay/([0-9a-f]+)\\.").matcher(local == null ? "" : local);
+        if (!m.find()) return false;
+        synchronized (MAP) { return !MAP.containsKey(m.group(1)); }
+    }
+
+    /** Tải một đoạn; bị từ chối thì xin đường dẫn khác của cùng bài rồi tải tiếp đúng đoạn đó. */
     private static Response fetch(Entry e, long from, long to) throws IOException {
-        Request.Builder rb = new Request.Builder().url(e.url).header("Range", "bytes=" + from + "-" + to);
-        for (Map.Entry<String, String> h : e.headers.entrySet()) rb.header(h.getKey(), h.getValue());
+        Link used = e.link;
+        Response r = once(used, from, to);
+        if (!isRefusal(r.code())) { if (r.code() == 206 && e.total < 0) e.total = totalOf(r.header("Content-Range")); return r; }
+        if (e.renew == null) return r;
+        synchronized (e) {
+            if (e.link != used) {                                 // luồng khác vừa đổi xong
+                Response n = once(e.link, from, to);
+                if (!isRefusal(n.code())) { r.close(); return n; }
+                n.close();
+            }
+            if (e.fails < MAX) L.i("Nguồn nhạc từ chối (" + r.code() + ") ở " + mb(from) + "/" + mb(e.total) + " MB: xin đường dẫn khác" + hint(used.url));
+            for (int i = 0; i < ROUND && e.fails < MAX; i++) {
+                Link l;
+                try { l = e.renew.again(); }
+                catch (Exception x) { e.fails += 2; L.i("Không xin được đường dẫn mới: " + x.getMessage()); break; }
+                Response n = once(l, from, to);
+                long t = n.code() == 206 ? totalOf(n.header("Content-Range")) : -1;
+                if (n.code() == 206 && (e.total < 0 || t == e.total)) {
+                    L.i("Đã đổi đường dẫn (lần " + (i + 1) + "), phát tiếp" + hint(l.url));
+                    e.link = l; e.total = t; e.fails = 0; e.refused = false;
+                    r.close();
+                    return n;
+                }
+                n.close();
+                e.fails++;
+            }
+            if (!e.refused) L.i("Nguồn nhạc vẫn từ chối sau " + e.fails + " lần xin lại");
+            e.refused = true;
+        }
+        return r;
+    }
+
+    private static String mb(long n) { return n < 0 ? "?" : String.format(java.util.Locale.US, "%.1f", n / 1048576.0); }
+
+    /** Vài tham số giúp tìm lỗi (không có địa chỉ mạng hay chữ ký). */
+    static String hint(String url) {
+        StringBuilder s = new StringBuilder();
+        Matcher m = Pattern.compile("[?&](c|itag|siu)=([A-Za-z0-9_]{1,24})(?=&|$)").matcher(url);
+        while (m.find()) s.append(s.length() == 0 ? " [" : " ").append(m.group(1)).append('=').append(m.group(2));
+        return s.length() == 0 ? "" : s.append(']').toString();
+    }
+
+    private static Response once(Link l, long from, long to) throws IOException {
+        Request.Builder rb = new Request.Builder().url(l.url).header("Range", "bytes=" + from + "-" + to);
+        for (Map.Entry<String, String> h : l.headers.entrySet()) rb.header(h.getKey(), h.getValue());
         IOException last = null;
         for (int i = 0; i < 2; i++) {                            // thử lại một lần nếu rớt mạng
             try { return client().newCall(rb.build()).execute(); } catch (IOException ex) { last = ex; }
@@ -116,7 +196,7 @@ public final class Relay {
         }
         try {
             if (r.code() != 206 && r.code() != 200) {
-                L.i("Nguồn nhạc trả về " + r.code());
+                if (!e.refused) L.i("Nguồn nhạc trả về " + r.code());
                 WebServer.write(out, 502, "text/plain", ("Nguon tra ve " + r.code()).getBytes("UTF-8"));
                 return;
             }
@@ -140,7 +220,7 @@ public final class Relay {
                 while (pos <= end) {                              // các đoạn tiếp theo
                     Response n = fetch(e, pos, Math.min(pos + CHUNK - 1, end));
                     try {
-                        if (n.code() != 206) { L.i("Nguồn nhạc dừng giữa chừng (" + n.code() + ")"); break; }
+                        if (n.code() != 206) { if (!e.refused) L.i("Nguồn nhạc dừng giữa chừng (" + n.code() + ")"); break; }
                         long next = copy(n, out, pos);
                         if (next == pos) break;
                         pos = next;

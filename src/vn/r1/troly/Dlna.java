@@ -351,7 +351,7 @@ public final class Dlna {
         StringBuilder b = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<root xmlns=\"urn:schemas-upnp-org:device-1-0\" "
                 + "xmlns:dlna=\"urn:schemas-dlna-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><device>"
                 + "<deviceType>" + DEVICE + "</deviceType><friendlyName>" + esc(name) + "</friendlyName>"
-                + "<manufacturer>XLUC</manufacturer><manufacturerURL>https://github.com/phan2201/xluc-r1</manufacturerURL>"
+                + "<manufacturer>XLUC</manufacturer>"
                 + "<modelDescription>Loa Phicomm R1 chạy XLUC R1</modelDescription><modelName>XLUC R1</modelName><modelNumber>2</modelNumber>"
                 + "<presentationURL>/</presentationURL><UDN>uuid:" + uuid + "</UDN><dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC><serviceList>");
         for (String[] s : new String[][]{{AVT, "AVTransport"}, {RC, "RenderingControl"}, {CM, "ConnectionManager"}}) {

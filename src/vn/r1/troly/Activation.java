@@ -20,6 +20,8 @@ import org.json.JSONObject;
 final class Activation {
     /** Khóa công khai P-256 của người phát hành (x rồi y, 64 byte viết hex); lấy trong tools/tao-key.html. */
     static final String PUB = "d0c721bd3fbcf9b6509c78bca80c4f3f87c37c5ef075faf3f71ef93b4c18d506ca384d386a4f37975d6c9e80e9373811257569d63c0ae6f1dad8b20b73d28880";
+    /** Loa của chủ app: không cần key, có thêm bảng tạo key (/chu) và đường dẫn GitHub. */
+    static final String OWNER = "R1-9VCR-30J8";
     static final long TRIAL = 7 * 86400000L;                           // tính theo thời gian loa chạy, vì đồng hồ R1 hay sai lúc vừa cắm điện
     static final int SONGS = 5, ALARMS = 1;                            // phần cơ bản: số bài mỗi ngày, số báo thức / nhắc việc
     /** Cách liên hệ người phát hành, hiện trên trang nhập key. */
@@ -67,13 +69,13 @@ final class Activation {
     }
     /** Cộng thời gian chạy; ghi lại mỗi 10 phút. */
     void ran(long ms) { if (pub.isEmpty()) return; long b = run; if (run < 400 * 86400000L) run += ms; if (b / 600000 != run / 600000 || b < TRIAL != run < TRIAL) keep(); }
-    boolean trial() { return !pub.isEmpty() && !keyed() && run < TRIAL; }
+    boolean trial() { return !pub.isEmpty() && !owner() && !keyed() && run < TRIAL; }
     int daysLeft() { return trial() ? (int) ((TRIAL - run + 86399999) / 86400000) : 0; }
     private boolean keyed() { return valid && !expired(exp, System.currentTimeMillis()); }
 
     /** Câu nhắc cần đọc lúc này (mỗi mốc một lần), null nếu không có. */
     String remind() {
-        if (pub.isEmpty() || keyed()) return null;
+        if (pub.isEmpty() || owner() || keyed()) return null;
         int d = daysLeft();
         if (valid) return sp.getInt("said", 99) == -1 ? null : "Key của loa đã hết hạn. Loa vẫn dùng được phần cơ bản.";
         return d > 2 || sp.getInt("said", 99) <= d ? null : d > 0 ? "Loa còn " + d + " ngày dùng thử đủ tính năng. Muốn dùng tiếp thì nhập key trên trang của loa."
@@ -81,9 +83,10 @@ final class Activation {
     }
     void reminded() { sp.edit().putInt("said", valid ? -1 : daysLeft()).commit(); }
 
+    boolean owner() { return !pub.isEmpty() && OWNER.equals(code); }
     boolean dormant() { return pub.isEmpty(); }
     /** Mở đủ tính năng không. */
-    boolean on() { return pub.isEmpty() || keyed() || run < TRIAL; }
+    boolean on() { return pub.isEmpty() || owner() || keyed() || run < TRIAL; }
     static boolean expired(int exp, long now) { return exp > 0 && now > DAY0 + (exp + 1) * 86400000L; }      // đồng hồ loa chưa chỉnh (20/01) thì coi như còn hạn
 
     // ------------------------------------------------------------------ mã máy
@@ -176,7 +179,7 @@ final class Activation {
     JSONObject json() throws Exception {
         boolean late = valid && expired(exp, System.currentTimeMillis());
         return new JSONObject().put("ok", true).put("used", !dormant()).put("on", on()).put("valid", valid && !late).put("code", dormant() ? "" : code())
-                .put("until", valid && exp > 0 ? DAY0 + exp * 86400000L : 0).put("late", late).put("trial", trial()).put("left", daysLeft()).put("songs", on() ? -1 : songsLeft()).put("max", SONGS).put("contact", CONTACT);
+                .put("until", valid && exp > 0 ? DAY0 + exp * 86400000L : 0).put("late", late).put("trial", trial()).put("left", daysLeft()).put("songs", on() ? -1 : songsLeft()).put("max", SONGS).put("contact", CONTACT).put("owner", owner()).put("report", !Report.URL.isEmpty());
     }
 
     // ------------------------------------------------------------------ phần cần key

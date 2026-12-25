@@ -24,6 +24,7 @@ public final class Music {
         volatile boolean cast = false;       // điện thoại truyền tới (DLNA): hết bài thì dừng, điện thoại tự gửi bài kế
         volatile boolean phone = false;      // danh sách do app YouTube gửi: phát đúng thứ tự, không theo ngẫu nhiên / lặp của loa
         volatile long startMs = 0;           // phát từ chỗ này (một lần)
+        volatile boolean swapped = false;    // YouTube từ chối, đang dùng bản trên NhacCuaTui
         public volatile int dur = 0;         // giây, 0 = không rõ
         Item(String title, String q, String url) { this.title = title; this.q = q; this.url = url; }
         Item meta(String artist, String thumb, int dur) {
@@ -206,18 +207,62 @@ public final class Music {
 
     /** Lấy link phát cho một bài trong danh sách (khi tới lượt). */
     public String resolveOne(Item it) throws Exception {
-        if (it.url != null) return it.url;
+        if (it.url != null && !Relay.gone(it.url)) return it.url;
         if (it.q.startsWith("yt:")) {
-            YouTubeSource.Audio a = yt().audio(it.q.substring(3));
+            final String id = it.q.substring(3);
+            YouTubeSource.Audio a = yt().audio(id);
             if (it.title == null || it.title.equals("YouTube")) it.title = a.title;
             if (it.thumb.isEmpty()) it.thumb = ytThumb(it.q.substring(3));
             // M4A của YouTube là MP4 chia đoạn: Android 5.1 không phát được -> đổi sang AAC ADTS khi chuyển tiếp
-            if ("m4a".equals(a.ext) && !fmp4Ok) return Relay.register(a.url, a.headers, "aac", Relay.TRANSMUX);
-            return Relay.register(a.url, a.headers, a.ext);
+            Relay.Renew again = new Relay.Renew() { @Override public Relay.Link again() throws Exception {
+                YouTubeSource.Audio b = yt().audio(id);
+                return new Relay.Link(b.url, b.headers);
+            } };
+            boolean conv = "m4a".equals(a.ext) && !fmp4Ok;
+            return Relay.register(new Relay.Link(a.url, a.headers), conv ? "aac" : a.ext, conv ? Relay.TRANSMUX : Relay.PASS, again);
         }
         if (it.q.startsWith("nct:")) return nct.stream(it.q.substring(4));
         if (it.q.startsWith("piped:")) return pipedStream(it.q.substring(6))[0];
         return resolve(it.q).get(0).url;
+    }
+
+    /** YouTube nhất quyết từ chối: tìm đúng bài đó trên NhacCuaTui. null = không có bản nào chắc chắn khớp. */
+    String instead(Item it) {
+        if (!it.q.startsWith("yt:") || it.swapped || it.title == null) return null;
+        try {
+            for (Item o : nct.search(songQuery(it.title))) {
+                if (!sameSong(it.title, it.artist, o.title, o.artist)) continue;
+                String u;
+                try { u = nct.stream(o.q.substring(4)); } catch (Exception vip) { continue; }
+                it.swapped = true;
+                L.i("Chuyển sang bản trên NhacCuaTui: " + o.title + " - " + o.artist);
+                return u;
+            }
+        } catch (Exception e) { L.i("Tìm bản thay thế lỗi: " + e.getMessage()); }
+        return null;
+    }
+
+    /** Tên video YouTube -> chữ để tìm bài: bỏ ngoặc, số chương trình, "official mv"... */
+    static String songQuery(String title) {
+        return title.replaceAll("\\([^)]*\\)|\\[[^\\]]*\\]|【[^】]*】", " ")
+                .replaceAll("(?iu)\\b(pbn|paris by night|asia)\\s*\\d+\\b", " ")
+                .replaceAll("(?iu)\\b(official|music video|lyrics?|video|audio|mv|4k|hd|karaoke|live)\\b", " ")
+                .replaceAll("[|/\"“”#•–—:-]+", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    /** Cùng bài và cùng ca sĩ (có dấu, không phân biệt hoa thường): thà bỏ qua còn hơn phát nhầm bài. */
+    static boolean sameSong(String ytTitle, String channel, String name, String artist) {
+        String t = " " + words(ytTitle) + " ", all = t + words(channel) + " ", n = words(name.replaceAll("\\([^)]*\\)", " "));
+        if (n.isEmpty() || !t.contains(" " + n + " ")) return false;
+        for (String a : artist.split("(?iu),|&|;|\\bft\\.?|\\bfeat\\.?")) {
+            String w = words(a);
+            if (!w.isEmpty() && all.contains(" " + w + " ")) return !w.equals(n);
+        }
+        return false;
+    }
+
+    private static String words(String s) {
+        return java.text.Normalizer.normalize(s == null ? "" : s, java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
 
     private List<Item> viaServer(String server, String input) throws Exception {

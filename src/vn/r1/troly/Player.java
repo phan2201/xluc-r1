@@ -108,10 +108,27 @@ public final class Player {
                 if (token != gen) return;
                 L.i("Lỗi phát nhạc " + msg + ": " + title);
                 playing = false;
-                advance(false);
+                Music.Item it = own();
+                if (it != null && it.q.startsWith("yt:") && !it.swapped && Relay.refused(it.url)) swap(it);
+                else advance(false);
             }
         }
     };
+
+    /** YouTube từ chối bài này: phát bản trên NhacCuaTui nếu có đúng bài, không thì sang bài kế. */
+    private void swap(final Music.Item it) {
+        final int myGen = gen;
+        new Thread(new Runnable() { @Override public void run() {
+            String u = null;
+            try { u = music.instead(it); } catch (Throwable e) { L.e("Tìm bản thay thế", e); }
+            synchronized (Player.this) {
+                if (myGen != gen) return;
+                if (u == null) { it.url = null; L.i("YouTube không cho tải bài này, sang bài kế: " + it.title); advance(false); return; }
+                it.url = u;
+                start(it);
+            }
+        } }, "music-swap").start();
+    }
 
     /** Tìm và phát (chặn tới khi có link bài đầu). Trả về tên bài. */
     public String playInput(String input) throws Exception {
@@ -221,6 +238,9 @@ public final class Player {
                     synchronized (Player.this) { if (myGen == gen) start(it); }
                 } catch (Throwable e) {
                     L.e("Không lấy được bài: " + it.title, e);
+                    String u = null;
+                    try { u = music.instead(it); } catch (Throwable x) { L.e("Tìm bản thay thế", x); }
+                    if (u != null) synchronized (Player.this) { if (myGen == gen) { it.url = u; start(it); } return; }
                     synchronized (Player.this) { if (myGen == gen) advance(false); }
                 }
             }

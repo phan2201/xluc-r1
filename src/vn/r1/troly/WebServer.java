@@ -304,6 +304,8 @@ public final class WebServer {
             if (method.equals("OPTIONS")) { write(out, 204, "text/plain", new byte[0]); }
             else if (path.equals("/") || path.equals("/index.html")) {
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
+            } else if (path.equals("/chu") && svc.key.owner()) {   // bảng của chủ app: tạo key, xem các loa đang dùng
+                write(out, 200, "text/html; charset=utf-8", Ui.KEYTOOL.replace("/*XLUC*/", "window.XLUC=" + new JSONObject().put("pub", Activation.PUB).put("url", Report.url()) + ";").getBytes("UTF-8"));
             } else if (path.startsWith("/dial/")) {                // nút truyền trong app YouTube
                 YtCast y = svc.yt;
                 String host = heads.get("host");
@@ -364,7 +366,7 @@ public final class WebServer {
             String k = it.next();
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
-                    || k.startsWith("night") || k.startsWith("dlna") || k.equals("apAuto") || k.equals("apName") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
+                    || k.startsWith("night") || k.startsWith("dlna") || k.equals("keyReport") || k.equals("apAuto") || k.equals("apName") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
                     || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui"))) return false;
         }
         return true;

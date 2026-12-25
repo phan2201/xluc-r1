@@ -1163,7 +1163,7 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
   <div class="pg" id="p-ota" data-title="Cập nhật phần mềm">
   <div class="card" id="grp-ota">
     <h3>Cập nhật phần mềm</h3>
-    <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới từ GitHub và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
+    <div class="sw" style="border-top:0;padding-top:0"><span>Tự cập nhật khi có bản mới<small>Loa tự tải bản mới và cài lúc rảnh (không phát nhạc, không nói chuyện)</small></span><label class="toggle"><input type="checkbox" id="autoUpdate"><i></i></label></div>
     <div class="res" id="otaBox"><span class="mute">Bản đang chạy: <b id="otaCur">…</b> · Bản mới nhất: <b id="otaNew">chưa kiểm tra</b></span><br><span class="small" id="otaSt"></span>
       <div class="pbar hidden" id="otaPb" style="margin-top:8px;height:8px"><i id="otaBar"></i></div></div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="ota('check')">Kiểm tra bản mới</button><button class="btn" id="otaBtn" onclick="ota('install')" disabled>Cập nhật ngay</button>
@@ -1171,12 +1171,12 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
     <div class="res" id="offBox" style="margin-top:12px"><b>Loa không có Internet?</b><br><span class="small" id="offSt">Điện thoại tải bản mới bằng 4G/5G rồi gửi sang loa qua WiFi. Loa chỉ cần cùng WiFi với điện thoại, WiFi đó không cần Internet.</span>
       <div class="pbar hidden" id="offPb" style="margin-top:8px;height:8px"><i id="offBar"></i></div>
       <div class="row" style="margin-top:8px"><button class="btn ghost" id="offBtn" onclick="offGet()">Tải bằng điện thoại này</button><label class="btn ghost" style="cursor:pointer">Chọn file đã tải…<input type="file" id="offFile" style="display:none" onchange="offPick(this)"></label></div>
-      <small class="mute" style="display:block;margin-top:6px">Tải sẵn ở máy khác: <a style="color:inherit;text-decoration:underline" href="https://github.com/phan2201/xluc-r1/tree/ota" target="_blank" rel="noopener">github.com/phan2201/xluc-r1/tree/ota</a>, lấy file XLUC-R1-….apk. Loa chỉ nhận đúng bản của app này và mới hơn bản đang chạy.</small></div>
+      <small class="mute" style="display:block;margin-top:6px"><span class="chu hidden">Tải sẵn ở máy khác: <a style="color:inherit;text-decoration:underline" href="https://github.com/phan2201/xluc-r1/tree/ota" target="_blank" rel="noopener">github.com/phan2201/xluc-r1/tree/ota</a>, lấy file XLUC-R1-….apk. </span>Loa chỉ nhận đúng bản của app này và mới hơn bản đang chạy.</small></div>
     <label class="f">Kênh cập nhật</label>
     <select id="updateChannel"><option value="stable">Ổn định — chỉ nhận bản đã chạy tốt trên loa thử</option><option value="beta">Thử nghiệm — nhận bản mới sớm nhất</option></select>
     <small class="mute" style="display:block;margin-top:6px">Sau khi cập nhật, nếu bản mới làm app khởi động lại liên tục (4 lần trong 30 phút), loa tự cài lại bản trước và không tự cập nhật lại bản lỗi đó.</small>
-    <details class="adv"><summary>Nâng cao: địa chỉ cập nhật, cách cài trên loa này</summary>
-      <label class="f">Địa chỉ file update.json (để trống = GitHub của app)</label><input id="updateUrl" placeholder="https://raw.githubusercontent.com/…/ota/update.json">
+    <details class="adv"><summary>Nâng cao: cách cài trên loa này</summary>
+      <div class="chu hidden"><label class="f">Địa chỉ file update.json (để trống = GitHub của app)</label><input id="updateUrl" placeholder="https://raw.githubusercontent.com/…/ota/update.json"></div>
       <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="otaMethod()">Kiểm tra loa có tự cài được không</button></div>
       <small class="mute" id="otaMethod">Loa cần cầu shell cổng 8080, ADB qua mạng (cổng 5555) hoặc đã root.</small></details>
   </div>
@@ -1318,7 +1318,7 @@ var SETP=[
   ['p-look','M12 3s7 7.500 7 12a7 7 0 0 1-14 0c0-4.500 7-12 7-12zM9 15.500a3 3 0 0 0 3 3',function(){return{violet:'Tím',blue:'Xanh dương',teal:'Xanh ngọc',green:'Xanh lá',orange:'Cam',pink:'Hồng'}[CFG.uiAccent]||''}],
   ['p-bg','M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01',function(){return CFG.bgImage&&CFG.bgImage!=='0'?'Ảnh của bạn':optText('bgTheme').replace(/ \(.*/,'')}]]],
  ['Hệ thống','#64748b',[
-  ['p-key','M14.500 9.500a4.500 4.500 0 1 0-4.200 4.500L12 16h2v2h2v2h4v-3.500l-5.700-5.700a4.500 4.500 0 0 0 .2-1.300M8.500 8.500h.01',function(){return S.key==='trial'?'Dùng thử còn '+S.keyLeft+' ngày':S.key==='off'?'Phần cơ bản':'Đã mở đủ'}],
+  ['p-key','M14.500 9.500a4.500 4.500 0 1 0-4.200 4.500L12 16h2v2h2v2h4v-3.500l-5.700-5.700a4.500 4.500 0 0 0 .2-1.300M8.500 8.500h.01',function(){return S.owner?'Loa của chủ app':S.key==='trial'?'Dùng thử còn '+S.keyLeft+' ngày':S.key==='off'?'Phần cơ bản':'Đã mở đủ'}],
   ['p-ota','M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15',function(){return SETNEW?'<i class="nb in">Có bản mới</i>':esc(S.version||'')}],
   ['p-dev','M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 17a3 3 0 1 0 0-6a3 3 0 0 0 0 6M12 7h.01',function(){return''}],
   ['p-log','M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',function(){return S.errors?'<i class="nb in">'+S.errors+' lỗi</i>':''}]]]],SETNEW=false;
@@ -1598,11 +1598,13 @@ function keyBar(){var k=S.key||'',show=k==='off'||k==='trial';$('keyBar').classL
 function keySheet(why){shOpen('<h3 style="margin:0 0 8px">Key của loa</h3>'+(why?'<p style="margin:0 0 10px">'+esc(why)+'</p>':'')+'<div id="keyS"><div class="empty">Đang xem…</div></div><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');keyLoad('keyS')}
 function keyLoad(id){api('key',{}).then(function(j){var e=$(id);if(!e||!j.ok)return;var d=j.until?new Date(j.until):0,h='';
   if(!j.used){e.innerHTML='<p style="margin:0">Bản này không cần key, mọi tính năng đều mở.</p>';return}
-  h='<p style="margin:0 0 10px"><b>'+(j.valid?'Loa đã có key'+(d?', dùng tới '+d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear():', dùng mãi')+'.':j.trial?'Đang dùng thử, còn '+j.left+' ngày đủ tính năng.':j.late?'Key đã hết hạn, đang dùng phần cơ bản.':'Đã hết thời gian dùng thử, đang dùng phần cơ bản.')+'</b></p>';
+  if(j.owner)h='<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:14px" href="/chu">Tạo key và xem các loa đang dùng</a>';
+  h+='<p style="margin:0 0 10px"><b>'+(j.owner?'Loa của chủ app, mở đủ, không cần key.':j.valid?'Loa đã có key'+(d?', dùng tới '+d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear():', dùng mãi')+'.':j.trial?'Đang dùng thử, còn '+j.left+' ngày đủ tính năng.':j.late?'Key đã hết hạn, đang dùng phần cơ bản.':'Đã hết thời gian dùng thử, đang dùng phần cơ bản.')+'</b></p>';
   h+='<label class="f">Mã máy của loa này</label><div class="row"><b id="'+id+'C" style="flex:1;font-size:22px;letter-spacing:1px">'+esc(j.code||'Chờ loa có WiFi')+'</b><button class="btn sm ghost" onclick="copyText($(\''+id+'C\').textContent,\'Đã chép mã máy\')">Chép</button></div>';
-  if(!j.valid){h+='<small class="mute" style="display:block">Gửi mã này cho người phát hành app để lấy key'+(j.contact&&!/^https:/.test(j.contact)?': <b>'+esc(j.contact)+'</b>':'')+'. Key chỉ chạy trên đúng loa này.</small>'+(/^https:\/\//.test(j.contact)?'<a class="btn ghost" style="display:block;text-align:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener noreferrer" href="'+esc(j.contact)+'">Liên hệ lấy key</a>':'')+
+  if(!j.valid&&!j.owner){h+='<small class="mute" style="display:block">Gửi mã này cho người phát hành app để lấy key'+(j.contact&&!/^https:/.test(j.contact)?': <b>'+esc(j.contact)+'</b>':'')+'. Key chỉ chạy trên đúng loa này.</small>'+(/^https:\/\//.test(j.contact)?'<a class="btn ghost" style="display:block;text-align:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener noreferrer" href="'+esc(j.contact)+'">Liên hệ lấy key</a>':'')+
     '<label class="f" for="'+id+'K">Dán key vào đây</label><textarea id="'+id+'K" rows="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></textarea><button class="btn" style="width:100%;margin-top:10px" onclick="keyPut(\''+id+'\')">Mở khóa</button>'}
-  if(!j.valid&&!j.trial)h+='<small class="mute" style="display:block;margin-top:12px"><b>Phần cơ bản:</b> trợ lý Xiaozhi, '+j.max+' bài nhạc mỗi ngày (hôm nay còn '+j.songs+'), radio VOV, 1 báo thức, giờ, thời tiết, xem lịch, Bluetooth, đèn một màu. Những gì bạn đã lưu vẫn còn, có key là dùng lại được.</small>';
+  if(j.report)h+='<div class="sw" style="margin-top:14px"><span>Báo cho người phát hành<small>Mỗi ngày gửi một lần: mã máy, phiên bản, có key hay chưa. Không gửi gì khác.</small></span><label class="toggle"><input type="checkbox" '+(CFG.keyReport==='false'?'':'checked')+' onchange="api(\'config\',{keyReport:String(this.checked)}).then(function(c){if(c.mode)CFG.keyReport=c.keyReport})"><i></i></label></div>';
+  if(!j.valid&&!j.trial&&!j.owner)h+='<small class="mute" style="display:block;margin-top:12px"><b>Phần cơ bản:</b> trợ lý Xiaozhi, '+j.max+' bài nhạc mỗi ngày (hôm nay còn '+j.songs+'), radio VOV, 1 báo thức, giờ, thời tiết, xem lịch, Bluetooth, đèn một màu. Những gì bạn đã lưu vẫn còn, có key là dùng lại được.</small>';
   e.innerHTML=h})}
 function keyPut(id){var t=v(id+'K').trim();if(!t){toast('Dán key vào ô trước đã',true);return}api('key',{key:t}).then(function(j){if(!j.ok)return;if(id==='keyS')shClose();else keyLoad(id);toast('Đã mở khóa, loa dùng đủ tính năng');api('config',{}).then(function(c){if(c.mode)fill(c)});st()})}
 function ytCode(){shOpen('<h3 style="margin:0 0 8px">Nối YouTube bằng mã TV</h3><div id="ytC" class="empty">Đang xin mã…</div><ol class="nhvo"><li>Mở app <b>YouTube</b> trên điện thoại.</li><li>Vào <b>Cài đặt</b> → <b>Xem trên TV</b> → <b>Nhập mã</b>.</li><li>Gõ mã ở trên, bấm <b>Liên kết</b>. Từ lần sau chỉ cần bấm nút truyền là thấy loa.</li></ol><small class="mute" style="display:block">Nối kiểu này thì điện thoại nào có mã cũng điều khiển được, kể cả khi không chung WiFi. Mã chỉ dùng trong ít phút. Muốn hủy mọi liên kết: tắt rồi bật lại “Nút truyền của YouTube”.</small><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');
@@ -2552,7 +2554,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('ytSt').textContent=j.ytInfo||'';$('airSt').textContent=j.airInfo||'';$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
-  keyBar();$('dvSum').textContent=S.devs?S.devs+' thiết bị đang chung WiFi với loa':'Xem các thiết bị đang chung WiFi với loa';musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
+  document.querySelectorAll('.chu').forEach(function(e){e.classList.toggle('hidden',!S.owner)});keyBar();$('dvSum').textContent=S.devs?S.devs+' thiết bị đang chung WiFi với loa':'Xem các thiết bị đang chung WiFi với loa';musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
   .catch(function(){if(++failCount>1){$('conn').className='dot off';$('sub').textContent='Mất kết nối với loa — đang thử lại…'}})}
 fetch('/api/config').then(function(r){return r.json()}).then(fill);
 st();setInterval(st,1500);setInterval(function(){if(pageOn('p-log')&&$('autoLog').checked)log()},3000);

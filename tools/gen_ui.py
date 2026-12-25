@@ -2,6 +2,7 @@
 import os
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 html = open(os.path.join(root, 'web/index.html'), encoding='utf-8').read()
+tool = open(os.path.join(root, 'tools/tao-key.html'), encoding='utf-8').read()
 
 def lit(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
@@ -20,6 +21,6 @@ for i, c in enumerate(chunks):
 java = ('package vn.r1.troly;\n\n/** Trang điều khiển (sinh tự động từ web/index.html bởi tools/gen_ui.py). */\nfinal class Ui {\n'
         + ''.join(parts)
         + '    static final String HTML = new StringBuilder()' + ''.join('.append(P%d)' % i for i in range(len(chunks)))
-        + '.toString();\n}\n')
+        + '.toString();\n    /** Bảng tạo key, từ tools/tao-key.html. */\n    static final String KEYTOOL = ' + '\n        + '.join(lit(l + '\n') for l in tool.split('\n')) + ';\n}\n')
 open(os.path.join(root, 'src/vn/r1/troly/Ui.java'), 'w', encoding='utf-8').write(java)
 print('Ui.java: %d phần, %d byte HTML' % (len(chunks), len(html.encode('utf-8'))))

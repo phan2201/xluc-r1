@@ -928,6 +928,65 @@ public class AppIT {
         }
     }
 
+    /** 2.26: YouTube cho tải 1 MB đầu rồi trả 403: xin đường dẫn khác, tải tiếp đúng chỗ; vẫn bị chặn thì thôi, tìm bản khác. */
+    @Test public void relayRenewsRefusedLink() throws Exception {
+        final byte[] data = new byte[2_600_000];
+        for (int i = 0; i < data.length; i++) data[i] = (byte) (i * 31 + (i >> 8));
+        final List<String> hits = new CopyOnWriteArrayList<>();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = r.getPath();
+                    if (p.startsWith("/nct/search/song")) return json(new JSONObject().put("code", 0).put("data", new JSONObject().put("songs", new JSONArray()
+                            .put(new JSONObject().put("key", "SAI").put("name", "Bài Ca Tết Cho Em").put("artistName", "Người Khác"))
+                            .put(new JSONObject().put("key", "DUNG").put("name", "Bài Ca Tết Cho Em").put("artistName", "Quang Lê")))));
+                    if (p.startsWith("/nct/song/detail/")) return json(new JSONObject().put("code", 0).put("data", new JSONObject().put("streamURL", new JSONArray()
+                            .put(new JSONObject().put("onlyVIP", false).put("status", 1).put("type", "128").put("stream", base + "/audio/" + p.replaceAll(".*/", "") + ".mp3")))));
+                    if (!p.startsWith("/yt/")) return new MockResponse().setResponseCode(404);
+                    long[] x = Relay.parseRange(r.getHeader("Range"));
+                    hits.add(p + "@" + x[0]);
+                    int len = p.startsWith("/yt/khac") ? data.length - 7 : data.length;           // đường dẫn trỏ tới file khác: không được nối vào
+                    if (x[0] >= Relay.CHUNK && !p.startsWith("/yt/tot") && !p.startsWith("/yt/khac")) return new MockResponse().setResponseCode(403);
+                    int a = (int) x[0], b = (int) Math.min(x[1] < 0 ? len - 1 : x[1], len - 1);
+                    return new MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes " + a + "-" + b + "/" + len)
+                            .setBody(new okio.Buffer().write(data, a, b - a + 1));
+                } catch (Exception e) { return new MockResponse().setResponseCode(500); }
+            }
+        };
+        start("mode", "claude");
+        final java.util.Map<String, String> h = new java.util.HashMap<>();
+        final String[] links = {"/yt/chan2", "/yt/khac", "/yt/tot"};
+        final int[] n = {0};
+        String url = Relay.register(new Relay.Link(base + "/yt/chan1", h), "m4a", Relay.PASS, () -> new Relay.Link(base + links[n[0]++], h));
+        try (Response r = http.newCall(new Request.Builder().url(url).build()).execute()) {
+            assertEquals(String.valueOf(data.length), r.header("Content-Length"));
+            assertTrue("nối đúng từng byte", java.util.Arrays.equals(data, r.body().bytes()));
+        }
+        assertEquals(3, n[0]);
+        assertEquals("[/yt/chan1@0, /yt/chan1@1048576, /yt/chan2@1048576, /yt/khac@1048576, /yt/tot@1048576, /yt/tot@2097152]", hits.toString());
+        assertFalse(Relay.refused(url));
+
+        n[0] = 0;
+        String bad = Relay.register(new Relay.Link(base + "/yt/chan1", h), "m4a", Relay.PASS, () -> { n[0]++; return new Relay.Link(base + "/yt/chan1", h); });
+        for (int i = 0; i < 6; i++)                                                        // trình phát hỏi lại nhiều lần: không xin mãi
+            try (Response r = http.newCall(new Request.Builder().url(bad).header("Range", "bytes=1048576-").build()).execute()) { assertEquals(502, r.code()); }
+        assertEquals(Relay.MAX, n[0]);
+        assertTrue(Relay.refused(bad));
+
+        Object ds = org.robolectric.shadows.util.DataSource.class.getMethod("toDataSource", String.class).invoke(null, bad);
+        ShadowMediaPlayer.addException((org.robolectric.shadows.util.DataSource) ds, new java.io.IOException("403"));
+        Music.Item it = new Music.Item("PBN 101 | Quang Lê - Bài Ca Tết Cho Em (Quốc Dũng)", "yt:aaaaaaaaaaa", bad);
+        svc.player.playList(new java.util.ArrayList<>(java.util.Arrays.asList(it, new Music.Item("Bài kế", "yt:aaaaaaaaaab", base + "/audio/ke.mp3"))), 0);
+        waitFor("phát bản trên NhacCuaTui", () -> svc.player.isPlaying(), 5000);
+        assertEquals(it.title, svc.player.title());
+        assertEquals(base + "/audio/DUNG.mp3", it.url);
+
+        Music.Item lạ = new Music.Item("Bài không có ở đâu", "yt:aaaaaaaaaac", bad);
+        svc.player.playList(new java.util.ArrayList<>(java.util.Arrays.asList(lạ, new Music.Item("Bài kế", "yt:aaaaaaaaaab", base + "/audio/ke.mp3"))), 0);
+        waitFor("không có bản khớp thì sang bài kế", () -> svc.player.isPlaying() && "Bài kế".equals(svc.player.title()), 5000);
+        post("/api/stop", "{}");
+    }
+
     /** Bản 1.8: thư viện YouTube ném NoSuchMethodError trên Android 5.1 làm chết cả app. Giờ app phải sống và tìm nguồn khác. */
     @Test public void youtubeLibraryErrorDoesNotKillAppAndFallsBack() throws Exception {
         System.clearProperty("r1.ytOff");
@@ -1735,5 +1794,31 @@ public class AppIT {
         svc.getSharedPreferences("key", 0).edit().clear().commit();
         assertFalse("cài lại không được thêm 7 ngày", new Activation(svc, "00").on());
         assertTrue("bản không gắn khóa công khai thì không khóa gì", new Activation(svc, "").on());
+    }
+
+    /** Loa của chủ app: mở đủ mãi, có bảng tạo key; loa khác không thấy. Báo đang dùng app: đúng nội dung, tắt được. */
+    @Test public void ownerPanelAndReport() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        svc.getSharedPreferences("key", 0).edit().clear().putString("code", "R1-AAAA-BBBB").putLong("run", 900 * 86400000L).commit();
+        svc.key = new Activation(svc);
+        assertFalse(svc.key.on()); assertFalse(get("/api/status").getBoolean("owner"));
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + WebServer.port + "/chu").openConnection();
+        assertEquals("loa khác không mở được bảng", 404, c.getResponseCode());
+        svc.getSharedPreferences("key", 0).edit().putString("code", Activation.OWNER).commit();
+        svc.key = new Activation(svc);
+        assertTrue(svc.key.on()); assertNull(svc.key.remind()); assertTrue(get("/api/status").getBoolean("owner"));
+        c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + WebServer.port + "/chu").openConnection();
+        String page = new String(Net.readAll(c.getInputStream()), "UTF-8");
+        assertTrue(page.contains("window.XLUC={") && page.contains(Activation.PUB) && page.contains("Bảng của chủ app"));
+
+        final StringBuilder got = new StringBuilder();
+        java.net.ServerSocket ss = new java.net.ServerSocket(0);
+        Thread t = new Thread(() -> { try (java.net.Socket k = ss.accept()) { byte[] b = new byte[4000]; int n = 0; while (!new String(b, 0, n, "UTF-8").contains("}")) n += k.getInputStream().read(b, n, b.length - n); got.append(new String(b, 0, n, "UTF-8")); k.getOutputStream().write("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/x\r\nContent-Length: 0\r\n\r\n".getBytes()); } catch (Exception e) { got.append(e); } });
+        t.start();
+        System.setProperty("r1.report", "http://127.0.0.1:" + ss.getLocalPort() + "/exec");
+        try { Report.send("R1-AAAA-BBBB", "2.26", "trial"); } finally { System.clearProperty("r1.report"); ss.close(); }
+        t.join(3000);
+        assertEquals("chỉ gửi mã máy, phiên bản, trạng thái key", "{\"c\":\"R1-AAAA-BBBB\",\"v\":\"2.26\",\"k\":\"trial\"}", got.substring(got.indexOf("{")));
+        assertFalse("tắt công tắc này không phải phần cần key", post("/api/config", "{\"keyReport\":\"false\"}").has("_need")); assertFalse(svc.cfg.b("keyReport"));
     }
 }

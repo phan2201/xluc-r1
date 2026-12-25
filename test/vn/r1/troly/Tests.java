@@ -691,6 +691,19 @@ public class Tests {
         eq("range hỏng", null, Relay.parseRange("bytes=-500"));
         eq("tổng dung lượng", 4500000L, Relay.totalOf("bytes 0-1048575/4500000"));
         eq("không có Content-Range", -1L, Relay.totalOf(null));
+        eq("403 là bị từ chối", true, Relay.isRefusal(403) && Relay.isRefusal(410) && !Relay.isRefusal(206) && !Relay.isRefusal(502));
+        eq("gợi ý lỗi không lộ địa chỉ", " [siu=1 itag=140 c=VISIONOS]", Relay.hint("https://x.googlevideo.com/videoplayback?expire=1&ip=1.2.3.4&siu=1&itag=140&c=VISIONOS&sig=abc"));
+        eq("link nội bộ đã bỏ", true, Relay.gone("http://127.0.0.1:8080/relay/0123456789abcdef.m4a"));
+        eq("link ngoài không bị coi là đã bỏ", false, Relay.gone("https://stream.nct.vn/relay/a.mp3"));
+        // ---- YouTube từ chối: tìm đúng bài trên NhacCuaTui
+        String pbn = "PBN 101 | Quang Lê - Bài Ca Tết Cho Em (Quốc Dũng)";
+        eq("chữ tìm bài thay", "Quang Lê Bài Ca Tết Cho Em", Music.songQuery(pbn));
+        eq("bỏ official mv", "LẠC TRÔI SƠN TÙNG M TP", Music.songQuery("LẠC TRÔI | OFFICIAL MUSIC VIDEO | SƠN TÙNG M-TP"));
+        eq("đúng bài đúng ca sĩ", true, Music.sameSong(pbn, "Thuy Nga", "Bài Ca Tết Cho Em", "Quang Lê"));
+        eq("ca sĩ thứ hai", true, Music.sameSong("Tết Là Tết - Quang Lê", "", "Tết Là Tết (Remix)", "Mai Thiên Vân, Quang Lê"));
+        eq("khác ca sĩ thì thôi", false, Music.sameSong(pbn, "Thuy Nga", "Bài Ca Tết Cho Em", "Tân Nhàn"));
+        eq("khác bài thì thôi", false, Music.sameSong(pbn, "Thuy Nga", "Tết Xa", "Quang Lê"));
+        eq("ca sĩ ở tên kênh", true, Music.sameSong("Nếu Những Tiếc Nuối (Official MV)", "Vũ.", "Nếu Những Tiếc Nuối", "Vũ."));
 
         // ---- mDNS: tên .local
         Mdns md = new Mdns("XLUC R1!!");
