@@ -1,9 +1,9 @@
 {
- "versionCode": 55,
- "versionName": "2.23.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/a1388f703b92d70c54d8afb016ab9061316cb72c/XLUC-R1-2.23.1.apk",
- "sha256": "a6ea4a5669e3805eec0ee2c7f75ac6d81dbe3f6999df05323678d5b727907542",
- "size": 10242304,
- "notes": "Sửa lỗi app tự khởi động lại sau khi cắm điện, nhạc phát tiếp sau mất điện, DLNA mở được bài có tên tiếng Việt và báo rõ hỏng ở đâu",
- "source": "c1dea77a942d8834291272627e2c01e342f51d41"
+ "versionCode": 56,
+ "versionName": "2.24",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/6032ff5b5c8f56e04093722e7476c8b034d06e11/XLUC-R1-2.24.apk",
+ "sha256": "81c8a425bdacdd54ef9d3685f2d111630b47d87193c01839122fbb9e045fba43",
+ "size": 10258688,
+ "notes": "Truyền từ app YouTube và YouTube Music sang loa: bấm nút truyền rồi chọn tên loa, điều khiển ngay trên điện thoại. Kèm các sửa lỗi của 2.23.1",
+ "source": "9dcffc229cf49554f4703bf46bf2feb43062ca32"
 }
