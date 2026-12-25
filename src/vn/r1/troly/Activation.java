@@ -25,7 +25,7 @@ final class Activation {
     static final long TRIAL = 7 * 86400000L;                           // tính theo thời gian loa chạy, vì đồng hồ R1 hay sai lúc vừa cắm điện
     static final int SONGS = 5, ALARMS = 1;                            // phần cơ bản: số bài mỗi ngày, số báo thức / nhắc việc
     /** Cách liên hệ người phát hành, hiện trên trang nhập key. */
-    static final String CONTACT = "";
+    static final String CONTACT = "https://web.facebook.com/doxuan.luc.14";
     static final String NEED = "Phần này cần key";
     /** Bị chặn vì chưa có key: trang mở bảng nhập key thay vì báo lỗi thường. */
     static final class NeedKey extends RuntimeException { NeedKey(String m) { super(m); } NeedKey() { this(NEED + "."); } }
