@@ -1,9 +1,9 @@
 {
- "versionCode": 53,
- "versionName": "2.22",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/286f597ff0cdec670f3cd7f3e72f5ef0aec21975/XLUC-R1-2.22.apk",
- "sha256": "5089612f586673e53fa5e6ded4e9756eff42128d880a6e4ae17e52fbbb5308a5",
- "size": 10213632,
- "notes": "Trang Thiết bị trong nhà: loa tự dò và hiện các thiết bị thông minh chung WiFi, không cần Home Assistant. Kèm sửa nhạc nền ra loa và thẻ Lịch của 2.21.1",
- "source": "ee332ed991b96338e8ae2efca309d28b29f28ca0"
+ "versionCode": 61,
+ "versionName": "2.26.2",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/a330777562a502c7e66e33acfd90ae2fca3a28c2/XLUC-R1-2.26.2.apk",
+ "sha256": "a4842a83f574cd761e1bcab86812a0aeb55dc66ba12f319c3edc9e503fcae43d",
+ "size": 10283264,
+ "notes": "Mỗi ngày loa báo cho người phát hành mã máy, phiên bản và trạng thái key để biết app đang chạy trên bao nhiêu loa. Tắt được ở Cài đặt → Key của loa. Gồm cả sửa lỗi bài YouTube nhảy sau khoảng một phút.",
+ "source": "12bfeac35f50ec4bcea38eb31ae0645a0804a6fd"
 }
