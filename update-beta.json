@@ -1,9 +1,9 @@
 {
- "versionCode": 59,
- "versionName": "2.26",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/fb10be6c62a1a1320393d26f27ada68a1b36d5e5/XLUC-R1-2.26.apk",
- "sha256": "e53f41726e5b8f71ec63ae615decbfe02e30cfe264098a16f414a2d7bdf4ced8",
+ "versionCode": 60,
+ "versionName": "2.26.1",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/1ba8852d277b1e0e76361b8fc2168dca4592daea/XLUC-R1-2.26.1.apk",
+ "sha256": "8b7ab07ce0095d055842fc2b13d7a9109e8ce8cb72027b2fcc16091a79acf827",
  "size": 10283264,
- "notes": "Sửa lỗi bài YouTube phát khoảng một phút rồi nhảy bài: loa tự xin đường dẫn khác và phát tiếp. Trang cập nhật gọn hơn.",
- "source": "f924d6b7a1b97850d6b01d137b89cd51a4151bd9"
+ "notes": "Sửa lỗi bài YouTube phát khoảng một phút rồi nhảy bài. Cải thiện nhỏ khác.",
+ "source": "013ca1f32da59696ae854b681ac6ef5762949402"
 }
