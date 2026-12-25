@@ -1,9 +1,9 @@
 {
- "versionCode": 56,
- "versionName": "2.24",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/6032ff5b5c8f56e04093722e7476c8b034d06e11/XLUC-R1-2.24.apk",
- "sha256": "81c8a425bdacdd54ef9d3685f2d111630b47d87193c01839122fbb9e045fba43",
- "size": 10258688,
- "notes": "Truyền từ app YouTube và YouTube Music sang loa: bấm nút truyền rồi chọn tên loa, điều khiển ngay trên điện thoại. Kèm các sửa lỗi của 2.23.1",
- "source": "9dcffc229cf49554f4703bf46bf2feb43062ca32"
+ "versionCode": 57,
+ "versionName": "2.25",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/356d56a4fb836b73b35417adbcd97daded717571/XLUC-R1-2.25.apk",
+ "sha256": "0782699e14d3f86f299e790ac84e31e9da7a168ebae33c30af2d9cf8d84d3606",
+ "size": 10266880,
+ "notes": "Key của loa: loa đang dùng giữ nguyên mọi tính năng, không cần key. Loa mới cài dùng đủ 7 ngày, sau đó còn phần cơ bản",
+ "source": "4f859369e59affe2fce146c1acf0a06081d2af38"
 }
