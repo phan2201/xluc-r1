@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tạo key XLUC R1</title>
+<style>:root{color-scheme:light dark;--b:#fff;--f:#17171f;--m:#666;--l:#ddd;--a:#6554e8;--c:#f5f4fb}@media(prefers-color-scheme:dark){:root{--b:#101018;--f:#eee;--m:#9a9aaa;--l:#30303c;--a:#8b7cff;--c:#1a1a25}}
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;background:var(--b);color:var(--f);max-width:640px;margin:0 auto;padding:20px 16px 60px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 10px}section{background:var(--c);border:1px solid var(--l);border-radius:16px;padding:16px;margin:16px 0}label{display:block;font-size:14px;color:var(--m);margin:12px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:11px;border:1px solid var(--l);border-radius:10px;background:var(--b);color:var(--f)}textarea{font-family:ui-monospace,monospace;font-size:14px}button{font:inherit;font-weight:600;padding:11px 16px;border:0;border-radius:10px;background:var(--a);color:#fff;cursor:pointer;margin:10px 8px 0 0}button.g{background:transparent;color:var(--f);border:1px solid var(--l)}
+.m{color:var(--m);font-size:14px}.w{color:#c0392b;font-weight:600}.h{display:none}table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 4px;border-top:1px solid var(--l);overflow-wrap:anywhere}</style></head><body>
+<h1>Tạo key XLUC R1</h1><p class="m">Chạy hoàn toàn trên máy bạn, không gửi gì đi đâu. Khóa bí mật nằm trong file bạn cất giữ.</p>
+<section id="s1"><h2>1. Khóa của bạn</h2><p class="m" id="kt">Lần đầu thì bấm “Tạo khóa mới” rồi cất kỹ file tải về. Những lần sau mở lại đúng file đó.</p>
+<button id="bn" onclick="mk()">Tạo khóa mới</button><button class="g" onclick="$('ff').click()">Mở file khóa</button><input type="file" id="ff" class="h" accept=".json,application/json,text/plain">
+<div id="pv" class="h"><label>Khóa công khai (gửi dòng này để gắn vào app)</label><textarea id="pb" rows="3" readonly></textarea><button onclick="cp('pb')">Chép khóa công khai</button><button class="g" onclick="dl()">Tải lại file khóa</button><p class="w">Đừng gửi file khóa cho ai. Mất file là không tạo thêm key được, lộ file là người khác tự tạo được key.</p></div></section>
+<section id="s2" class="h"><h2>2. Tạo key cho một loa</h2><label>Mã máy (người dùng gửi)</label><input id="cd" placeholder="R1-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"><label>Tên người dùng (để bạn nhớ, không nằm trong key)</label><input id="nm" autocomplete="off">
+<label>Thời hạn</label><select id="ex"><option value="0">Dùng mãi</option><option value="365">1 năm</option><option value="30">30 ngày</option></select><button onclick="gen()">Tạo key</button>
+<div id="ov" class="h"><label>Gửi nguyên đoạn này cho người dùng</label><textarea id="ot" rows="6" readonly></textarea><button onclick="cp('ot')">Chép</button></div></section>
+<section id="s3" class="h"><h2>Đã tạo</h2><table id="tb"></table><button class="g" onclick="csv()">Tải danh sách</button><p class="m">Danh sách chỉ lưu trong trình duyệt này.</p></section>
+<script>
+/*KEY-BEGIN*/
+var P=0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn,N=0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n,GX=0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n,GY=0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n;
+var B32='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function md(a,m){a%=m;return a<0n?a+m:a}
+function inv(a,m){var r=m,s=0n,o=md(a,m),t=1n;while(o>1n||r>0n&&o!==1n){var q=r/o;var x=r-q*o;r=o;o=x;x=s-q*t;s=t;t=x}return md(t,m)}
+function add(a,b){if(!a)return b;if(!b)return a;var l;if(a[0]===b[0]){if(md(a[1]+b[1],P)===0n)return null;l=md((3n*a[0]*a[0]+P-3n)*inv(2n*a[1],P),P)}else l=md((b[1]-a[1])*inv(b[0]-a[0],P),P);var x=md(l*l-a[0]-b[0],P);return[x,md(l*(a[0]-x)-a[1],P)]}
+function mul(k){var r=null,g=[GX,GY];while(k>0n){if(k&1n)r=add(r,g);g=add(g,g);k>>=1n}return r}
+function by(n){var h=n.toString(16).padStart(64,'0'),o=[];for(var i=0;i<64;i+=2)o.push(parseInt(h.substr(i,2),16));return o}
+function hx(a){return a.map(function(x){return x.toString(16).padStart(2,'0')}).join('')}
+function utf(s){return Array.from(new TextEncoder().encode(s))}
+var K256=(function(){var o=[],n=2;while(o.length<64){var p=1;for(var i=2;i*i<=n;i++)if(n%i===0){p=0;break}if(p){var c=Math.cbrt(n);o.push(Math.floor((c-Math.floor(c))*4294967296))}n++}return o})();
+function sha(m){var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],b=m.slice(),L=m.length*8,w=[],i,j;b.push(128);while(b.length%64!==56)b.push(0);b.push(0,0,0,0,L>>>24&255,L>>>16&255,L>>>8&255,L&255);
+  function R(x,n){return x>>>n|x<<32-n}
+  for(i=0;i<b.length;i+=64){for(j=0;j<64;j++){if(j<16)w[j]=b[i+j*4]<<24|b[i+j*4+1]<<16|b[i+j*4+2]<<8|b[i+j*4+3];else{var a=w[j-15],c=w[j-2];w[j]=w[j-16]+(R(a,7)^R(a,18)^a>>>3)+w[j-7]+(R(c,17)^R(c,19)^c>>>10)|0}}
+    var h=H.slice();for(j=0;j<64;j++){var t=h[7]+(R(h[4],6)^R(h[4],11)^R(h[4],25))+(h[4]&h[5]^~h[4]&h[6])+K256[j]+w[j]|0,u=(R(h[0],2)^R(h[0],13)^R(h[0],22))+(h[0]&h[1]^h[0]&h[2]^h[1]&h[2])|0;h=[t+u|0,h[0],h[1],h[2],h[3]+t|0,h[4],h[5],h[6]]}
+    for(j=0;j<8;j++)H[j]=H[j]+h[j]|0}
+  var o=[];H.forEach(function(x){o.push(x>>>24&255,x>>>16&255,x>>>8&255,x&255)});return o}
+function hmac(k,m){k=k.slice();while(k.length<64)k.push(0);return sha(k.map(function(x){return x^92}).concat(sha(k.map(function(x){return x^54}).concat(m))))}
+function big(a){return BigInt('0x'+hx(a))}
+/* ECDSA P-256, số ngẫu nhiên lấy từ chính nội dung (RFC 6979) */
+function sign(d,msg){var h=sha(utf(msg)),z=big(h),x=by(d),hz=by(md(z,N)),V=Array(32).fill(1),K=Array(32).fill(0);K=hmac(K,V.concat(0,x,hz));V=hmac(K,V);K=hmac(K,V.concat(1,x,hz));V=hmac(K,V);
+  for(;;){V=hmac(K,V);var k=big(V);if(k>0n&&k<N){var r=md(mul(k)[0],N),s=md(inv(k,N)*(z+r*d),N);if(r&&s)return by(r).concat(by(s))}K=hmac(K,V.concat(0));V=hmac(K,V)}}
+function b32(b){var s='',n=0,k=0;b.forEach(function(x){n=n<<8|x;k+=8;while(k>=5){k-=5;s+=B32[n>>k&31]}n&=(1<<k)-1});if(k)s+=B32[n<<5-k&31];return s}
+function pubOf(d){var q=mul(d);return hx(by(q[0]).concat(by(q[1])))}
+function norm(c){c=c.toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/^R1/,'').replace(/O/g,'0').replace(/[IL]/g,'1');return/^[0-9A-HJKMNP-TV-Z]{8}$/.test(c)?'R1-'+c.slice(0,4)+'-'+c.slice(4):''}
+function makeKey(d,code,days,now){var e=days?Math.floor((now-1577836800000)/864e5)+days:0;return b32([1,e>>8&255,e&255].concat(sign(d,'XLUC-R1|'+code+'|1|'+e))).replace(/(.{6})(?!$)/g,'$1-')}
+/*KEY-END*/
+function $(i){return document.getElementById(i)}
+var D=null,H=[];try{H=JSON.parse(localStorage.getItem('xluc-keys')||'[]')}catch(e){}
+function use(d){D=d;$('pb').value=pubOf(d);$('pv').className='';$('s2').className='';$('bn').className='h';$('kt').textContent='Đã mở khóa. Có thể tạo key.';list()}
+function mk(){var a=new Uint8Array(40);crypto.getRandomValues(a);var d=md(big(Array.from(a)),N-1n)+1n;use(d);dl()}
+function save(n,t,y){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:y}));a.download=n;document.body.appendChild(a);a.click();a.remove()}
+function dl(){save('XLUC-R1-khoa-tao-key.json',JSON.stringify({ghichu:'KHÓA BÍ MẬT để tạo key XLUC R1. Không gửi cho ai.',d:hx(by(D)),pub:pubOf(D)},null,1),'application/json')}
+$('ff').onchange=function(){var f=this.files[0];this.value='';if(!f)return;f.text().then(function(t){try{var o=JSON.parse(t),d=BigInt('0x'+o.d);if(d<=0n||d>=N||pubOf(d)!==o.pub)throw 0;use(d)}catch(e){alert('File này không phải file khóa, hoặc đã hỏng.')}})};
+function gen(){var c=norm($('cd').value);if(!c){alert('Mã máy chưa đúng. Mã có dạng R1-XXXX-XXXX.');return}$('cd').value=c;var n=+$('ex').value,k=makeKey(D,c,n,Date.now());$('ot').value='Key XLUC R1 cho loa '+c+(n?' ('+(n===365?'1 năm':n+' ngày')+')':'')+'\nDán vào trang của loa: Cài đặt → Key của loa.\nKEY: '+k;$('ov').className='';
+  H.unshift({t:Date.now(),c:c,n:$('nm').value.trim(),e:n,k:k});try{localStorage.setItem('xluc-keys',JSON.stringify(H))}catch(e){}$('nm').value='';list()}
+function list(){$('s3').className=H.length?'':'h';$('tb').textContent='';H.slice(0,200).forEach(function(x){var r=$('tb').insertRow();[new Date(x.t).toLocaleDateString('vi'),x.c,x.n||'',x.e?x.e+' ngày':'mãi'].forEach(function(y){r.insertCell().textContent=y})})}
+function csv(){save('danh-sach-key.csv','\ufeffNgày,Mã máy,Tên,Hạn (ngày; 0 = mãi),Key\n'+H.map(function(x){return[new Date(x.t).toISOString().slice(0,10),x.c,'"'+(x.n||'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',x.e,x.k].join(',')}).join('\n'),'text/csv')}
+function cp(i){var e=$(i);e.select();if(navigator.clipboard&&isSecureContext)navigator.clipboard.writeText(e.value);else document.execCommand('copy')}
+list();
+</script></body></html>

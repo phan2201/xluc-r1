@@ -39,6 +39,7 @@ public class TroLyService extends Service {
     News news;
     Resume resume;
     private Resume.State resumeState;
+    Activation key;
     volatile Dlna dlna;
     volatile YtCast yt;
     volatile AirPlay air;
@@ -118,7 +119,9 @@ public class TroLyService extends Service {
         String last = Crash.takeLast(this);
         if (last != null) L.i("Lần chạy trước app bị lỗi, gửi đoạn này để được sửa:\n" + last);
         YouTubeSource.checkLastRun(getFilesDir());
+        key = new Activation(this); wasOn = key.on();                                   // trước Cfg: còn phân biệt được loa mới cài với loa đã dùng
         cfg = new Cfg(this);
+        cfg.act = key;
         L.persist(new java.io.File(getFilesDir(), "errors.txt"));
         timers = new Timers(new java.io.File(getFilesDir(), "timers.json"));
         notes = new Notes(new java.io.File(getFilesDir(), "notes.json"));
@@ -154,6 +157,7 @@ public class TroLyService extends Service {
             @Override public okhttp3.OkHttpClient http() { return updater.http(); }
         });
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        player.act = key;
         player.setAudioManager(am);
         player.initEngine(this);
         playlists = new Playlists(new java.io.File(getFilesDir(), "playlists.json"));
@@ -166,6 +170,7 @@ public class TroLyService extends Service {
         wifi = new Wifi(this);
         hotspot = new Hotspot(this);
         devices = new Devices(new java.io.File(getFilesDir(), "devices.json"));
+        devices.act = key;
         bt.onConnect(new Runnable() { @Override public void run() {
             if (player.isPlaying()) player.stop();
             sayAsync("Đã kết nối Bluetooth.");
@@ -1059,6 +1064,7 @@ public class TroLyService extends Service {
         Commands.Cmd c = Commands.parse(text);
         if (c == null) return null;
         L.i("Lệnh trên loa: " + c);
+        if (!key.on() && needsKey(c)) return "Phần này cần key. Bạn nhập key trên trang của loa nhé.";
         switch (c.type) {
             case STOP:
                 if (ringing) { ringing = false; speaker.stop(); return ""; }
@@ -1156,9 +1162,42 @@ public class TroLyService extends Service {
         }
     }
 
+    /** Lệnh nói nào cần key (nhạc thì Player tự đếm). */
+    private boolean needsKey(Commands.Cmd c) {
+        switch (c.type) {
+            case AMBIENT: return !sleep.on();
+            case FAV: case PLIST: return true;
+            case INFO: return !c.query.matches("time|date|lunar|tet");
+            case LIGHT: return c.query.startsWith("fx:") || c.query.equals("next");
+            default: return false;
+        }
+    }
+
+    private boolean wasOn;
+    /** Mỗi phút: tính thời gian dùng thử, hết hạn thì thu về phần cơ bản, nhắc nhẹ lúc loa rảnh ban ngày. */
+    private void keyTick() {
+        if (key.dormant()) return;
+        key.ran(60000);
+        boolean on = key.on();
+        if (on != wasOn) { wasOn = on; if (!on) { L.i("Key: hết thời gian dùng thử, còn phần cơ bản"); sleep.stop(3); bgm.stop(); } onConfigChanged(); }
+        String m = key.remind();
+        int h = java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY);
+        if (m == null || h < 8 || h >= 21 || isBusy() || ringing || player.isPlaying() || sleep.on() || !Net.online()) return;
+        key.reminded();
+        sayAsync(m);
+    }
+
+    /** Thêm báo thức, nhắc việc có được không: phần cơ bản giữ đủ cái đã đặt, chỉ giới hạn cái mới. */
+    void allowAlarm() {
+        if (key.on()) return;
+        int n = 0;
+        for (Timers.Entry e : timers.all()) if (Timers.ALARM.equals(e.kind) || Timers.REMIND.equals(e.kind)) n++;
+        if (n >= Activation.ALARMS) throw new Activation.NeedKey("Phần cơ bản chỉ đặt được " + Activation.ALARMS + " báo thức. Xóa cái cũ, hoặc nhập key trên trang của loa.");
+    }
+
     /** Lệnh thiết bị trong nhà: loa làm trực tiếp, không được thì gửi Home Assistant; null nếu không phải / không hiểu. */
     String tryHome(String text) {
-        String direct = devices == null ? null : devices.voice(text);        // thiết bị loa tự điều khiển được: nhanh hơn, không cần Home Assistant
+        String direct = devices == null || !key.on() && ha.voiceEnabled() ? null : devices.voice(text);        // thiết bị loa tự điều khiển được: nhanh hơn, không cần Home Assistant
         if (direct != null) return direct;
         if (!ha.voiceEnabled() || !HomeAssistant.homeLike(text)) return null;
         Commands.Cmd own = Commands.parse(text);                // "bật tiếng quạt", "tắt báo thức": việc của loa, không phải thiết bị trong nhà
@@ -1217,7 +1256,7 @@ public class TroLyService extends Service {
             dlna = null;
             if (yt != null) yt.stop();
             yt = null;
-            if (!cfg.b("dlnaYt")) new java.io.File(getFilesDir(), "ytcast.json").delete();       // tắt = hủy mọi liên kết cũ, lần sau là màn hình mới
+            if (cfg.raw("dlnaYt").equals("false")) new java.io.File(getFilesDir(), "ytcast.json").delete();       // tắt = hủy mọi liên kết cũ, lần sau là màn hình mới
             if ((cfg.b("dlnaOn") || cfg.b("dlnaYt")) && !"off".equals(System.getProperty("r1.dlna"))) {
                 Dlna d = new Dlna(dlnaTarget(), cfg.s("dlnaName"), new java.io.File(getFilesDir(), "dlna-uuid"));
                 d.renderer = cfg.b("dlnaOn");
@@ -1527,6 +1566,7 @@ public class TroLyService extends Service {
                 return "Đã bỏ qua báo thức " + when + ".";
             }
             default:
+                if (Timers.ALARM.equals(sp.kind) || Timers.REMIND.equals(sp.kind)) try { allowAlarm(); } catch (Activation.NeedKey e) { return e.getMessage(); }
                 try { timers.add(sp); } catch (Exception e) { return String.valueOf(e.getMessage()) + "."; }
                 L.i("Đã đặt: " + sp);
                 return Timers.confirm(sp, now, tz());
@@ -1556,6 +1596,7 @@ public class TroLyService extends Service {
                 if (tick % 30 == 1 && !ringing) nightCheck();
                 if (tick % 60 == 9) sleep.tick();
                 if (tick % 10 == 7) btnReader.applyGrab();
+                if (tick % 60 == 30) keyTick();
                 if (tick == 600) updater.markHealthy();
                 if (tick % 30 == 5) btAutoOff();             // chạy ổn 10 phút sau khi cập nhật
             } catch (InterruptedException e) { return;
@@ -1802,6 +1843,7 @@ public class TroLyService extends Service {
         Notes.Say s = Notes.parse(text, now, tz());
         if (s == null) return null;
         try {
+            if (s.op.equals("add") && !key.on()) return "Thêm ghi chú vào lịch cần key. Bạn nhập key trên trang của loa nhé.";
             if (s.op.equals("add")) { notes.put(s.note); L.i("Lịch: thêm " + s.note.title + " " + s.note.date); return Notes.confirm(s.note, now, tz()); }
             if (s.op.equals("del")) { String t = notes.deleteLike(s.find); return t == null ? "Không thấy ghi chú nào như vậy." : "Đã xóa ghi chú " + t + "."; }
             return notes.describe(s.from, s.to, now, tz());
@@ -1887,6 +1929,7 @@ public class TroLyService extends Service {
                 try {
                     String t = player.playInput(input);
                     L.i("Đã tìm thấy: " + t);
+                } catch (Activation.NeedKey e) { L.i(e.getMessage()); sayAsync(e.getMessage());
                 } catch (Throwable e) {
                     L.e("Không mở được nhạc \"" + input + "\"", e);
                     sayAsync("Không mở được bài này. " + String.valueOf(e.getMessage()).replaceAll("https?://\\S+", ""));
@@ -1984,7 +2027,7 @@ public class TroLyService extends Service {
                 .put("timers", timers.json(System.currentTimeMillis(), tz()))
                 .put("ringing", ringing)
                 .put("errors", L.errorCount())
-                .put("devs", devices.count())
+                .put("devs", devices.count()).put("key", key.dormant() ? "" : key.trial() ? "trial" : key.on() ? "on" : "off").put("keyLeft", key.daysLeft())
                 .put("ap", Net.hotspot).put("apNote", hotspot.note)
                 .put("airInfo", air == null ? "Đang tắt" : air.info()).put("cast", player.casting())
                 .put("dlna", dlna != null && dlna.running())

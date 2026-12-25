@@ -1676,4 +1676,58 @@ public class AppIT {
         assertEquals(0, t.state().index); assertEquals("aaaaaaaaaa3", t.state().video); assertEquals(2, svc.player.queue().size());
         t.stop(); assertEquals("", t.state().video);
     }
+
+    /** Key: dùng thử đủ tính năng, hết hạn còn phần cơ bản, nhập key mở lại, dữ liệu cũ còn nguyên. */
+    @Test public void keyTrialBasicUnlock() throws Exception {
+        java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
+        g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+        java.security.KeyPair kp = g.generateKeyPair();
+        byte[] spki = kp.getPublic().getEncoded();
+        System.setProperty("r1.keypub", Devices.hex(spki, spki.length - 64, 64));
+        try {
+            start("mode", "claude", "claudeKey", "k", "haUrl", "http://1.2.3.4:8123", "ledFx", "aurora");
+            svc.getSharedPreferences("key", 0).edit().putBoolean("old", false).putLong("run", 86400000L).putString("code", "R1-7K3F-92QD").commit();
+            Activation a = svc.key = new Activation(svc); svc.cfg.act = a; svc.player.act = a; svc.devices.act = a;
+            assertTrue(a.trial()); assertEquals(6, a.daysLeft()); assertEquals("trial", get("/api/status").getString("key"));
+            assertEquals("đang thử thì đủ tính năng", "claude", svc.cfg.s("mode"));
+            JSONObject alarm = new JSONObject().put("action", "alarm").put("alarm", new JSONObject().put("hm", 390).put("days", 127));
+            assertTrue(post("/api/timers", alarm.toString()).getBoolean("ok")); assertTrue(post("/api/timers", alarm.toString()).getBoolean("ok"));
+
+            for (int i = 0; i < 6 * 1440 + 1; i++) a.ran(60000);
+            assertFalse(a.on()); assertEquals("off", get("/api/status").getString("key"));
+            assertTrue(a.remind().startsWith("Đã hết 7 ngày")); a.reminded(); assertNull("chỉ nhắc một lần", a.remind());
+            assertEquals("xiaozhi", svc.cfg.s("mode")); assertEquals("", svc.cfg.s("haUrl")); assertEquals("solid", svc.cfg.s("ledFx"));
+            JSONObject no = post("/api/notes", "{\"action\":\"save\",\"note\":{\"title\":\"x\",\"date\":20270101}}");
+            assertTrue(no.toString(), no.getBoolean("need"));
+            JSONObject c = post("/api/config", "{\"mode\":\"openai\",\"alarmVol\":\"55\"}");
+            assertTrue(c.toString(), c.getJSONArray("_need").toString().contains("mode")); assertEquals("mục không khóa vẫn lưu", "55", svc.cfg.s("alarmVol"));
+            assertFalse("lưu cả trang không làm mất cài đặt cũ", post("/api/config", "{\"mode\":\"xiaozhi\",\"haUrl\":\"\"}").has("_need"));
+            assertEquals("báo thức đã đặt còn đủ", 2, svc.timers.all().size());
+            assertTrue("không thêm được cái mới", post("/api/timers", alarm.toString()).getBoolean("need"));
+            assertTrue(svc.localCommand("báo thức 5 giờ sáng").startsWith("Phần cơ bản chỉ đặt"));
+            assertTrue("hẹn giờ đếm ngược vẫn được", svc.localCommand("hẹn giờ 10 phút").contains("10 phút"));
+            assertTrue(svc.localCommand("bật tiếng mưa").contains("cần key"));
+            Music.Item it = new Music.Item("Bài", "yt:aaaaaaaaaaa", "http://127.0.0.1:9/a");
+            assertNull(a.song(it)); for (int i = 0; i < 5; i++) a.played(it);
+            assertTrue(a.song(it).contains("hết 5 bài")); assertNull(a.song(new Music.Item("VOV", "radio: VOV1", "x"))); assertNotNull(a.song(new Music.Item("Joy", "radio: Joy FM", "x")));
+            try { svc.player.playList(java.util.Collections.singletonList(it), 0); fail("phải bị chặn"); } catch (Activation.NeedKey e) { }
+
+            assertFalse(post("/api/key", "{\"key\":\"ABCDEF\"}").getBoolean("ok"));
+            java.security.Signature sg = java.security.Signature.getInstance("SHA256withECDSAinP1363Format");
+            sg.initSign(kp.getPrivate()); sg.update("XLUC-R1|R1-7K3F-92QD|1|0".getBytes("UTF-8"));
+            JSONObject ok = post("/api/key", new JSONObject().put("key", "KEY: " + Activation.enc(Tuya.join(new byte[]{1, 0, 0}, sg.sign()))).toString());
+            assertTrue(ok.toString(), ok.getBoolean("valid")); assertTrue(a.on());
+            assertEquals("claude", svc.cfg.s("mode")); assertEquals("http://1.2.3.4:8123", svc.cfg.s("haUrl")); assertEquals("aurora", svc.cfg.s("ledFx"));
+            svc.getSharedPreferences("key", 0).edit().clear().commit();
+            assertTrue("gỡ app rồi cài lại vẫn nhớ key", new Activation(svc).json().getBoolean("valid"));
+        } finally { System.clearProperty("r1.keypub"); }
+    }
+
+    /** Loa đã dùng app từ trước: mở đủ mãi mãi, không cần key. */
+    @Test public void keyOldSpeaker() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        Activation a = new Activation(svc, "00");
+        assertTrue(a.on()); assertTrue(a.json().getBoolean("old")); a.ran(30 * 86400000L); assertTrue(a.on()); assertNull(a.remind());
+        assertTrue("bản không gắn khóa công khai thì không khóa gì", new Activation(svc, "").on());
+    }
 }

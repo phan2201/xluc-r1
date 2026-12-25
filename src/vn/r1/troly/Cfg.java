@@ -176,7 +176,10 @@ public final class Cfg {
         return "";
     }
 
-    public String s(String k) { return sp.getString(k, def(k)); }
+    volatile Activation act;                                       // null = không khóa gì
+    public String s(String k) { String v = sp.getString(k, def(k)); Activation a = act; return a == null || a.on() ? v : Activation.gate(k, v); }
+    /** Giá trị đã lưu, không xét key. */
+    String raw(String k) { return sp.getString(k, def(k)); }
     public boolean b(String k) { return "true".equalsIgnoreCase(s(k)); }
     public int i(String k) {
         try { return Integer.parseInt(s(k).trim()); } catch (Exception e) { return Integer.parseInt(def(k)); }
@@ -201,15 +204,25 @@ public final class Cfg {
     }
 
     /** Cập nhật từ JSON; giá trị "****..." của khóa bí mật thì giữ nguyên. */
-    public void update(JSONObject o) {
+    public void update(JSONObject o) { set(o); }
+    /** Lưu; trả về các mục không đổi được vì chưa có key. */
+    java.util.List<String> set(JSONObject o) {
+        java.util.List<String> no = new java.util.ArrayList<>();
+        Activation a = act;
+        boolean shut = a != null && !a.on();
         SharedPreferences.Editor ed = sp.edit();
         for (String[] kv : KEYS) {
             if (!o.has(kv[0])) continue;
             String v = String.valueOf(o.opt(kv[0])).trim();
             if (isSecret(kv[0]) && v.startsWith("****")) continue;
             if (kv[0].equals("systemPrompt") && v.isEmpty()) v = DEFAULT_SYSTEM;
+            if (shut) {                                                 // mục cần key: không ghi, để dành giá trị người dùng đã chọn từ trước
+                if (!Activation.gate(kv[0], v).equals(v)) { no.add(kv[0]); continue; }
+                if (v.equals(s(kv[0]))) continue;
+            }
             ed.putString(kv[0], v);
         }
         ed.apply();
+        return no;
     }
 }

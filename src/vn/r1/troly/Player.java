@@ -44,6 +44,9 @@ public final class Player {
         void drop();
     }
     volatile Cast cast;
+    volatile Activation act;                                       // chưa có key: nghe từng bài, có giới hạn mỗi ngày
+    private void allow(Music.Item it) { String no = act == null ? null : act.song(it); if (no != null) throw new Activation.NeedKey(no); }
+    private boolean single() { return act != null && !act.on(); }
     private Cast air() { Cast c = cast; return c != null && c.on() ? c : null; }
     boolean casting() { return air() != null; }
     /** Loa tự mở nhạc: ngắt máy đang truyền tới. */
@@ -93,6 +96,8 @@ public final class Player {
                     } catch (Throwable e) { L.e("Nghe tiếp", e); }
                 }
             }
+            Music.Item now = own();
+            if (now != null && act != null) act.played(now);
             L.i("Đang phát: " + t);
         }
         @Override public void onEnd(int token) {
@@ -111,6 +116,8 @@ public final class Player {
     /** Tìm và phát (chặn tới khi có link bài đầu). Trả về tên bài. */
     public String playInput(String input) throws Exception {
         List<Music.Item> items = music.resolve(input);
+        allow(items.get(0));
+        if (single()) items = new ArrayList<>(items.subList(0, 1));
         dropCast();
         synchronized (this) {
             queue = new ArrayList<>(items);
@@ -123,6 +130,8 @@ public final class Player {
     /** Phát danh sách đã có (từ kết quả tìm trên trang điều khiển), bắt đầu ở bài thứ `from`. */
     public void playList(List<Music.Item> items, int from) {
         if (items.isEmpty()) return;
+        if (single()) { items = new ArrayList<>(items.subList(Math.max(0, Math.min(from, items.size() - 1)), items.size()).subList(0, 1)); from = 0; }
+        allow(items.get(0));
         dropCast();
         synchronized (this) {
             queue = new ArrayList<>(items);
@@ -142,6 +151,7 @@ public final class Player {
 
     /** Thêm vào cuối danh sách chờ; đang không phát gì thì phát luôn. */
     public synchronized int enqueue(Music.Item it) {
+        if (single()) throw new Activation.NeedKey("Danh sách chờ cần key.");
         dropCast();
         boolean idle = queue.isEmpty() || (!playing && !paused && title.isEmpty());
         queue.add(it);
@@ -199,6 +209,8 @@ public final class Player {
         if (i >= queue.size() || i < 0) { L.i("Hết danh sách phát"); halt(); return; }
         idx = i;
         final Music.Item it = queue.get(idx);
+        String no = act == null ? null : act.song(it);
+        if (no != null) { L.i(no); halt(); return; }
         final int myGen = ++gen;
         stopPlayer();
         title = it.title;

@@ -6,6 +6,7 @@ HTML=ROOT+'/web/index.html'; THEME=sys.argv[1]; PORT=int(sys.argv[2]); GLASS=sys
 import re
 def dv(i,kind,name,brand,model,state='',local='',on=True,title='',via=()): return dict(key='AA:BB:CC:00:00:%02X'%i,ip='192.168.1.%d'%(20+i),mac='AA:BB:CC:00:00:%02X'%i,title=title or name,label='',name=name,kind=kind,brand=brand,model=model,state=state,local=local,on=on,smart=kind not in('router','phone','pc','other'),seen=int(time.time()*1000)-(0 if on else 9e6),via=list(via))
 DV={'t':time.time()}
+KEY=[sys.argv[4] if len(sys.argv)>4 else 'trial']
 def ctl(d,**k): d.update(can=True,ctl=dict(dict(on=True,bright=-1,temp=-1,rgb='',cb=False,cc=False,ct=False),**k))
 DVL=[dv(1,'light','Đèn phòng khách','Yeelight','color4','bật 80%','open',via=['Yeelight']),dv(2,'light','','WiZ','ESP01_SHRGB1C_31','tắt','open',title='Đèn WiZ',via=['WiZ']),dv(3,'plug','Ổ cắm quạt','TP-Link','HS100(EU)','bật','open',via=['TP-Link Kasa']),dv(4,'camera','HIKVISION DS-2CD1021G0E-I','HIKVISION','DS-2CD1021G0E-I','','key',via=['ONVIF']),
  dv(5,'tv','TV Samsung phòng ngủ','Samsung','UA55AU7700','','',via=['AirPlay','UPnP']),dv(6,'smart','','Tuya','Tuya 3.3','','key',title='Thiết bị Tuya / Smart Life',via=['Tuya']),dv(7,'clean','','Xiaomi','rockrobo.vacuum.v1','','key',False,title='Robot hút bụi Xiaomi',via=['Xiaomi']),dv(8,'router','','Viettel','',title='Cục phát WiFi Viettel'),dv(9,'phone','iPhone của Lan','Apple','')]
@@ -59,6 +60,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if a in('key','tuya'): [(d.update(hasKey=True,kind='light',name='Đèn sân',title='Đèn sân'),ctl(d,on=False,bright=60,cb=True)) for d in DVL if d.get('tuya') and not d['hasKey']]
             run=time.time()-DV['t']<4
             return self.send(dict(ok=True,list=DVL,scanning=run,found=int((time.time()-DV['t'])*4) if run else 0,at=int(DV['t']*1000),problem='',noKey=sum(1 for d in DVL if d.get('tuya') and not d['hasKey']),keys=3,match=1,message='Đã tắt 2 đèn.'))
+        if p=='/api/key':
+            if b.get('key'): KEY[0]='on'
+            return self.send(dict(ok=True,used=True,on=KEY[0]!='off',old=False,valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,songs=3,max=5,contact=''))
         if p=='/api/ytcode': return self.send(dict(ok=True,code='637 686 662 222'))
         if p=='/api/ping': return self.send(dict(ok=True))
         if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
@@ -71,7 +75,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if a=='stop': return self.send(dict(ok=True,bgm=''))
             if a=='get': return self.send({'ok':True,'from':.25,'len':int(m[1])/44100})
             return self.send(dict(ok=True,bgm=b['id']))
-        if p=='/api/status': return self.send(dict(ok=True,devs=6,ytInfo='Đang nối với Pixel của Lan',ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
+        if p=='/api/status': return self.send(dict(ok=True,key=KEY[0],keyLeft=5,devs=6,ytInfo='Đang nối với Pixel của Lan',ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
         if p=='/api/sleep':
             if a=='catalog': return self.send(dict(ok=True,sounds=arr('SOUNDS'),presets=arr('PRESETS')))
             if a in('start','play'): SL['mix']={x.split(':')[0]:int(x.split(':')[1]) for x in (b.get('mix') or 'rain:70,thunder:45,wind:20').split(',')}; SL['mode']=SL['mode'] or a=='start'; SL['on']=True; SL['left']=b.get('min',60)*60000

@@ -105,8 +105,30 @@ final class DeviceTests {
         }
     }
 
+    static void key() throws Exception {
+        // key mẫu tạo bằng tools/tao-key.html (khóa bí mật thử nghiệm, không phải của app)
+        String pub = "471c3e758c4904285bba7e53118ed0f524adeb0757d25bd2f8e7b0d76dfa714cdd520f7aca8a8b917acc37f51de8f0c9bbe3ad858382e702dc25a12d09f7a858", code = "R1-7K3F-92QD";
+        String k = "04001Z-CSF4MR-ADZVDN-GHJNJQ-VWAMX6-600RMP-8CBE1V-FB1949-S0P12P-V87FXA-47DZP6-ANQ9HQ-K4C3DJ-QHCF7T-G6XR8T-XE74XB-KPM71R-77HGR0";
+        String k30 = "04519Q-B17SCA-KQ0QF1-5ADD5M-JTZR6N-1MCAJ7-JNGH0P-1JH3N2-SYCX8K-0RJ6CR-54QS58-E00Q31-29333P-MZZDEB-RV3P6C-61NBS7-1A2AAP-8SWPC0";
+        eq("key đúng, dùng mãi", 0, Activation.verify(pub, code, k));
+        eq("dán cả tin nhắn, chữ thường, xuống dòng", 0, Activation.verify(pub, code, "Key XLUC R1 cho loa " + code + "\nDán vào trang của loa: Cài đặt → Key của loa.\nKEY: " + k.toLowerCase().replace("-", " \n")));
+        eq("key của loa khác", -1, Activation.verify(pub, "R1-7K3F-92QE", k));
+        eq("sửa một chữ", -1, Activation.verify(pub, code, k.replace("04001Z", "04001Y")));
+        eq("chép thiếu", -1, Activation.verify(pub, code, k.substring(0, 100)));
+        int e = Activation.verify(pub, code, k30);
+        eq("key 30 ngày: hạn 24/1/2027", "false true", Activation.expired(e, 1800748800000L) + " " + Activation.expired(e, 1800900000000L));
+        eq("đồng hồ loa sai (20/1/2020) thì chưa coi là hết hạn", false, Activation.expired(e, 1579500000000L));
+        eq("mã máy: ổn định, không lộ MAC", true, Activation.codeOf("aa:bb:cc:01:02:03").equals(Activation.codeOf("AA:BB:CC:01:02:03")) && Activation.codeOf("AA:BB:CC:01:02:03").matches("R1-[0-9A-Z]{4}-[0-9A-Z]{4}"));
+        eq("địa chỉ giả của Android không dùng", false, Activation.good("02:00:00:00:00:00"));
+        eq("đếm bài: sang ngày mới thì lại từ đầu", "20261226 0", Activation.today(20261226, 20261225, 5)[0] + " " + Activation.today(20261226, 20261225, 5)[1]);
+        eq("đếm bài: cắm lại điện, đồng hồ lùi thì không được thêm lượt", "20261225 5", Activation.today(20260120, 20261225, 5)[0] + " " + Activation.today(20260120, 20261225, 5)[1]);
+        eq("phần cơ bản", "false xiaozhi solid none 70", Activation.gate("dlnaYt", "true") + " " + Activation.gate("mode", "claude") + " " + Activation.gate("ledFx", "aurora") + " " + Activation.gate("bgTheme", "tet") + " " + Activation.gate("alarmVol", "70"));
+        eq("xem, dừng, xóa luôn được", "false false false true", Activation.needs("notes", "delete", false) + " " + Activation.needs("sleep", "stop", false) + " " + Activation.needs("playlists", "delete", false) + " " + Activation.needs("playlists", "play", false));
+    }
+
     static void run() throws Exception {
         control();
+        key();
         youtube();
         JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File("test/thiet-bi.json").toPath()), "UTF-8"));
         Devices.Round r = new Devices.Round();

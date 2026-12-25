@@ -158,6 +158,13 @@ public final class WebServer {
                 });
                 return;
             }
+            if (!svc.key.on() && target.matches("/api/(bgupload|alarmupload|soundupload|wakeupload).*")) {
+                byte[] skip = new byte[16384];
+                for (int g = 0, n; g < len && g < 64 << 20 && (n = in.read(skip, 0, Math.min(skip.length, len - g))) > 0; ) g += n;       // đọc hết rồi mới trả lời, không thì trình duyệt báo mất kết nối
+                write(s.getOutputStream(), 200, "application/json; charset=utf-8", new JSONObject().put("ok", false).put("need", true).put("error", Activation.NEED + ".").toString().getBytes("UTF-8"));
+                s.close();
+                return;
+            }
             if (target.startsWith("/api/bgupload")) {                // hình nền trang điều khiển (ảnh / ảnh động GIF)
                 OutputStream o = s.getOutputStream();
                 JSONObject r;
@@ -328,6 +335,7 @@ public final class WebServer {
             } else if (path.startsWith("/api/")) {
                 JSONObject r;
                 try { r = api(path.substring(5), json); }
+                catch (Activation.NeedKey e) { r = new JSONObject().put("ok", false).put("need", true).put("error", e.getMessage()); }
                 catch (Throwable e) { L.e("API " + path, e); r = new JSONObject().put("ok", false).put("error", e instanceof Exception ? String.valueOf(e.getMessage()) : "Lỗi trong app: " + e); }
                 if (r == null) write(out, 200, "text/plain; charset=utf-8", L.dump().getBytes("UTF-8"));
                 else write(out, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
@@ -448,6 +456,7 @@ public final class WebServer {
 
     /** Trả về null nghĩa là gửi nhật ký dạng văn bản. */
     private JSONObject api(String name, JSONObject in) throws Exception {
+        if (!svc.key.on() && Activation.needs(name, in.optString("action"), in.optBoolean("add") || in.has("bands"))) throw new Activation.NeedKey();
         switch (name) {
             case "status": return svc.status();
             case "chat": return svc.chat();
@@ -456,7 +465,8 @@ public final class WebServer {
                 return svc.device.json(svc.getFilesDir()).put("ok", true);
             case "config":
                 if (in.length() > 0) {
-                    svc.cfg.update(in);
+                    java.util.List<String> no = svc.cfg.set(in);
+                    if (!no.isEmpty()) { if (quickOnly(in)) svc.onQuickChange(); else svc.onConfigChanged(); return svc.cfg.toJson().put("_need", new org.json.JSONArray(no)); }
                     if (quickOnly(in)) svc.onQuickChange();     // đèn, ngẫu nhiên / lặp lại...: áp dụng ngay, không nối lại Xiaozhi
                     else { L.i("Đã lưu cài đặt"); svc.onConfigChanged(); }
                 }
@@ -712,6 +722,10 @@ public final class WebServer {
                 }
                 return svc.devices.json();
             }
+            case "key": {                                          // key của loa
+                if (!in.optString("key").trim().isEmpty()) { svc.key.enter(in.optString("key")); svc.onConfigChanged(); }
+                return svc.key.json();
+            }
             case "ytcode": { YtCast y = svc.yt; if (y == null) throw new Exception("Hãy bật “Nút truyền của YouTube” trước"); return ok().put("code", y.tvCode()); }      // mã TV để nối bằng tay
             case "wifi": {                                         // tìm và kết nối WiFi
                 String act = in.optString("action");
@@ -795,10 +809,13 @@ public final class WebServer {
                     Timers.Spec sp = Timers.parse(t, System.currentTimeMillis(), svc.tz());
                     if (sp == null || !"add".equals(sp.op))
                         throw new Exception("Chưa hiểu câu này. Ví dụ: “hẹn giờ 10 phút”, “báo thức 6 giờ sáng mở VOV”, “nhắc tôi uống thuốc lúc 8 giờ tối”, “tắt nhạc sau 30 phút”");
+                    if (Timers.ALARM.equals(sp.kind) || Timers.REMIND.equals(sp.kind)) svc.allowAlarm();
                     msg = svc.timerCommand(t);
                 } else if (act.equals("cancel")) {
                     if (!svc.timers.cancelId(in.optInt("id", -1))) throw new Exception("Không còn mục này");
                 } else if (act.equals("alarm")) {                     // tạo / sửa báo thức bằng bảng chọn
+                    if (in.getJSONObject("alarm").optInt("id") <= 0) svc.allowAlarm();
+                    if (!svc.key.on() && in.getJSONObject("alarm").optJSONObject("opt") != null) in.getJSONObject("alarm").getJSONObject("opt").remove("sound");
                     Timers.Entry e = svc.timers.saveAlarm(in.getJSONObject("alarm"), System.currentTimeMillis(), svc.tz());
                     msg = (Timers.REMIND.equals(e.kind) ? "Nhắc " + e.label + " " : "Báo thức ") + Timers.speakTime(e.at, System.currentTimeMillis(), svc.tz()) + (e.days != 0 ? ", " + Days.maskText(e.days) : "") + ".";
                 } else if (act.equals("toggle")) svc.timers.toggle(in.optInt("id"), in.optBoolean("on"), System.currentTimeMillis(), svc.tz());

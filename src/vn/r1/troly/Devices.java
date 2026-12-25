@@ -616,6 +616,8 @@ final class Devices {
 
     private final Map<String, JSONObject> keys = new java.util.concurrent.ConcurrentHashMap<>();      // mã thiết bị Tuya → {key, name, cat, model}
     private final Map<String, Object> locks = new HashMap<>();
+    volatile Activation act;
+    private boolean closed() { return act != null && !act.on(); }
     private File keyFile() { return file == null ? null : new File(file.getParentFile(), "tuya-keys.json"); }
     private void loadKeys() {
         try {
@@ -655,6 +657,7 @@ final class Devices {
 
     /** Làm một lệnh; ném lỗi đã nói dễ hiểu. */
     void control(Dev d, Control.Cmd c) throws Exception {
+        if (closed()) throw new Activation.NeedKey("Bật tắt thiết bị trong nhà cần key.");
         if (!can(d)) throw new Exception(d.via.contains("Tuya") && keyOf(d).isEmpty() ? "chưa có khóa của thiết bị Tuya này" : "loa chưa điều khiển được loại này");
         try { synchronized (lock(d.key())) { learn(d, Control.set(d, keyOf(d), c)); } d.seen = Math.max(d.seen, System.currentTimeMillis()); }
         catch (Exception e) {
@@ -664,7 +667,7 @@ final class Devices {
             throw new Exception(m);
         }
     }
-    void control(String key, Control.Cmd c) throws Exception { Dev d = find(key); if (d == null) throw new Exception("Không còn thiết bị này"); try { control(d, c); } catch (Exception e) { throw new Exception(Control.cap(e.getMessage())); } }
+    void control(String key, Control.Cmd c) throws Exception { Dev d = find(key); if (d == null) throw new Exception("Không còn thiết bị này"); try { control(d, c); } catch (Activation.NeedKey e) { throw e; } catch (Exception e) { throw new Exception(Control.cap(e.getMessage())); } }
 
     private volatile long asked = 0;
     /** Hỏi lại trạng thái mọi thiết bị điều khiển được, ở luồng riêng. */
@@ -687,6 +690,7 @@ final class Devices {
         synchronized (this) { for (Dev d : known.values()) if (can(d)) l.add(d); }
         final Control.Ask a = Control.parse(text, l);
         if (a == null) return null;
+        if (closed()) return "Bật tắt thiết bị trong nhà cần key. Bạn xem ở mục Key của loa trên trang cài đặt nhé.";
         final java.util.concurrent.atomic.AtomicInteger ok = new java.util.concurrent.atomic.AtomicInteger();
         final String[] why = {""};
         java.util.concurrent.ExecutorService x = java.util.concurrent.Executors.newFixedThreadPool(Math.min(8, a.to.size()));
