@@ -1,9 +1,9 @@
 {
- "versionCode": 60,
- "versionName": "2.26.1",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/1ba8852d277b1e0e76361b8fc2168dca4592daea/XLUC-R1-2.26.1.apk",
- "sha256": "8b7ab07ce0095d055842fc2b13d7a9109e8ce8cb72027b2fcc16091a79acf827",
+ "versionCode": 61,
+ "versionName": "2.26.2",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/a330777562a502c7e66e33acfd90ae2fca3a28c2/XLUC-R1-2.26.2.apk",
+ "sha256": "a4842a83f574cd761e1bcab86812a0aeb55dc66ba12f319c3edc9e503fcae43d",
  "size": 10283264,
- "notes": "Sửa lỗi bài YouTube phát khoảng một phút rồi nhảy bài. Cải thiện nhỏ khác.",
- "source": "013ca1f32da59696ae854b681ac6ef5762949402"
+ "notes": "Mỗi ngày loa báo cho người phát hành mã máy, phiên bản và trạng thái key để biết app đang chạy trên bao nhiêu loa. Tắt được ở Cài đặt → Key của loa. Gồm cả sửa lỗi bài YouTube nhảy sau khoảng một phút.",
+ "source": "12bfeac35f50ec4bcea38eb31ae0645a0804a6fd"
 }
