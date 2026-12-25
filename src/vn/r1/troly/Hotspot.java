@@ -71,7 +71,7 @@ final class Hotspot {
     private long prepAt = 0;
     /** Còn mạng thì tải sẵn giọng đọc hướng dẫn (chỉ tải câu chưa có). */
     private void prepare() {
-        long now = System.currentTimeMillis();
+        long now = Net.up();
         if (now < prepAt || !Net.online()) return;
         prepAt = now + 5 * 60000L;
         try { for (java.util.Map.Entry<String, String> e : lines(cleanName(svc.cfg.s("apName"))).entrySet()) svc.speaker.prepare(e.getKey(), e.getValue()); }
@@ -128,7 +128,7 @@ final class Hotspot {
                 if (!on) prepare();
                 if (on && state() != 13) { L.i("Loa phát WiFi: Android đã tắt"); off(); }
                 if (!on && state() != 11 && state() != 14) continue;               // trợ lý gốc đang phát WiFi để cài: đừng chen vào
-                Plan.Do d = plan.tick(System.currentTimeMillis(), svc.cfg.b("apAuto"), Net.online(), on, saved(), Math.max(used, guests() ? System.currentTimeMillis() - Plan.IDLE + 20000 : 0));
+                Plan.Do d = plan.tick(Net.up(), svc.cfg.b("apAuto"), Net.online(), on, saved(), Math.max(used, guests() ? Net.up() - Plan.IDLE + 20000 : 0));
                 if (d == Plan.Do.START) start(false);
                 else if (d == Plan.Do.STOP) { L.i("Loa phát WiFi: nghỉ một lúc để thử lại WiFi cũ"); working = true; try { off(); } finally { working = false; } }
             } catch (InterruptedException e) { return;
@@ -161,11 +161,11 @@ final class Hotspot {
 
     private void start(boolean byHand) {
         working = true;
-        try { up(); plan.started(System.currentTimeMillis()); }
+        try { up(); plan.started(Net.up()); }
         catch (Throwable e) {
             note = "Loa không phát được WiFi: " + (e.getCause() != null ? e.getCause() : e).getMessage();
             L.e("Loa phát WiFi", e);
-            plan.failed(System.currentTimeMillis());
+            plan.failed(Net.up());
             try { off(); } catch (Throwable ignored) { }
             if (byHand) svc.speaker.beep(false);
             return;
@@ -232,7 +232,7 @@ final class Hotspot {
                 note = ok ? "" : "Chưa vào được “" + ssid + "”: sai mật khẩu hoặc sóng yếu. Chọn lại nhé.";
             } catch (Throwable e) { note = "Lỗi kết nối: " + e.getMessage(); L.e("Loa phát WiFi", e); }
             String keep = note;
-            if (!ok) { try { up(); plan.started(System.currentTimeMillis()); } catch (Throwable e) { L.e("Loa phát WiFi", e); plan.failed(System.currentTimeMillis()); try { off(); } catch (Throwable ignored) { } } note = keep; }
+            if (!ok) { try { up(); plan.started(Net.up()); } catch (Throwable e) { L.e("Loa phát WiFi", e); plan.failed(Net.up()); try { off(); } catch (Throwable ignored) { } } note = keep; }
             working = false;
             say(ok ? "ap-duoc" : "ap-khong");
         } }, "hotspot-join").start();

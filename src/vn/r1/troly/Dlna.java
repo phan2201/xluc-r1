@@ -113,6 +113,22 @@ public final class Dlna {
         return v.startsWith("<![CDATA[") && v.endsWith("]]>") ? esc(v.substring(9, v.length() - 3)) : v;
     }
 
+    /** Nhiều app gửi nguyên tên file ("Bài hát 1 [MV].mp3") trong địa chỉ: mã hóa phần không hợp lệ, giữ nguyên chỗ đã mã hóa. */
+    static String cleanUrl(String u) {
+        int host = u.indexOf('/', u.indexOf("://") + 3);
+        if (host < 0) return u;
+        StringBuilder b = new StringBuilder(u.substring(0, host));
+        try {
+            for (int i = host; i < u.length(); ) {
+                int c = u.codePointAt(i), n = Character.charCount(c);
+                boolean bad = c <= 0x20 || c > 0x7e || "\"<>\\^`{|}[]#".indexOf(c) >= 0 || c == '%' && !u.substring(i + 1, Math.min(u.length(), i + 3)).matches("[0-9a-fA-F]{2}");
+                if (!bad) b.append((char) c); else for (byte x : u.substring(i, i + n).getBytes("UTF-8")) b.append(String.format(Locale.US, "%%%02X", x & 255));
+                i += n;
+            }
+        } catch (java.io.UnsupportedEncodingException e) { return u; }
+        return b.toString();
+    }
+
     static String hms(long ms) {
         long s = Math.max(0, ms / 1000);
         return String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
@@ -181,20 +197,25 @@ public final class Dlna {
 
     private volatile String problem = "", client = "", clientDid = "";
     private volatile long clientAt = 0;
+    private volatile long tryAt = 0;                        // lúc bắt đầu mở bài điện thoại gửi, 0 = đã biết kết quả
+    private volatile String failed = "";
+    private volatile boolean others = false;                // có nghe thấy máy nào khác nói chuyện trong nhóm 239.255.255.250 không
+    private volatile long upAt = 0;
 
     /** Có máy tìm thấy / kết nối tới loa: ghi lại để trang điều khiển cho biết hỏng ở khâu nào. */
     private void seen(String ip, String did) {
         if (ip == null || ip.isEmpty()) return;
         if (!ip.equals(client) || !did.equals(clientDid) && did.contains("kết nối")) L.i("DLNA: máy " + ip + " " + did);
-        client = ip; clientDid = did; clientAt = System.currentTimeMillis();
+        client = ip; clientDid = did; clientAt = Net.up();
     }
 
     /** Một câu cho trang điều khiển. */
     public String info() {
         if (!on) return "Đang tắt";
         if (!problem.isEmpty()) return problem;
-        if (clientAt == 0) return "Đang bật, chưa có điện thoại nào tìm loa";
-        long min = (System.currentTimeMillis() - clientAt) / 60000;
+        if (clientAt == 0) return "Đang bật, chưa có điện thoại nào tìm loa" + (!others && upAt > 0 && Net.up() - upAt > 180000 ? ". Loa cũng không nghe thấy máy nào khác tìm nhau trong WiFi: bộ phát WiFi có thể đang chặn (tắt “AP isolation / cách ly”, đừng dùng mạng khách)" : "");
+        if (!failed.isEmpty()) return failed;
+        long min = (Net.up() - clientAt) / 60000;
         return "Đang bật · máy " + client + " " + clientDid + (min < 1 ? " vừa xong" : " " + min + " phút trước");
     }
 
@@ -234,20 +255,27 @@ public final class Dlna {
             s.setSoTimeout(1000);
             problem = busy ? "Cổng 1900 đang bị app khác chiếm: điện thoại có thể tìm loa lâu hơn" : "";
             if (first) L.i("DLNA: loa hiện tên “" + name + "” trong app nhạc có nút truyền tới loa (" + ip + (ni == null ? "" : ", " + ni.getName()) + ")" + (busy ? " — " + problem : ""));
-            long end = System.currentTimeMillis() + REJOIN_MS, nextNotify = 0, nextIp = System.currentTimeMillis() + 5000;
+            if (upAt == 0) upAt = Net.up();
+            long end = Net.up() + REJOIN_MS, nextNotify = 0, nextIp = Net.up() + 5000, again = 0;
+            List<Object[]> later = new ArrayList<>();                 // WiFi hay làm rơi gói UDP: trả lời lại lần nữa sau 0,3 giây
             byte[] buf = new byte[2048];
             while (on) {
-                long now = System.currentTimeMillis();
+                long now = Net.up();
                 if (now >= end) return;
+                if (!later.isEmpty() && now >= again) { for (Object[] x : later) try { s.send((DatagramPacket) x[0]); } catch (java.io.IOException ignored) { } later.clear(); }
+                s.setSoTimeout(later.isEmpty() ? 1000 : 100);
                 if (now >= nextIp) { if (!ip.equals(Net.ip())) return; nextIp = now + 5000; }
-                if (now >= nextNotify) { announce(s, ip, true); nextNotify = now + 30000; }
+                if (now >= nextNotify) { announce(s, ip, true); nextNotify = now + (busy ? 8000 : 30000); }
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 try { s.receive(p); } catch (SocketTimeoutException e) { continue; }
+                if (!others && !p.getAddress().getHostAddress().equals(ip)) others = true;
                 List<String> out = answers(new String(p.getData(), 0, p.getLength(), "UTF-8"), ip, WebServer.port);
                 if (out.isEmpty()) continue;
                 for (String a : out) {
                     byte[] b = a.getBytes("UTF-8");
-                    try { s.send(new DatagramPacket(b, b.length, p.getAddress(), p.getPort())); }
+                    DatagramPacket re = new DatagramPacket(b, b.length, p.getAddress(), p.getPort());
+                    if (later.size() < 60) { if (later.isEmpty()) again = now + 300; later.add(new Object[]{re}); }
+                    try { s.send(re); }
                     catch (java.io.IOException e) { L.i("DLNA: không trả lời được " + p.getAddress() + ": " + e.getMessage()); break; }
                 }
                 seen(p.getAddress().getHostAddress(), "đã tìm loa");
@@ -445,19 +473,20 @@ public final class Dlna {
                 String u = unesc(arg(body, "CurrentURI"));
                 if (!u.matches("(?i)https?://.+")) return fault(716, "Resource not found");
                 uri = u;
+                failed = ""; tryAt = Net.up();
                 meta = unesc(arg(body, "CurrentURIMetaData"));
                 String[] d = didl(meta);
                 L.i("DLNA: nhận bài " + (d[0].isEmpty() ? u : d[0]));
-                t.play(uri, d[0].isEmpty() ? "Phát từ điện thoại" : d[0], d[1], d[2]);
+                t.play(cleanUrl(uri), d[0].isEmpty() ? "Phát từ điện thoại" : d[0], d[1], d[2]);
                 return soap(service, action);
             }
             case "SetNextAVTransportURI": return fault(602, "Optional Action Not Implemented");   // nhận mà không làm thì điện thoại chờ mãi, hết bài đầu là im
             case "Play":
                 if ("PAUSED_PLAYBACK".equals(t.state())) t.resume();
-                else if ("STOPPED".equals(t.state()) && !uri.isEmpty()) { String[] d = didl(meta); t.play(uri, d[0].isEmpty() ? "Phát từ điện thoại" : d[0], d[1], d[2]); }
+                else if ("STOPPED".equals(t.state()) && !uri.isEmpty()) { String[] d = didl(meta); failed = ""; tryAt = Net.up(); t.play(cleanUrl(uri), d[0].isEmpty() ? "Phát từ điện thoại" : d[0], d[1], d[2]); }
                 return soap(service, action);
             case "Pause": if ("PLAYING".equals(t.state())) t.pause(); return soap(service, action);
-            case "Stop": t.stop(); return soap(service, action);
+            case "Stop": tryAt = 0; t.stop(); return soap(service, action);
             case "Next": t.next(); return soap(service, action);
             case "Previous": t.prev(); return soap(service, action);
             case "Seek": {
@@ -468,7 +497,7 @@ public final class Dlna {
                 return soap(service, action);
             }
             case "GetTransportInfo":
-                return soap(service, action, "CurrentTransportState", t.state(), "CurrentTransportStatus", "OK", "CurrentSpeed", "1");
+                return soap(service, action, "CurrentTransportState", t.state(), "CurrentTransportStatus", failed.isEmpty() ? "OK" : "ERROR_OCCURRED", "CurrentSpeed", "1");
             case "GetPositionInfo": {
                 long d = t.duration(), p = t.position();
                 return soap(service, action, "Track", "1", "TrackDuration", hms(d), "TrackMetaData", mine() ? meta : "",
@@ -507,7 +536,7 @@ public final class Dlna {
     }
 
     /** Bài đang phát là bài điện thoại gửi tới. */
-    private boolean mine() { String c = t.currentUrl(); return !uri.isEmpty() && (c.isEmpty() || uri.equals(c)); }   // rỗng = vừa phát xong bài đó
+    private boolean mine() { String c = t.currentUrl(); return !uri.isEmpty() && (c.isEmpty() || cleanUrl(uri).equals(c)); }   // rỗng = vừa phát xong bài đó
 
     // ------------------------------------------------------------------ sự kiện (GENA)
 
@@ -585,6 +614,15 @@ public final class Dlna {
 
     /** Gọi định kỳ: trạng thái phát đổi thì báo cho app trên điện thoại. */
     public void tick() {
+        if (tryAt > 0) {
+            String st = t.state();
+            if ("PLAYING".equals(st)) tryAt = 0;
+            else if ("STOPPED".equals(st) && Net.up() - tryAt > 1500) {
+                tryAt = 0;
+                failed = "Loa nhận được bài từ điện thoại nhưng không mở được: " + (uri.length() > 90 ? uri.substring(0, 90) + "…" : uri);
+                L.i("DLNA: " + failed);
+            }
+        }
         if (subs.isEmpty()) return;
         String s = t.state() + "|" + t.volume() + "|" + t.currentUrl();
         if (s.equals(lastState)) return;

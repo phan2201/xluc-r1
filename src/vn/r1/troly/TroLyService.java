@@ -49,7 +49,7 @@ public class TroLyService extends Service {
     Devices devices;
     Playlists playlists;
     volatile String health = "";
-    private volatile long mainBeat = System.currentTimeMillis();
+    private volatile long mainBeat = Net.up();
     private boolean justUpdated = false;
     /** Đang kêu báo thức / hết giờ / nhắc việc: nói "dừng" hoặc bấm nút để tắt. */
     volatile boolean ringing = false;
@@ -205,9 +205,13 @@ public class TroLyService extends Service {
         applyServices();
         if (!"off".equals(System.getProperty("r1.ap")))
             new Thread(new Runnable() { @Override public void run() { hotspot.loop(); } }, "hotspot-loop").start();
-        if (cfg.b("resumeOnBoot") && Resume.shouldResume(resumeState, System.currentTimeMillis())) {
+        if (cfg.b("resumeOnBoot") && resumeState != null && resumeState.playing) {
             final Resume.State rs = resumeState;
-            new Thread(new Runnable() { @Override public void run() { resumePlay(rs); } }, "resume").start();
+            new Thread(new Runnable() { @Override public void run() {
+                // vừa cắm điện thì đồng hồ còn ở 20/01, có mạng mới đúng: đợi rồi mới biết đã tắt bao lâu
+                try { for (int i = 0; i < 300 && running && Resume.clockBehind(rs, System.currentTimeMillis()); i++) Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                if (running && !player.isPlaying() && Resume.shouldResume(rs, System.currentTimeMillis())) resumePlay(rs);
+            } }, "resume").start();
         }
         try {
             mcLock = ((WifiManager) getSystemService(WIFI_SERVICE)).createMulticastLock("xluc-mdns");
@@ -454,7 +458,7 @@ public class TroLyService extends Service {
     private void btAutoOff() {
         int min = cfg.i("btAutoOff");
         if (min <= 0 || !cfg.b("btOn") || !bt.on || !bt.connected.isEmpty() || bt.idleSince == 0) return;
-        if (System.currentTimeMillis() - bt.idleSince < min * 60000L) return;
+        if (Net.up() - bt.idleSince < min * 60000L) return;
         L.i("Bluetooth: " + min + " phút không có thiết bị kết nối, tự tắt");
         try { cfg.update(new JSONObject().put("btOn", "false")); } catch (Exception ignored) { }
         applyServices();
@@ -1393,12 +1397,12 @@ public class TroLyService extends Service {
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         int webFails = 0, stalls = 0, stallFix = 0;
         long stuckSince = 0, xzSince = 0;
-        long lastPos = -1, startedAt = System.currentTimeMillis();
+        long lastPos = -1, startedAt = Net.up();
         boolean checked = !justUpdated;
         while (running) {
             try {
                 Thread.sleep(step);
-                long now = System.currentTimeMillis();
+                long now = Net.up();
                 if (!checked && now - startedAt > 60000) {
                     checked = true;
                     health = "Sau khi cập nhật lên " + updater.currentName() + ": " + selfCheck();
@@ -1418,7 +1422,7 @@ public class TroLyService extends Service {
                     stuckSince = 0;
                 }
                 if (now - mainBeat > step * 4) { restartApp("luồng chính của app bị treo"); return; }
-                main.post(new Runnable() { @Override public void run() { mainBeat = System.currentTimeMillis(); } });
+                main.post(new Runnable() { @Override public void run() { mainBeat = Net.up(); } });
                 if (pingSelf()) webFails = 0;
                 else if (++webFails >= 3) { restartApp("trang điều khiển không trả lời"); return; }
                 if (player.isPlaying() && !player.casting()) {

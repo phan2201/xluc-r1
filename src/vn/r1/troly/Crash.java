@@ -85,6 +85,6 @@ final class Crash {
         Intent i = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(app, 7, i, PendingIntent.FLAG_CANCEL_CURRENT);
         AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
-        am.setExact(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 3000, pi);
+        am.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, android.os.SystemClock.elapsedRealtime() + 3000, pi);
     }
 }

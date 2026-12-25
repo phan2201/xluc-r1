@@ -30,7 +30,29 @@ public final class L {
         while (BUF.size() > 500) BUF.removeFirst();
     }
 
+    private static final java.util.Map<String, Long> noNet = new java.util.HashMap<>();
+
+    /** Lỗi chỉ vì chưa có Internet: câu ngắn dễ hiểu; null nếu là lỗi khác. */
+    static String offline(Throwable t) {
+        for (int i = 0; t != null && i < 6; i++, t = t.getCause()) {
+            String m = String.valueOf(t.getMessage());
+            if (t instanceof java.net.UnknownHostException) {
+                java.util.regex.Matcher h = java.util.regex.Pattern.compile("\"([^\"]+)\"").matcher(m);
+                return "chưa vào được Internet (không tìm thấy " + (h.find() ? h.group(1) : m) + ")";
+            }
+            if (m.contains("ENETUNREACH") || m.contains("Network is unreachable")) return "chưa vào được Internet";
+        }
+        return null;
+    }
+
     public static void e(String msg, Throwable t) {
+        String off = offline(t);
+        if (off != null) {                                     // mất mạng thì chỗ nào cũng lỗi: mỗi loại ghi một dòng trong 10 phút, không kèm vị trí
+            i(msg + ": " + off);
+            synchronized (noNet) { Long at = noNet.get(msg); if (at != null && Net.up() - at < 600000) return; noNet.put(msg, Net.up()); }
+            try { saveError(msg + ": " + off, null); } catch (Throwable ignored) { }
+            return;
+        }
         i("LỖI: " + msg + (t != null ? " — " + t : ""));
         if (t != null && logcat) try { Log.e("R1TroLy", msg, t); } catch (Throwable ignored) { }
         try { saveError(msg, t); } catch (Throwable ignored) { }

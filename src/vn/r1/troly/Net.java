@@ -10,6 +10,13 @@ import java.net.URL;
 import java.util.Collections;
 
 public final class Net {
+    private static final long T0 = System.nanoTime();
+    /**
+     * Đồng hồ chỉ để đo khoảng thời gian (mili giây), không nhảy khi loa chỉnh lại ngày giờ. R1 không có pin đồng hồ: vừa cắm điện là 20/01,
+     * có mạng mới nhảy tới ngày thật, nên đo bằng currentTimeMillis thì tưởng đã trôi qua mấy tháng.
+     */
+    static long up() { return 1000000000L + (System.nanoTime() - T0) / 1000000; }
+
     /** Đã có mạng (có địa chỉ IP thật). */
     public static boolean online() { return !hotspot && !NO_IP.equals(ip()); }
     /** Loa đang tự phát WiFi (có IP nhưng không ra được mạng nào). */

@@ -1,9 +1,16 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.23.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.23.1.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.23.1 — sửa lỗi tự khởi động lại sau khi cắm điện
+
+- **App không còn tự khởi động lại oan** (báo “luồng chính của app bị treo”) lúc loa vừa có mạng và chỉnh lại ngày giờ.
+- **Phát tiếp nhạc sau khi mất điện**: đợi loa chỉnh đúng ngày giờ rồi mới xét, trước đây hay bị bỏ qua.
+- **DLNA**: mở được bài có tên chứa dấu cách, dấu tiếng Việt, ngoặc (trước đây im lặng); điện thoại dễ tìm thấy loa hơn khi WiFi yếu; dòng trạng thái DLNA ghi rõ hỏng ở khâu nào.
+- Mất Internet thì nhật ký lỗi ghi một dòng ngắn dễ hiểu, không còn dồn hàng chục dòng.
 
 ### Bản 2.23 — bật tắt đèn, ổ cắm ngay từ loa
 

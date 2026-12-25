@@ -128,7 +128,7 @@ public final class WebServer {
             String range = null;
             String h;
             Map<String, String> heads = new HashMap<>();
-            if (Net.hotspot && !s.getInetAddress().isLoopbackAddress()) svc.hotspot.used = System.currentTimeMillis();
+            if (Net.hotspot && !s.getInetAddress().isLoopbackAddress()) svc.hotspot.used = Net.up();
             while (!(h = readLine(in)).isEmpty()) {
                 int i = h.indexOf(':');
                 if (i <= 0) continue;

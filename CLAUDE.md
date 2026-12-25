@@ -126,6 +126,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 
 - Mọi hàm Java/Android mới hơn API 22 làm app chết (NoSuchMethodError) — tin `apicheck`, đừng tắt nó.
   Bỏ qua có lý do: Media3, Guava, Conscrypt, phần desktop của Rhino/Kotlin/OkHttp (xem `ALLOW` trong apicheck.py).
+- R1 không có pin đồng hồ: vừa bật là 20/01, có mạng thì nhảy tới ngày thật. Đo khoảng thời gian phải dùng `Net.up()`, không dùng `currentTimeMillis` (chốt tự phục hồi từng khởi động lại app oan, sửa ở 2.23.1). Thử trên máy ảo: `date` lùi rồi tiến.
 - Media3 ≥ 1.9 đòi Android 6: giữ 1.8.x.
 - `AudioTrack` MODE_STREAM chỉ ra tiếng khi bộ đệm ĐẦY: ghi thiếu vài trăm khung là câm mà không báo lỗi (`Bgm` 2.20). Thử tiếng trên máy ảo phải xem `getPlaybackHeadPosition` / `dumpsys media.audio_flinger` có tăng, đừng chỉ xem nhật ký.
 - OTA qua `AdbLocal`: đóng kết nối ADB là adbd gửi HUP giết `pm`. Lệnh cài phải là `trap '' HUP; … pm install -r … > log &`

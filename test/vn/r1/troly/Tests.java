@@ -969,6 +969,9 @@ public class Tests {
             eq("phát tiếp: bài", "radio: VOV1", st.queue.get(st.index).q);
             eq("phát tiếp: không giữ link tạm", null, st.queue.get(0).url);
             eq("phát tiếp: âm lượng", 40, st.volume);
+            eq("phát tiếp: đồng hồ còn 20/01 thì đợi", "true false", Resume.clockBehind(st, NOW - 300 * 86400000L) + " " + Resume.clockBehind(st, NOW + 1000));
+            eq("mất mạng: ghi một câu ngắn", "chưa vào được Internet (không tìm thấy api.tenclass.net)", L.offline(new java.util.concurrent.ExecutionException(new java.net.UnknownHostException("Unable to resolve host \"api.tenclass.net\": No address associated with hostname"))));
+            eq("lỗi khác vẫn ghi đủ", null, L.offline(new java.io.IOException("Connection reset")));
             eq("phát tiếp: mới mất điện", true, Resume.shouldResume(st, NOW + 3600000));
             eq("phát tiếp: quá 12 tiếng thì thôi", false, Resume.shouldResume(st, NOW + 13 * 3600000L));
             eq("phát tiếp: đã dừng thì thôi", false, Resume.shouldResume(Resume.parse(Resume.json(q, 0, 0, 40, false, NOW).toString()), NOW + 1000));
@@ -1035,6 +1038,9 @@ public class Tests {
             eq("DLNA: ký tự mã hóa số trong link", "http://192.168.1.5/a?x=1&y=2|Phát từ điện thoại|", played[0]);
             d.handle("POST", "/dlna/AVTransport/control", h, "<CurrentURI><![CDATA[http://192.168.1.5/b?x=1&y=2]]></CurrentURI>");
             eq("DLNA: link trong CDATA", "http://192.168.1.5/b?x=1&y=2|Phát từ điện thoại|", played[0]);
+            eq("DLNA: tên file có dấu cách, dấu tiếng Việt, ngoặc", "http://192.168.1.5:80/B%C3%A0i%20h%C3%A1t%201%20%5BMV%5D%20100%25%231.mp3?x=1&y=%20", Dlna.cleanUrl("http://192.168.1.5:80/Bài hát 1 [MV] 100%#1.mp3?x=1&y=%20"));
+            d.handle("POST", "/dlna/AVTransport/control", h, "<CurrentURI>http://192.168.1.5/Bài 1.mp3</CurrentURI>");
+            eq("DLNA: phát link đã sửa", "http://192.168.1.5/B%C3%A0i%201.mp3|Phát từ điện thoại|", played[0]);
             eq("DLNA: sự kiện ConnectionManager", true, d.lastChange("ConnectionManager").contains("<SinkProtocolInfo>http-get"));
             java.util.Map<String, String> rq = new java.util.HashMap<>();
             rq.put("remote-addr", "192.168.1.9");

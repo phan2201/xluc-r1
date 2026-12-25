@@ -49,6 +49,9 @@ public final class Resume {
     }
 
     /** Có nên phát tiếp không. */
+    /** Đồng hồ loa đang sớm hơn lúc lưu: chưa chỉnh giờ sau khi cắm điện. */
+    static boolean clockBehind(State s, long now) { return now < s.saved - 60000; }
+
     static boolean shouldResume(State s, long now) {
         return s != null && s.playing && !s.queue.isEmpty() && now - s.saved < MAX_AGE && now >= s.saved - 60000;
     }

@@ -507,8 +507,8 @@ final class Updater {
         a.run(detachedInstall(apk, downgrade), 15000);
         launched = true;                                   // từ đây pm tự chạy: không được gọi cài lần nữa bằng đường khác
         status = "Android đang cài bản mới (có thể mất vài phút, loa sẽ tự khởi động lại)…";
-        long end = System.currentTimeMillis() + INSTALL_WAIT_MS;
-        while (System.currentTimeMillis() < end) {
+        long end = Net.up() + INSTALL_WAIT_MS;
+        while (Net.up() < end) {
             Thread.sleep(3000);
             String r = verdict(a.run("cat " + ADB_LOG + " 2>/dev/null", 10000));
             if (r != null) return r;
