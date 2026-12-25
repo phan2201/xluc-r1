@@ -1,9 +1,9 @@
 {
- "versionCode": 57,
- "versionName": "2.25",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/356d56a4fb836b73b35417adbcd97daded717571/XLUC-R1-2.25.apk",
- "sha256": "0782699e14d3f86f299e790ac84e31e9da7a168ebae33c30af2d9cf8d84d3606",
+ "versionCode": 58,
+ "versionName": "2.25.1",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/575751bc08b586f987740d37e261df6130dbe71e/XLUC-R1-2.25.1.apk",
+ "sha256": "eac5118c2ccc7c90bdb346c8287f1c8167478c4100b8448a2d3c3aa7555f26ef",
  "size": 10266880,
- "notes": "Key của loa: loa đang dùng giữ nguyên mọi tính năng, không cần key. Loa mới cài dùng đủ 7 ngày, sau đó còn phần cơ bản",
- "source": "4f859369e59affe2fce146c1acf0a06081d2af38"
+ "notes": "Từ bản này loa cần key: mọi loa dùng đủ tính năng 7 ngày, sau đó nhập key để dùng tiếp, chưa có key thì còn phần cơ bản. Mã máy ở Cài đặt → Key của loa",
+ "source": "d542fef8d82c6c5f3e87af608fdd2da643f0d70f"
 }
