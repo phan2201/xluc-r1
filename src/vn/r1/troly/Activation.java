@@ -14,7 +14,7 @@ import org.json.JSONObject;
 
 /**
  * Key của loa: mỗi key gắn với một mã máy, do người phát hành ký bằng khóa bí mật (tools/tao-key.html); app chỉ giữ khóa công khai nên không
- * tự tạo key được. Kiểm tra ngay trên loa, không cần Internet. Mọi loa dùng đủ 7 ngày chạy (tính từ lúc có bản dùng key), sau đó còn phần cơ bản (gate, deny, song).
+ * tự tạo key được. Kiểm tra ngay trên loa, không cần Internet. Mọi loa dùng Premium 7 ngày liền theo lịch (kể cả lúc rút điện), sau đó về bản Free (gate, deny, song).
  * Dữ liệu đã lưu không bao giờ bị xóa. PUB trống = bản dựng này không dùng key, mọi thứ mở.
  */
 final class Activation {
@@ -22,7 +22,8 @@ final class Activation {
     static final String PUB = "d0c721bd3fbcf9b6509c78bca80c4f3f87c37c5ef075faf3f71ef93b4c18d506ca384d386a4f37975d6c9e80e9373811257569d63c0ae6f1dad8b20b73d28880";
     /** Loa của chủ app: không cần key, có thêm bảng tạo key (/chu) và đường dẫn GitHub. */
     static final String OWNER = "R1-9VCR-30J8";
-    static final long TRIAL = 7 * 86400000L;                           // tính theo thời gian loa chạy, vì đồng hồ R1 hay sai lúc vừa cắm điện
+    static final long TRIAL = 7 * 86400000L;                           // 7 ngày theo lịch kể từ lúc loa chạy app lần đầu
+    static final long REAL = 1577836800000L + 2526 * 86400000L;        // 1/12/2026: đồng hồ loa sớm hơn mốc này là chưa chỉnh
     static final int SONGS = 5, ALARMS = 1;                            // phần cơ bản: số bài mỗi ngày, số báo thức / nhắc việc
     /** Cách liên hệ người phát hành, hiện trên trang nhập key. */
     static final String CONTACT = "https://web.facebook.com/doxuan.luc.14";
@@ -36,7 +37,9 @@ final class Activation {
     private final Context ctx;
     private final String pub;
     private volatile boolean valid;
-    private volatile long run = 0;                                     // loa đã chạy bao lâu từ lúc cài (ms)
+    private volatile long run = 0;                                     // đã qua bao lâu kể từ lần đầu (ms)
+    private volatile long start = 0;                                   // thời điểm bắt đầu; 0 = loa chưa có giờ đúng lần nào
+    private long wall, upAt;
     private volatile int exp = 0;
     private volatile String code = "";
 
@@ -47,8 +50,8 @@ final class Activation {
         if (pub.isEmpty()) return;
         try {
             JSONObject m = mark(null);                                 // gỡ app rồi cài lại: nhớ thời gian đã dùng thử và key cũ
-            if (!sp.contains("run") && m.has("run")) sp.edit().putLong("run", m.optLong("run")).putString("key", m.optString("key")).putString("code", m.optString("code")).commit();
-            run = sp.getLong("run", 0);
+            if (!sp.contains("run") && m.has("run")) sp.edit().putLong("run", m.optLong("run")).putLong("start", m.optLong("start")).putString("key", m.optString("key")).putString("code", m.optString("code")).commit();
+            run = sp.getLong("run", 0); start = sp.getLong("start", 0);
         } catch (Exception e) { L.e("Key", e); }
         code();
         check(sp.getString("key", ""));
@@ -64,24 +67,62 @@ final class Activation {
         } catch (Throwable e) { return new JSONObject(); }
     }
     private void keep() {
-        sp.edit().putLong("run", run).commit();
-        try { mark(new JSONObject().put("run", run).put("key", sp.getString("key", "")).put("code", code)); } catch (Exception ignored) { }
+        sp.edit().putLong("run", run).putLong("start", start).commit();
+        try { mark(new JSONObject().put("run", run).put("start", start).put("key", sp.getString("key", "")).put("code", code)); } catch (Exception ignored) { }
     }
-    /** Cộng thời gian chạy; ghi lại mỗi 10 phút. */
-    void ran(long ms) { if (pub.isEmpty()) return; long b = run; if (run < 400 * 86400000L) run += ms; if (b / 600000 != run / 600000 || b < TRIAL != run < TRIAL) keep(); }
+    /** Gọi mỗi phút. */
+    void ran(long ms) { ran(ms, System.currentTimeMillis(), Net.online()); }
+    /**
+     * Tính 7 ngày theo lịch, kể cả lúc loa rút điện. Đồng hồ R1 sai lúc vừa cắm điện, nên chỉ tin khi có mạng, qua mốc REAL và
+     * chạy đều từ lần xét trước; chưa tin được thì cộng thời gian loa chạy. Ghi lại mỗi 10 phút.
+     */
+    synchronized void ran(long ms, long now, boolean online) {
+        long up = Net.up();
+        boolean ok = online && now > REAL && wall > 0 && Math.abs(now - wall - (up - upAt)) < 5000;
+        wall = now; upAt = up;
+        if (pub.isEmpty() || run >= TRIAL) return;
+        long b = run, s = start;
+        if (ok) {
+            start = start == 0 ? now - run : Math.min(start, now - run);
+            run = Math.max(run, now - start);
+        } else run += ms;
+        if (s == 0 && start != 0 || b / 600000 != run / 600000 || run >= TRIAL) keep();
+    }
     boolean trial() { return !pub.isEmpty() && !owner() && !keyed() && run < TRIAL; }
     int daysLeft() { return trial() ? (int) ((TRIAL - run + 86399999) / 86400000) : 0; }
     private boolean keyed() { return valid && !expired(exp, System.currentTimeMillis()); }
 
+    /** Lúc hết bản Premium (ms); 0 = không hết, chưa biết hoặc đang là bản Free. */
+    long end() {
+        if (pub.isEmpty() || owner()) return 0;
+        if (keyed()) return exp > 0 ? DAY0 + (exp + 1) * 86400000L : 0;
+        return trial() && start > 0 ? start + TRIAL : 0;
+    }
+    /** Số ngày Premium còn lại; 999 = không giới hạn. */
+    private int left(long now) { return keyed() ? exp > 0 ? (int) Math.min(999, (end() - now + 86399999) / 86400000) : 999 : daysLeft(); }
+
+    /** Mục "Hết bản Premium" tự có trong lịch, null nếu không có ngày hết. */
+    Notes.Note note(java.util.TimeZone tz) {
+        long e = end();
+        if (e == 0) return null;
+        Notes.Note n = new Notes.Note();
+        n.id = -1; n.sys = true; n.color = "orange";
+        n.title = "Hết bản Premium";
+        n.text = "Nhập key để dùng tiếp đủ tính năng. Chưa có key thì loa chuyển sang bản Free, dữ liệu vẫn còn.";
+        if (keyed()) n.date = Days.today(e - 86400000L, java.util.TimeZone.getTimeZone("UTC"));      // key ghi ngày cuối còn dùng được
+        else { n.date = Days.today(e, tz); n.time = Timers.minutes(e, tz); }
+        return n;
+    }
+
     /** Câu nhắc cần đọc lúc này (mỗi mốc một lần), null nếu không có. */
     String remind() {
-        if (pub.isEmpty() || owner() || keyed()) return null;
-        int d = daysLeft();
-        if (valid) return sp.getInt("said", 99) == -1 ? null : "Key của loa đã hết hạn. Loa vẫn dùng được phần cơ bản.";
-        return d > 2 || sp.getInt("said", 99) <= d ? null : d > 0 ? "Loa còn " + d + " ngày dùng thử đủ tính năng. Muốn dùng tiếp thì nhập key trên trang của loa."
-                : "Đã hết 7 ngày dùng thử. Loa vẫn dùng được phần cơ bản, muốn mở đủ thì nhập key trên trang của loa.";
+        if (pub.isEmpty() || owner()) return null;
+        if (valid && !keyed()) return sp.getInt("said", 99) == -1 ? null : "Key của loa đã hết hạn, loa chuyển sang bản Free.";
+        int d = left(System.currentTimeMillis());
+        return d > 2 || sp.getInt("said", 99) <= d ? null : d > 0 ? "Bản Premium của loa còn " + d + " ngày. Muốn dùng tiếp đủ tính năng thì nhập key trên trang của loa."
+                : "Đã hết 7 ngày dùng bản Premium, loa chuyển sang bản Free. Muốn mở đủ thì nhập key trên trang của loa.";
     }
-    void reminded() { sp.edit().putInt("said", valid ? -1 : daysLeft()).commit(); }
+    void reminded() { sp.edit().putInt("said", valid && !keyed() ? -1 : left(System.currentTimeMillis())).commit(); }
 
     boolean owner() { return !pub.isEmpty() && OWNER.equals(code); }
     boolean dormant() { return pub.isEmpty(); }
@@ -179,7 +220,7 @@ final class Activation {
     JSONObject json() throws Exception {
         boolean late = valid && expired(exp, System.currentTimeMillis());
         return new JSONObject().put("ok", true).put("used", !dormant()).put("on", on()).put("valid", valid && !late).put("code", dormant() ? "" : code())
-                .put("until", valid && exp > 0 ? DAY0 + exp * 86400000L : 0).put("late", late).put("trial", trial()).put("left", daysLeft()).put("songs", on() ? -1 : songsLeft()).put("max", SONGS).put("contact", CONTACT).put("owner", owner()).put("report", !Report.URL.isEmpty());
+                .put("until", valid && exp > 0 ? DAY0 + exp * 86400000L : 0).put("late", late).put("trial", trial()).put("left", daysLeft()).put("end", end()).put("songs", on() ? -1 : songsLeft()).put("max", SONGS).put("contact", CONTACT).put("owner", owner()).put("report", !Report.URL.isEmpty());
     }
 
     // ------------------------------------------------------------------ phần cần key
@@ -214,7 +255,7 @@ final class Activation {
     String song(Music.Item it) {
         if (on()) return null;
         if (radio(it)) return Music.vovUrl(it.q.substring(6)) != null ? null : "Chưa có key thì loa chỉ mở được các kênh VOV.";
-        return songsLeft() > 0 ? null : "Hôm nay đã nghe hết " + SONGS + " bài của phần cơ bản. Nhập key trên trang của loa để nghe không giới hạn.";
+        return songsLeft() > 0 ? null : "Hôm nay đã nghe hết " + SONGS + " bài của bản Free. Nhập key trên trang của loa để nghe không giới hạn.";
     }
 
     /** Lệnh từ trang điều khiển cần key không. Xem, dừng, xóa thì luôn được. */

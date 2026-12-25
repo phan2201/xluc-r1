@@ -126,6 +126,7 @@ public class TroLyService extends Service {
         L.persist(new java.io.File(getFilesDir(), "errors.txt"));
         timers = new Timers(new java.io.File(getFilesDir(), "timers.json"));
         notes = new Notes(new java.io.File(getFilesDir(), "notes.json"));
+        notes.auto = new Notes.Auto() { @Override public Notes.Note get() { return key == null ? null : key.note(tz()); } };
         favs = new Favorites(new java.io.File(getFilesDir(), "favorites.json"));
         weather = new Weather(cfg);
         updater = new Updater(this, cfg);
@@ -1190,7 +1191,7 @@ public class TroLyService extends Service {
         key.ran(60000);
         report.tick(cfg.b("keyReport"), key.code(), updater.currentName(), key.owner() ? "owner" : key.trial() ? "trial" : key.on() ? "on" : "off");
         boolean on = key.on();
-        if (on != wasOn) { wasOn = on; if (!on) { L.i("Key: hết thời gian dùng thử, còn phần cơ bản"); sleep.stop(3); bgm.stop(); } onConfigChanged(); }
+        if (on != wasOn) { wasOn = on; if (!on) { L.i("Key: hết bản Premium, chuyển sang bản Free"); sleep.stop(3); bgm.stop(); } onConfigChanged(); }
         String m = key.remind();
         int h = java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY);
         if (m == null || h < 8 || h >= 21 || isBusy() || ringing || player.isPlaying() || sleep.on() || !Net.online()) return;
@@ -1203,7 +1204,7 @@ public class TroLyService extends Service {
         if (key.on()) return;
         int n = 0;
         for (Timers.Entry e : timers.all()) if (Timers.ALARM.equals(e.kind) || Timers.REMIND.equals(e.kind)) n++;
-        if (n >= Activation.ALARMS) throw new Activation.NeedKey("Phần cơ bản chỉ đặt được " + Activation.ALARMS + " báo thức. Xóa cái cũ, hoặc nhập key trên trang của loa.");
+        if (n >= Activation.ALARMS) throw new Activation.NeedKey("Bản Free chỉ đặt được " + Activation.ALARMS + " báo thức. Xóa cái cũ, hoặc nhập key trên trang của loa.");
     }
 
     /** Lệnh thiết bị trong nhà: loa làm trực tiếp, không được thì gửi Home Assistant; null nếu không phải / không hiểu. */

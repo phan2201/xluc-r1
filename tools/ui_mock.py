@@ -68,7 +68,7 @@ class H(http.server.BaseHTTPRequestHandler):
             n=int(time.time()*1000); GAS.extend([dict(c=b['add']['c'],n=b['add']['n'],l=0)] if 'add' in b else []); return self.send(dict(ok=True,list=GAS+[dict(c='R1-9VCR-30J8',n='',l=n-3600000,v='2.26',k='owner'),dict(c='R1-AAAA-BBBB',n='',l=n-7200000,v='2.26',k='trial'),dict(c='R1-CCCC-DDDD',n='Anh Tú',l=n-9*86400000,v='2.25.1',k='on')]))
         if p=='/api/key':
             if b.get('key'): KEY[0]='on'
-            return self.send(dict(ok=True,used=True,on=KEY[0]!='off',valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,songs=3,max=5,contact='https://example.com/lien-he',owner=KEY[0]=='owner',report=True))
+            return self.send(dict(ok=True,used=True,on=KEY[0]!='off',valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,end=1798446000000 if KEY[0]=='trial' else 0,songs=3,max=5,contact='https://example.com/lien-he',owner=KEY[0]=='owner',report=True))
         if p=='/api/ytcode': return self.send(dict(ok=True,code='637 686 662 222'))
         if p=='/api/ping': return self.send(dict(ok=True))
         if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
@@ -93,6 +93,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if a in('stop','hush'): SL.update(mix={},left=0); SL['mode']=SL['mode'] and a=='hush'
             return self.send(dict(SL,ok=True))
         if p=='/api/notes':
+            N[:]=[x for x in N if x['id']>0]+([dict(id=-1,sys=True,date=20261228,time=920,title='Hết bản Premium',text='Nhập key để dùng tiếp đủ tính năng. Chưa có key thì loa chuyển sang bản Free, dữ liệu vẫn còn.',color='orange',repeat='',remind=True,before=[0])] if KEY[0]=='trial' else [])
             if a=='save':
                 n=b['note']; 
                 if n['id']: N[:]=[x for x in N if x['id']!=n['id']]

@@ -670,7 +670,7 @@ public final class WebServer {
                 if (y < 1900 || y > 2100 || mo < 1 || mo > 12) throw new Exception("Tháng không hợp lệ");
                 int first = Days.key(y, mo, 1), k0 = Days.plus(first, -Days.dow(Days.cal(first, svc.tz())), svc.tz());
                 org.json.JSONArray days = new org.json.JSONArray();
-                java.util.List<Notes.Note> all = svc.notes.all();
+                java.util.List<Notes.Note> all = svc.notes.view();
                 for (int i = 0, k = k0; i < 42; i++, k = Days.plus(k, 1, svc.tz())) {
                     int[] l = Lunar.fromSolar(k % 100, k / 100 % 100, k / 10000);
                     org.json.JSONArray ids = new org.json.JSONArray();

@@ -24,12 +24,12 @@ final class Notes {
     static final class Note {
         int id, date, time = -1;                         // date = yyyymmdd (lần đầu); time = phút trong ngày, -1 = cả ngày
         String title = "", text = "", color = "blue", repeat = "";   // repeat: "" daily weekly monthly yearly lmonthly lyearly
-        boolean remind = true;
+        boolean remind = true, sys = false;               // sys: app tự thêm (ngày hết Premium), không lưu, không sửa được
         List<Integer> before = new ArrayList<>();        // nhắc trước bao nhiêu phút (0 = đúng giờ)
 
         JSONObject json() throws Exception {
             return new JSONObject().put("id", id).put("date", date).put("time", time).put("title", title).put("text", text).put("color", color)
-                    .put("repeat", repeat).put("remind", remind).put("before", new JSONArray(before));
+                    .put("repeat", repeat).put("remind", remind).put("before", new JSONArray(before)).put("sys", sys);
         }
 
         static Note from(JSONObject o) throws Exception {
@@ -122,9 +122,15 @@ final class Notes {
     synchronized boolean delete(int id) { for (int i = 0; i < list.size(); i++) if (list.get(i).id == id) { list.remove(i); save(); return true; } return false; }
     synchronized List<Note> all() { return new ArrayList<>(list); }
 
+    /** Mục app tự thêm vào lịch lúc xem; việc nhắc bằng giọng nói do nơi khác lo. */
+    interface Auto { Note get(); }
+    volatile Auto auto;
+    /** Mọi mục để hiện trên lịch. */
+    List<Note> view() { List<Note> o = all(); Note n = auto == null ? null : auto.get(); if (n != null) o.add(n); return o; }
+
     synchronized List<Note> on(int key, TimeZone tz) {
         List<Note> o = new ArrayList<>();
-        for (Note n : list) if (n.on(key, tz)) o.add(n);
+        for (Note n : view()) if (n.on(key, tz)) o.add(n);
         Collections.sort(o, new Comparator<Note>() { @Override public int compare(Note a, Note b) { return a.time != b.time ? a.time - b.time : a.id - b.id; } });
         return o;
     }

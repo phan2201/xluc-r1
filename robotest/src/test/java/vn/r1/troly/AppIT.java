@@ -1753,7 +1753,21 @@ public class AppIT {
             JSONObject alarm = new JSONObject().put("action", "alarm").put("alarm", new JSONObject().put("hm", 390).put("days", 127));
             assertTrue(post("/api/timers", alarm.toString()).getBoolean("ok")); assertTrue(post("/api/timers", alarm.toString()).getBoolean("ok"));
 
-            for (int i = 0; i < 6 * 1440 + 1; i++) a.ran(60000);
+            Notes.Note none = a.note(svc.tz()); assertNull("loa chưa có giờ đúng thì chưa biết ngày hết", none);
+            long t0 = 1798200000000L; long[] w = {t0};                                         // giờ trong loa giả đi cùng Net.up()
+            a.ran(0, w[0], true); a.ran(0, w[0], true);
+            assertTrue(a.end() > 0 && Math.abs(a.end() - (t0 + 6 * 86400000L)) < 60000);
+            JSONObject cal = post("/api/notes", "{\"action\":\"month\",\"y\":2026,\"m\":12}"); JSONObject sysNote = null;
+            for (int i = 0; i < cal.getJSONArray("notes").length(); i++) if (cal.getJSONArray("notes").getJSONObject(i).getBoolean("sys")) sysNote = cal.getJSONArray("notes").getJSONObject(i);
+            assertNotNull("lịch có ngày hết Premium", sysNote); assertEquals(Days.today(t0 + 6 * 86400000L, svc.tz()), sysNote.getInt("date"));
+            assertTrue("mục tự thêm không lưu vào lịch của người dùng", svc.notes.all().isEmpty());
+            a.ran(60000, t0 + 3 * 86400000L, false); assertEquals("chưa tin đồng hồ thì chỉ cộng thời gian chạy", 6, a.daysLeft());
+            a.ran(60000, t0 + 4 * 86400000L, true); assertEquals("đồng hồ vừa nhảy: chưa tin", 6, a.daysLeft());
+            a.ran(60000, t0 + 4 * 86400000L, true); assertEquals("rút điện 4 ngày vẫn tính", 2, a.daysLeft());
+            assertTrue(a.remind().contains("còn 2 ngày"));
+            assertEquals(a.end(), new Activation(svc).end());                                  // nhớ mốc bắt đầu sau khi mở lại
+            for (int i = 0; i < 2 * 1440 + 1; i++) a.ran(60000, 0, false);
+            assertNull("bản Free không còn ngày hết", a.note(svc.tz()));
             assertFalse(a.on()); assertEquals("off", get("/api/status").getString("key"));
             assertTrue(a.remind().startsWith("Đã hết 7 ngày")); a.reminded(); assertNull("chỉ nhắc một lần", a.remind());
             assertEquals("xiaozhi", svc.cfg.s("mode")); assertEquals("", svc.cfg.s("haUrl")); assertEquals("solid", svc.cfg.s("ledFx"));
@@ -1764,7 +1778,7 @@ public class AppIT {
             assertFalse("lưu cả trang không làm mất cài đặt cũ", post("/api/config", "{\"mode\":\"xiaozhi\",\"haUrl\":\"\"}").has("_need"));
             assertEquals("báo thức đã đặt còn đủ", 2, svc.timers.all().size());
             assertTrue("không thêm được cái mới", post("/api/timers", alarm.toString()).getBoolean("need"));
-            assertTrue(svc.localCommand("báo thức 5 giờ sáng").startsWith("Phần cơ bản chỉ đặt"));
+            assertTrue(svc.localCommand("báo thức 5 giờ sáng").startsWith("Bản Free chỉ đặt"));
             assertTrue("hẹn giờ đếm ngược vẫn được", svc.localCommand("hẹn giờ 10 phút").contains("10 phút"));
             assertTrue(svc.localCommand("bật tiếng mưa").contains("cần key"));
             Music.Item it = new Music.Item("Bài", "yt:aaaaaaaaaaa", "http://127.0.0.1:9/a");
@@ -1777,6 +1791,7 @@ public class AppIT {
             sg.initSign(kp.getPrivate()); sg.update("XLUC-R1|R1-7K3F-92QD|1|0".getBytes("UTF-8"));
             JSONObject ok = post("/api/key", new JSONObject().put("key", "KEY: " + Activation.enc(Tuya.join(new byte[]{1, 0, 0}, sg.sign()))).toString());
             assertTrue(ok.toString(), ok.getBoolean("valid")); assertTrue(a.on());
+            assertEquals("key dùng mãi: không có ngày hết", 0, a.end()); assertNull(a.remind());
             assertEquals("claude", svc.cfg.s("mode")); assertEquals("http://1.2.3.4:8123", svc.cfg.s("haUrl")); assertEquals("aurora", svc.cfg.s("ledFx"));
             svc.getSharedPreferences("key", 0).edit().clear().commit();
             assertTrue("gỡ app rồi cài lại vẫn nhớ key", new Activation(svc).json().getBoolean("valid"));
@@ -1790,8 +1805,8 @@ public class AppIT {
         svc.getSharedPreferences("key", 0).edit().clear().putBoolean("old", true).commit();
         Activation a = new Activation(svc, "00");
         assertTrue(a.trial()); assertEquals(7, a.daysLeft()); assertNull("chưa sắp hết thì chưa nhắc", a.remind());
-        a.ran(5 * 86400000L); assertTrue(a.remind().contains("còn 2 ngày"));
-        a.ran(2 * 86400000L); assertFalse(a.on());
+        a.ran(5 * 86400000L, 0, false); assertTrue(a.remind().contains("còn 2 ngày"));
+        a.ran(2 * 86400000L, 0, false); assertFalse(a.on());
         svc.getSharedPreferences("key", 0).edit().clear().commit();
         assertFalse("cài lại không được thêm 7 ngày", new Activation(svc, "00").on());
         assertTrue("bản không gắn khóa công khai thì không khóa gì", new Activation(svc, "").on());
