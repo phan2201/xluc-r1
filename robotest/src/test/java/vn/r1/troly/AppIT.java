@@ -1655,4 +1655,25 @@ public class AppIT {
         String gone = svc.localCommand("bật đèn phòng khách");
         assertTrue(gone, gone.startsWith("Đèn phòng khách: không trả lời"));
     }
+
+    /** Trình phát dưới tay app YouTube: đúng thứ tự dù đang bật ngẫu nhiên, đổi danh sách không ngắt bài. */
+    @Test public void youtubeCastTarget() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        assertTrue(get("/api/status").getString("ytInfo").startsWith("Đang bật"));
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + WebServer.port + "/dial/desc.xml").openConnection();
+        assertEquals(200, c.getResponseCode()); assertTrue(c.getHeaderField("Application-URL").endsWith("/dial/apps"));
+        YtCast.Target t = svc.ytTarget();
+        assertEquals("", t.state().video);
+        svc.player.shuffle = true;
+        java.util.List<Music.Item> l = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) { Music.Item it = new Music.Item("Bài " + i, "yt:aaaaaaaaaa" + i, "http://127.0.0.1:9/" + i); it.phone = true; l.add(it); }
+        for (int k = 0; k < 5; k++) { svc.player.playList(l, 3); assertEquals("bật ngẫu nhiên vẫn mở đúng bài đã chọn", 3, svc.player.index()); }
+        svc.player.shuffle = false;
+        svc.player.playList(l, 3);
+        YtCast.State s = t.state();
+        assertEquals("aaaaaaaaaa3", s.video); assertTrue(s.prev && s.next);
+        t.update(java.util.Arrays.asList("aaaaaaaaaa3", "bbbbbbbbbbb"), 0);
+        assertEquals(0, t.state().index); assertEquals("aaaaaaaaaa3", t.state().video); assertEquals(2, svc.player.queue().size());
+        t.stop(); assertEquals("", t.state().video);
+    }
 }

@@ -61,6 +61,8 @@ public final class Dlna {
     private volatile MulticastSocket sock;
     private String uri = "", meta = "";
     private int muteVol = -1;
+    volatile YtCast yt;                                     // nút truyền của YouTube dùng chung cổng tìm thiết bị
+    boolean renderer = true;                                // false: chỉ mở cổng tìm thiết bị cho YouTube, không nhận nhạc DLNA
     private final Map<String, String> subs = new ConcurrentHashMap<>();    // SID -> địa chỉ gọi lại
     private final Map<String, Integer> seq = new ConcurrentHashMap<>();
 
@@ -147,9 +149,12 @@ public final class Dlna {
 
     String location(String ip, int port) { return "http://" + ip + ":" + port + "/dlna/desc.xml"; }
 
-    /** Các loại mà loa trả lời / quảng bá: {ST/NT, USN}. */
+    /** Các loại mà loa trả lời / quảng bá: {ST/NT, USN, trang mô tả}. */
     List<String[]> targets() {
         List<String[]> l = new ArrayList<>();
+        YtCast y = yt;
+        if (y != null) { String v = "uuid:" + y.uuid, d = "/dial/desc.xml"; for (String s : new String[]{YtCast.SERVICE, YtCast.DEVICE, "upnp:rootdevice"}) l.add(new String[]{s, v + "::" + s, d}); l.add(new String[]{v, v, d}); }
+        if (!renderer) return l;
         String u = "uuid:" + uuid;
         l.add(new String[]{"upnp:rootdevice", u + "::upnp:rootdevice"});
         l.add(new String[]{u, u});
@@ -167,16 +172,18 @@ public final class Dlna {
         String st = m.group(1);
         for (String[] x : targets()) {
             if (st.equals("ssdp:all") || st.equalsIgnoreCase(x[0])) {
-                out.add("HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nEXT:\r\nLOCATION: " + location(ip, port)
+                out.add("HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nEXT:\r\nLOCATION: " + (x.length > 2 ? "http://" + ip + ":" + port + x[2] : location(ip, port))
                         + "\r\nSERVER: Android/5.1 UPnP/1.0 XLUC-R1/2\r\nST: " + x[0] + "\r\nUSN: " + x[1] + "\r\n\r\n");
             }
         }
         return out;
     }
 
-    String notify(String nt, String usn, boolean alive, String ip, int port) {
+    String notify(String nt, String usn, boolean alive, String ip, int port) { return notify(new String[]{nt, usn}, alive, ip, port); }
+    private String notify(String[] x, boolean alive, String ip, int port) {
+        String nt = x[0], usn = x[1];
         return "NOTIFY * HTTP/1.1\r\nHOST: " + GROUP + ":" + SSDP_PORT + "\r\n"
-                + (alive ? "CACHE-CONTROL: max-age=1800\r\nLOCATION: " + location(ip, port) + "\r\nSERVER: Android/5.1 UPnP/1.0 XLUC-R1/2\r\n" : "")
+                + (alive ? "CACHE-CONTROL: max-age=1800\r\nLOCATION: " + (x.length > 2 ? "http://" + ip + ":" + port + x[2] : location(ip, port)) + "\r\nSERVER: Android/5.1 UPnP/1.0 XLUC-R1/2\r\n" : "")
                 + "NT: " + nt + "\r\nNTS: ssdp:" + (alive ? "alive" : "byebye") + "\r\nUSN: " + usn + "\r\n\r\n";
     }
 
@@ -222,7 +229,7 @@ public final class Dlna {
     private void announce(MulticastSocket s, String ip, boolean alive) throws Exception {
         InetAddress g = InetAddress.getByName(GROUP);
         for (String[] x : targets()) {
-            byte[] b = notify(x[0], x[1], alive, ip, WebServer.port).getBytes("UTF-8");
+            byte[] b = notify(x, alive, ip, WebServer.port).getBytes("UTF-8");
             s.send(new DatagramPacket(b, b.length, g, SSDP_PORT));
         }
     }
@@ -317,6 +324,7 @@ public final class Dlna {
     static Resp xml(String body) { return new Resp(200, "text/xml; charset=\"utf-8\"", body); }
 
     public Resp handle(String method, String path, Map<String, String> h, String body) {
+        if (!renderer) return new Resp(404, "text/plain", "DLNA đang tắt");
         seen(h.get("remote-addr"), path.endsWith("/control") ? "đã kết nối tới loa" : "đã thấy loa");
         try {
             if (path.equals("/dlna/desc.xml")) return xml(description());

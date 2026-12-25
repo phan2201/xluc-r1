@@ -40,6 +40,7 @@ public class TroLyService extends Service {
     Resume resume;
     private Resume.State resumeState;
     volatile Dlna dlna;
+    volatile YtCast yt;
     volatile AirPlay air;
     HomeAssistant ha;
     BtSpeaker bt;
@@ -268,6 +269,7 @@ public class TroLyService extends Service {
         web.stop();
         if (air != null) air.stop();
         if (mdns != null) mdns.stop();
+        if (yt != null) yt.stop();
         if (dlna != null) dlna.stop();
         ha.stop();
         bt.stop();
@@ -1208,14 +1210,20 @@ public class TroLyService extends Service {
 
     synchronized void applyServices() {
         eq.apply(cfg);
-        String dk = cfg.b("dlnaOn") + "|" + cfg.s("dlnaName");
+        String dk = cfg.b("dlnaOn") + "|" + cfg.b("dlnaYt") + "|" + cfg.s("dlnaName");
         if (!dk.equals(dlnaKey)) {
             dlnaKey = dk;
             if (dlna != null) dlna.stop();
             dlna = null;
-            if (cfg.b("dlnaOn") && !"off".equals(System.getProperty("r1.dlna"))) {
-                dlna = new Dlna(dlnaTarget(), cfg.s("dlnaName"), new java.io.File(getFilesDir(), "dlna-uuid"));
-                dlna.start();
+            if (yt != null) yt.stop();
+            yt = null;
+            if (!cfg.b("dlnaYt")) new java.io.File(getFilesDir(), "ytcast.json").delete();       // tắt = hủy mọi liên kết cũ, lần sau là màn hình mới
+            if ((cfg.b("dlnaOn") || cfg.b("dlnaYt")) && !"off".equals(System.getProperty("r1.dlna"))) {
+                Dlna d = new Dlna(dlnaTarget(), cfg.s("dlnaName"), new java.io.File(getFilesDir(), "dlna-uuid"));
+                d.renderer = cfg.b("dlnaOn");
+                if (cfg.b("dlnaYt")) d.yt = yt = new YtCast(ytTarget(), cfg.s("dlnaName"), new java.io.File(getFilesDir(), "ytcast.json"));
+                dlna = d;
+                d.start();
             }
         }
         String ak = cfg.b("dlnaAir") + "|" + cfg.s("dlnaName");
@@ -1260,6 +1268,37 @@ public class TroLyService extends Service {
             @Override public long position() { return player.position(); }
             @Override public long duration() { return player.duration(); }
             @Override public String currentUrl() { Music.Item c = player.current(); return c == null ? "" : c.q; }
+        };
+    }
+
+    /** Trình phát của loa dưới tay app YouTube. */
+    YtCast.Target ytTarget() {
+        return new YtCast.Target() {
+            private java.util.List<Music.Item> items(java.util.List<String> ids) {
+                java.util.List<Music.Item> l = new java.util.ArrayList<>();
+                for (String id : ids) { Music.Item it = new Music.Item("YouTube", "yt:" + id, null).meta("", Music.ytThumb(id), 0); it.phone = true; l.add(it); }
+                return l;
+            }
+            private Music.Item mine() { if (player.casting()) return null; Music.Item c = player.current(); return c != null && c.phone ? c : null; }
+            @Override public void play(java.util.List<String> ids, int index, long startMs) { java.util.List<Music.Item> l = items(ids); l.get(index).startMs = startMs; bgm.stop(); player.playList(l, index); }
+            @Override public void update(java.util.List<String> ids, int index) { if (mine() != null) player.requeue(items(ids), index); }
+            @Override public void resume() { if (mine() != null && player.isPaused()) player.togglePause(); }
+            @Override public void pause() { if (mine() != null && player.isPlaying()) player.togglePause(); }
+            @Override public void stop() { if (mine() != null) player.stop(); }
+            @Override public void seek(long ms) { Music.Item c = mine(); if (c == null) return; if (player.isPlaying() || player.isPaused()) player.seek(ms); else c.startMs = ms; }
+            @Override public void next() { if (mine() != null) player.next(); }
+            @Override public void prev() { if (mine() != null) player.jumpTo(Math.max(0, player.index() - 1)); }
+            @Override public int volume() { return getVolume(); }
+            @Override public void setVolume(int pct) { TroLyService.this.setVolume(pct); }
+            @Override public YtCast.State state() {
+                YtCast.State s = new YtCast.State();
+                Music.Item c = mine();
+                if (c == null) return s;
+                s.video = c.q.substring(3); s.index = player.index(); s.pos = player.position(); s.dur = player.duration();
+                s.status = player.isPlaying() ? YtCast.PLAYING : player.isPaused() ? YtCast.PAUSED : YtCast.LOADING;
+                s.prev = s.index > 0; s.next = player.remaining() > 0;
+                return s;
+            }
         };
     }
 
@@ -1954,7 +1993,7 @@ public class TroLyService extends Service {
                 .put("mqtt", ha.mqttStatus)
                 .put("health", health)
                 .put("lastQ", lastQ)
-                .put("lastA", lastA).put("turn", turn).put("dlnaInfo", dlna == null ? "Đang tắt" : dlna.info())
+                .put("lastA", lastA).put("turn", turn).put("dlnaInfo", dlna == null || !dlna.renderer ? "Đang tắt" : dlna.info()).put("ytInfo", yt == null ? "Đang tắt" : yt.info())
                 .put("tls", Tls.tlsInfo)
                 .put("version", updater.currentName());
     }

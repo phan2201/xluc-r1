@@ -22,6 +22,8 @@ public final class Music {
         public volatile String url;          // null = chưa lấy link, lấy khi tới lượt phát
         public volatile String artist = "", thumb = "";
         volatile boolean cast = false;       // điện thoại truyền tới (DLNA): hết bài thì dừng, điện thoại tự gửi bài kế
+        volatile boolean phone = false;      // danh sách do app YouTube gửi: phát đúng thứ tự, không theo ngẫu nhiên / lặp của loa
+        volatile long startMs = 0;           // phát từ chỗ này (một lần)
         public volatile int dur = 0;         // giây, 0 = không rõ
         Item(String title, String q, String url) { this.title = title; this.q = q; this.url = url; }
         Item meta(String artist, String thumb, int dur) {

@@ -297,6 +297,17 @@ public final class WebServer {
             if (method.equals("OPTIONS")) { write(out, 204, "text/plain", new byte[0]); }
             else if (path.equals("/") || path.equals("/index.html")) {
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
+            } else if (path.startsWith("/dial/")) {                // nút truyền trong app YouTube
+                YtCast y = svc.yt;
+                String host = heads.get("host");
+                if (host == null || !host.matches("[\\w.:-]+")) host = Net.ip() + ":" + port;
+                YtCast.Resp r = y == null ? new YtCast.Resp(404, "text/plain", "") : y.handle(method, path, heads, bodyStr, host);
+                byte[] b = r.body.getBytes("UTF-8");
+                StringBuilder hd = new StringBuilder("HTTP/1.1 ").append(r.code).append(r.code == 200 ? " OK" : r.code == 201 ? " Created" : r.code == 204 ? " No Content" : " Error")
+                        .append("\r\nContent-Type: ").append(r.type).append("\r\nContent-Length: ").append(b.length).append("\r\nConnection: close\r\n");
+                for (String x : r.headers) hd.append(x).append("\r\n");
+                out.write(hd.append("\r\n").toString().getBytes("UTF-8"));
+                out.write(b);
             } else if (path.startsWith("/dlna/")) {                // điện thoại truyền nhạc tới loa (DLNA / UPnP)
                 Dlna d = svc.dlna;
                 heads.put("remote-addr", s.getInetAddress() == null ? "" : s.getInetAddress().getHostAddress());
@@ -701,6 +712,7 @@ public final class WebServer {
                 }
                 return svc.devices.json();
             }
+            case "ytcode": { YtCast y = svc.yt; if (y == null) throw new Exception("Hãy bật “Nút truyền của YouTube” trước"); return ok().put("code", y.tvCode()); }      // mã TV để nối bằng tay
             case "wifi": {                                         // tìm và kết nối WiFi
                 String act = in.optString("action");
                 JSONObject r = ok();

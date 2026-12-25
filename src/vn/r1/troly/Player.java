@@ -84,7 +84,9 @@ public final class Player {
                 paused = false;
                 t = title;
                 StartAt sa = startAt;
-                if (sa != null && idx >= 0 && idx < queue.size()) {
+                Music.Item it0 = idx >= 0 && idx < queue.size() ? queue.get(idx) : null;
+                if (it0 != null && it0.phone) { if (it0.startMs > 0) engine.seek(it0.startMs); it0.startMs = 0; }
+                else if (sa != null && idx >= 0 && idx < queue.size()) {
                     try {
                         long at = sa.at(queue.get(idx));
                         if (at > 0) { engine.seek(at); L.i("Nghe tiếp từ " + at / 60000 + " phút " + at / 1000 % 60 + " giây"); }
@@ -124,9 +126,18 @@ public final class Player {
         dropCast();
         synchronized (this) {
             queue = new ArrayList<>(items);
-            idx = Math.max(0, Math.min(from, items.size() - 1)) - 1;
+            idx = Math.max(0, Math.min(from, items.size() - 1));
+            history.clear();
         }
-        advance(false);
+        jumpTo(idx);                                      // đúng bài đã chọn, kể cả đang bật ngẫu nhiên
+    }
+
+    /** Đổi danh sách chờ mà không ngắt bài đang phát (đang ở vị trí i trong danh sách mới). */
+    synchronized void requeue(List<Music.Item> items, int i) {
+        if (idx < 0 || idx >= queue.size() || i < 0 || i >= items.size()) return;
+        List<Music.Item> l = new ArrayList<>(items);
+        l.set(i, queue.get(idx));
+        queue = l; idx = i;
     }
 
     /** Thêm vào cuối danh sách chờ; đang không phát gì thì phát luôn. */
@@ -153,9 +164,10 @@ public final class Player {
     /** Chọn bài kế tiếp. auto = hết bài tự chuyển (khi đó lặp một bài thì phát lại bài này). */
     synchronized void advance(boolean auto) {
         if (auto && idx >= 0 && idx < queue.size() && queue.get(idx).cast) { halt(); return; }
-        if (auto && repeat == 2 && idx >= 0 && idx < queue.size()) { jumpTo(idx); return; }
+        boolean ph = idx >= 0 && idx < queue.size() && queue.get(idx).phone;
+        if (auto && !ph && repeat == 2 && idx >= 0 && idx < queue.size()) { jumpTo(idx); return; }
         int n = queue.size();
-        int to = nextIndex(idx, n, shuffle, repeat, rnd);
+        int to = nextIndex(idx, n, shuffle && !ph, ph ? 0 : repeat, rnd);
         if (to >= 0 && to != idx) { history.push(idx); while (history.size() > 50) history.removeLast(); }
         jumpTo(to < 0 ? n : to);
     }

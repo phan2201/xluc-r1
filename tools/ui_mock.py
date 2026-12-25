@@ -59,6 +59,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if a in('key','tuya'): [(d.update(hasKey=True,kind='light',name='Đèn sân',title='Đèn sân'),ctl(d,on=False,bright=60,cb=True)) for d in DVL if d.get('tuya') and not d['hasKey']]
             run=time.time()-DV['t']<4
             return self.send(dict(ok=True,list=DVL,scanning=run,found=int((time.time()-DV['t'])*4) if run else 0,at=int(DV['t']*1000),problem='',noKey=sum(1 for d in DVL if d.get('tuya') and not d['hasKey']),keys=3,match=1,message='Đã tắt 2 đèn.'))
+        if p=='/api/ytcode': return self.send(dict(ok=True,code='637 686 662 222'))
         if p=='/api/ping': return self.send(dict(ok=True))
         if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
         if p=='/api/apkupload':
@@ -70,7 +71,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if a=='stop': return self.send(dict(ok=True,bgm=''))
             if a=='get': return self.send({'ok':True,'from':.25,'len':int(m[1])/44100})
             return self.send(dict(ok=True,bgm=b['id']))
-        if p=='/api/status': return self.send(dict(ok=True,devs=6,ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
+        if p=='/api/status': return self.send(dict(ok=True,devs=6,ytInfo='Đang nối với Pixel của Lan',ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
         if p=='/api/sleep':
             if a=='catalog': return self.send(dict(ok=True,sounds=arr('SOUNDS'),presets=arr('PRESETS')))
             if a in('start','play'): SL['mix']={x.split(':')[0]:int(x.split(':')[1]) for x in (b.get('mix') or 'rain:70,thunder:45,wind:20').split(',')}; SL['mode']=SL['mode'] or a=='start'; SL['on']=True; SL['left']=b.get('min',60)*60000

@@ -1064,10 +1064,13 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
   <div class="card" id="grp-cast">
     <h3>Phát từ điện thoại</h3>
     <label class="f">Tên loa hiện trên điện thoại</label><input id="dlnaName" autocomplete="off">
+    <div class="sw" style="margin-top:12px"><span>Nút truyền của YouTube<small id="ytSt"></small></span><label class="toggle"><input type="checkbox" id="dlnaYt"><i></i></label></div>
+    <small class="mute" style="display:block;margin-top:4px">Mở app YouTube hoặc YouTube Music chung WiFi, bấm biểu tượng truyền rồi chọn tên loa. Loa tự tải nhạc nên khóa màn hình vẫn nghe tiếp.</small>
+    <button class="btn sm ghost" style="margin-top:8px" onclick="ytCode()">Không thấy loa? Nối bằng mã TV</button>
     <div class="sw" style="margin-top:12px"><span>AirPlay (iPhone, iPad, Mac)<small id="airSt"></small></span><label class="toggle"><input type="checkbox" id="dlnaAir"><i></i></label></div>
     <small class="mute" style="display:block;margin-top:4px">Điện thoại cùng WiFi: mở Trung tâm điều khiển, giữ ô nhạc, bấm biểu tượng AirPlay rồi chọn tên loa. Nghe được mọi app: Apple Music, YouTube, Spotify, Zing…</small>
     <div class="sw" style="margin-top:12px"><span>Nhận nhạc qua DLNA<small id="dlnaSt"></small></span><label class="toggle"><input type="checkbox" id="dlnaOn"><i></i></label></div>
-    <small class="mute" style="display:block;margin-top:4px">Điện thoại cùng WiFi, dùng app có DLNA: BubbleUPnP, Hi-Fi Cast (Android), hoặc “Truyền đến thiết bị” của Windows, rồi chọn tên loa. YouTube, Spotify dùng Chromecast nên không thấy loa: nghe qua Bluetooth hoặc mục Nhạc ở đây.</small>
+    <small class="mute" style="display:block;margin-top:4px">Điện thoại cùng WiFi, dùng app có DLNA: BubbleUPnP, Hi-Fi Cast (Android), hoặc “Truyền đến thiết bị” của Windows, rồi chọn tên loa. YouTube thì dùng nút truyền ở trên. Spotify dùng cách riêng nên không thấy loa: nghe qua Bluetooth hoặc AirPlay.</small>
     <div class="sw" style="margin-top:12px"><span>Loa Bluetooth<small id="btSt">Điện thoại kết nối Bluetooth để phát nhạc. Nói “bật bluetooth” / “tắt bluetooth”</small></span><label class="toggle"><input type="checkbox" id="btOn"><i></i></label></div>
     <label class="f">Tên Bluetooth</label><input id="btName" autocomplete="off">
     <label class="f">Tự tắt Bluetooth khi không có thiết bị kết nối</label>
@@ -1252,10 +1255,10 @@ html[data-theme=dark]:not([data-glass]).hasthm.thmday .card,html[data-theme=dark
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
+'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
 'btnGrab','remindSound','remindVol','alarmBtn','alarmSnooze','alarmMax','alarmRamp','alarmLight','alarmBrief','noteTime','sleepMin','sleepVol','sleepDuck','sleepLight'];
-var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaYt:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -1304,7 +1307,7 @@ var SETP=[
   ['p-info','M7 18a4 4 0 0 1-.4-8A6 6 0 0 1 18 9.500a4.300 4.300 0 0 1-.500 8.500zM9 21h.01M13 21h.01',function(){return CFG.weatherCity||'Hà Nội'}]]],
  ['Kết nối','#10b981',[
   ['p-wifi','M2.500 9a14 14 0 0 1 19 0M5.500 12.500a9.500 9.500 0 0 1 13 0M8.500 16a5 5 0 0 1 7 0M12 19.500h.01',function(){return S.ip||''}],
-  ['p-cast','M7 7l10 10-5 4V3l5 4L7 17',function(){return[CFG.btOn==='true'?'Bluetooth':'',CFG.dlnaAir==='true'?'AirPlay':'',CFG.dlnaOn==='true'?'DLNA':''].filter(Boolean).join(' · ')||'Tắt'}],
+  ['p-cast','M7 7l10 10-5 4V3l5 4L7 17',function(){return[CFG.btOn==='true'?'Bluetooth':'',CFG.dlnaYt==='true'?'YouTube':'',CFG.dlnaAir==='true'?'AirPlay':'',CFG.dlnaOn==='true'?'DLNA':''].filter(Boolean).join(' · ')||'Tắt'}],
   ['p-nha','M9.500 20.500h5M12 17v3.500M7 13.500a6.500 6.500 0 1 1 10 0c-1.200 1.200-1.700 2-1.700 3.500H8.700c0-1.500-.5-2.300-1.700-3.500',function(){return S.devs?S.devs+' thiết bị':''}],
   ['p-ha','M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9.500 20.500V14h5v6.500',function(){return CFG.haUrl?'Đã nối':'Chưa cài'}]]],
  ['Giao diện','#ec4899',[
@@ -1584,6 +1587,8 @@ var DVD={list:[],scanning:false,at:0},DVK=[['light','Đèn','#f59e0b','M9 18h6M1
 function dvKind(k){return DVK.filter(function(x){return x[0]===k})[0]||DVK[DVK.length-1]}
 function dvIcon(k){var x=dvKind(k);return'<span class="ic" style="background:'+x[2]+'"><svg viewBox="0 0 24 24"><path d="'+x[3]+'"/></svg></span>'}
 var DVP='<svg viewBox="0 0 24 24"><path d="M12 3.500v8M6.800 7a7.500 7.500 0 1 0 10.400 0"/></svg>',DVC=[['#ff0000','Đỏ'],['#ff6400','Cam'],['#ffc800','Vàng'],['#00ff28','Xanh lá'],['#00ffc8','Xanh ngọc'],['#0028ff','Xanh dương'],['#9600ff','Tím'],['#ff3c96','Hồng']],DVW=[[2700,'#ffc98a','Trắng ấm'],[4000,'#ffe9d2','Trắng tự nhiên'],[6500,'#eaf3ff','Trắng lạnh']];
+function ytCode(){shOpen('<h3 style="margin:0 0 8px">Nối YouTube bằng mã TV</h3><div id="ytC" class="empty">Đang xin mã…</div><ol class="nhvo"><li>Mở app <b>YouTube</b> trên điện thoại.</li><li>Vào <b>Cài đặt</b> → <b>Xem trên TV</b> → <b>Nhập mã</b>.</li><li>Gõ mã ở trên, bấm <b>Liên kết</b>. Từ lần sau chỉ cần bấm nút truyền là thấy loa.</li></ol><small class="mute" style="display:block">Nối kiểu này thì điện thoại nào có mã cũng điều khiển được, kể cả khi không chung WiFi. Mã chỉ dùng trong ít phút. Muốn hủy mọi liên kết: tắt rồi bật lại “Nút truyền của YouTube”.</small><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');
+  api('ytcode').then(function(j){var e=$('ytC');if(!e)return;if(j.code){e.className='';e.style.cssText='font-size:30px;font-weight:700;letter-spacing:2px;text-align:center;margin:14px 0';e.textContent=j.code}else e.textContent='Chưa lấy được mã. '+(j.error||'')})}
 function dvNear(a,b){return!!a&&[1,3,5].every(function(i){return Math.abs(parseInt(a.substr(i,2),16)-parseInt(b.substr(i,2),16))<28})}
 function dvGet(k){return DVD.list.filter(function(x){return x.key===k})[0]}
 function dvLoad(auto){return api('devices',{action:'refresh'},false).then(function(j){if(!j.list)return;DVD=j;dvDraw.fast=auto;dvDraw();if(!/^dv[BK]$/.test((document.activeElement||{}).id||''))dvCtl();if(auto&&!j.scanning&&Date.now()-j.at>12e4)dvScan()})}
@@ -2525,7 +2530,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   $('latSt').textContent=j.latency?'Lần trả lời gần nhất: '+j.latency+'.':'';
   $('grabSt').textContent=CFG.btnGrab!=='true'?'Trợ lý gốc và app khác không nhận được nút nữa':j.btnOwn?'Đang giữ riêng. Mất mạng 1 phút thì tự nhả để nhấn giữ cài WiFi được':'Chưa giữ được'+(j.btnRaw?', xem Nhật ký':': loa chưa đọc được nút từ phần cứng');
   $('frontSt').textContent=j.btnRaw?'Nút đọc thẳng từ phần cứng — luôn chạy, kể cả khi app khác che':j.keySvc?'Nút bấm nhận qua dịch vụ trợ năng — chạy cả khi app khác che':j.front?'Đang ở trên cùng — nút bấm hoạt động':'Cần bật để loa nhận được nút bấm';
-  if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('airSt').textContent=j.airInfo||'';$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
+  if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('ytSt').textContent=j.ytInfo||'';$('airSt').textContent=j.airInfo||'';$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
   $('dvSum').textContent=S.devs?S.devs+' thiết bị đang chung WiFi với loa':'Xem các thiết bị đang chung WiFi với loa';musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})

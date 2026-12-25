@@ -83,8 +83,31 @@ final class DeviceTests {
         for (File f : dir.listFiles()) f.delete(); dir.delete();
     }
 
+    static void youtube() throws Exception {
+        // ---- nút truyền của YouTube
+        {
+            java.util.List<YtCast.Msg> ms = YtCast.parse("[[4,[\"setPlaylist\",{\"videoId\":\"dQw4w9WgXcQ\"}]]\n,[5,[\"noop\"]]]\n");
+            eq("YouTube: đọc gói lệnh", "4 setPlaylist dQw4w9WgXcQ 5 noop", ms.get(0).aid + " " + ms.get(0).name + " " + ms.get(0).obj().optString("videoId") + " " + ms.get(1).aid + " " + ms.get(1).name);
+            java.io.Reader rd = new java.io.StringReader("5\n[[1]\n12\n[\"Đèn bếp\"]\n");
+            eq("YouTube: cắt khối theo số ký tự", "[[1]\n|[\"Đèn bếp\"]\n|null", YtCast.chunk(rd) + "|" + YtCast.chunk(rd) + "|" + YtCast.chunk(rd));
+            YtCast yc = new YtCast(null, "Loa <bếp>", null);
+            java.util.Map<String, String> yh = new java.util.HashMap<>();
+            YtCast.Resp y1 = yc.handle("GET", "/dial/desc.xml", yh, "", "192.168.1.3:8080");
+            eq("YouTube: trang mô tả", true, y1.body.contains("Loa &lt;bếp&gt;") && y1.headers[0].equals("Application-URL: http://192.168.1.3:8080/dial/apps"));
+            eq("YouTube: chưa ai dùng thì chưa nối ra ngoài", true, yc.handle("GET", "/dial/apps/YouTube", yh, "", "x").body.contains("<state>stopped</state>"));
+            eq("YouTube: app lạ", 404, yc.handle("GET", "/dial/apps/Netflix", yh, "", "x").code);
+            yh.put("origin", "https://evil.example");
+            eq("YouTube: trang web lạ không mở được", 403, yc.handle("POST", "/dial/apps/YouTube", yh, "pairingCode=1", "x").code);
+            Dlna dy = new Dlna(null, "x", null); dy.yt = yc; dy.renderer = false;
+            java.util.List<String> an = dy.answers("M-SEARCH * HTTP/1.1\r\nST: urn:dial-multiscreen-org:service:dial:1\r\n\r\n", "192.168.1.3", 8080);
+            eq("YouTube: trả lời máy tìm TV", true, an.size() == 1 && an.get(0).contains("LOCATION: http://192.168.1.3:8080/dial/desc.xml") && an.get(0).contains(yc.uuid));
+            eq("tắt DLNA thì không trả lời là loa DLNA", 0, dy.answers("M-SEARCH * HTTP/1.1\r\nST: " + Dlna.DEVICE + "\r\n\r\n", "192.168.1.3", 8080).size());
+        }
+    }
+
     static void run() throws Exception {
         control();
+        youtube();
         JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File("test/thiet-bi.json").toPath()), "UTF-8"));
         Devices.Round r = new Devices.Round();
         Object[][] in = {{"yee", 1982, 10}, {"wiz", 38899, 11}, {"wizcfg", 38899, 11}, {"kasa", 9999, 12}, {"tapo", 20002, 13}, {"lifx", 56700, 14}, {"miio", 54321, 15}, {"magic", 48899, 16}, {"broadlink", 80, 17}, {"onvif", 3702, 18}};

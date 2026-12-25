@@ -1,9 +1,17 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.23.1.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.24.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.24 — truyền từ app YouTube sang loa
+
+- **Loa hiện trong nút truyền của YouTube và YouTube Music**: bấm biểu tượng truyền, chọn tên loa. Chọn bài, dừng, tua, chuyển bài, chỉnh âm lượng ngay trên điện thoại; bấm nút hoặc nói với loa thì điện thoại cũng cập nhật theo.
+- Loa tự tải nhạc từ Internet nên khóa màn hình hay tắt app vẫn nghe tiếp. Bấm “Ngắt kết nối” thì loa dừng.
+- Không thấy loa trong danh sách: Cài đặt → Bluetooth & phát từ điện thoại → **Nối bằng mã TV**.
+- Chỉ phát phần tiếng. YouTube không công bố cách nối này, họ đổi thì có thể phải cập nhật app.
+- Chọn một bài trong danh sách lúc đang bật ngẫu nhiên thì phát đúng bài đó, trước đây có thể nhảy sang bài khác.
 
 ### Bản 2.23.1 — sửa lỗi tự khởi động lại sau khi cắm điện
 
@@ -612,6 +620,7 @@ Conscrypt 2.5.2 (Apache 2.0, Maven Central) cho TLS 1.3.
 
 GPLv3 (xem `LICENSE`), vì app dùng NewPipe Extractor (GPLv3). Thư viện khác: OkHttp, Okio, Conscrypt, Vosk, JNA
 (Apache 2.0 / LGPL), Concentus (BSD), Rhino (MPL 2.0), jsoup (MIT), protobuf (BSD), Kotlin (Apache 2.0).
+Phần truyền từ YouTube theo cách làm của yt-cast-receiver (MIT, Patrick Kan).
 Mã hiệu ứng đèn LED và cách gọi `msgcenter` tham khảo dự án db-robot-phincomR1 (Apache 2.0).
 
 ## Lưu ý
