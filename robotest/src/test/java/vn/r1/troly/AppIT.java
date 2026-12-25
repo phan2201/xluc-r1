@@ -1686,7 +1686,7 @@ public class AppIT {
         System.setProperty("r1.keypub", Devices.hex(spki, spki.length - 64, 64));
         try {
             start("mode", "claude", "claudeKey", "k", "haUrl", "http://1.2.3.4:8123", "ledFx", "aurora");
-            svc.getSharedPreferences("key", 0).edit().putBoolean("old", false).putLong("run", 86400000L).putString("code", "R1-7K3F-92QD").commit();
+            svc.getSharedPreferences("key", 0).edit().putLong("run", 86400000L).putString("code", "R1-7K3F-92QD").commit();
             Activation a = svc.key = new Activation(svc); svc.cfg.act = a; svc.player.act = a; svc.devices.act = a;
             assertTrue(a.trial()); assertEquals(6, a.daysLeft()); assertEquals("trial", get("/api/status").getString("key"));
             assertEquals("đang thử thì đủ tính năng", "claude", svc.cfg.s("mode"));
@@ -1723,11 +1723,17 @@ public class AppIT {
         } finally { System.clearProperty("r1.keypub"); }
     }
 
-    /** Loa đã dùng app từ trước: mở đủ mãi mãi, không cần key. */
+    /** Loa đã dùng app từ trước (kể cả từng được miễn key ở 2.25): cũng 7 ngày rồi mới cần key. */
     @Test public void keyOldSpeaker() throws Exception {
         start("mode", "claude", "claudeKey", "k");
+        android.provider.Settings.System.putString(svc.getContentResolver(), "xluc_r1", "{\"old\":true,\"run\":0}");
+        svc.getSharedPreferences("key", 0).edit().clear().putBoolean("old", true).commit();
         Activation a = new Activation(svc, "00");
-        assertTrue(a.on()); assertTrue(a.json().getBoolean("old")); a.ran(30 * 86400000L); assertTrue(a.on()); assertNull(a.remind());
+        assertTrue(a.trial()); assertEquals(7, a.daysLeft()); assertNull("chưa sắp hết thì chưa nhắc", a.remind());
+        a.ran(5 * 86400000L); assertTrue(a.remind().contains("còn 2 ngày"));
+        a.ran(2 * 86400000L); assertFalse(a.on());
+        svc.getSharedPreferences("key", 0).edit().clear().commit();
+        assertFalse("cài lại không được thêm 7 ngày", new Activation(svc, "00").on());
         assertTrue("bản không gắn khóa công khai thì không khóa gì", new Activation(svc, "").on());
     }
 }

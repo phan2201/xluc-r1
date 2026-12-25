@@ -62,7 +62,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(dict(ok=True,list=DVL,scanning=run,found=int((time.time()-DV['t'])*4) if run else 0,at=int(DV['t']*1000),problem='',noKey=sum(1 for d in DVL if d.get('tuya') and not d['hasKey']),keys=3,match=1,message='Đã tắt 2 đèn.'))
         if p=='/api/key':
             if b.get('key'): KEY[0]='on'
-            return self.send(dict(ok=True,used=True,on=KEY[0]!='off',old=False,valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,songs=3,max=5,contact='https://example.com/lien-he'))
+            return self.send(dict(ok=True,used=True,on=KEY[0]!='off',valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,songs=3,max=5,contact='https://example.com/lien-he'))
         if p=='/api/ytcode': return self.send(dict(ok=True,code='637 686 662 222'))
         if p=='/api/ping': return self.send(dict(ok=True))
         if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))

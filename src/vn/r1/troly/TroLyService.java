@@ -119,7 +119,7 @@ public class TroLyService extends Service {
         String last = Crash.takeLast(this);
         if (last != null) L.i("Lần chạy trước app bị lỗi, gửi đoạn này để được sửa:\n" + last);
         YouTubeSource.checkLastRun(getFilesDir());
-        key = new Activation(this); wasOn = key.on();                                   // trước Cfg: còn phân biệt được loa mới cài với loa đã dùng
+        key = new Activation(this); wasOn = key.on();
         cfg = new Cfg(this);
         cfg.act = key;
         L.persist(new java.io.File(getFilesDir(), "errors.txt"));

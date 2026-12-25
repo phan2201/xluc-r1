@@ -1,17 +1,16 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.25.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.25.1.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
 
-### Bản 2.25 — key của loa
+### Bản 2.25.1 — key của loa
 
-- **Loa đã cài app từ trước không cần key**, mọi tính năng giữ nguyên. Áp dụng cho loa cài trước ngày 11/1/2027.
-- **Loa mới cài** dùng đủ mọi tính năng trong 7 ngày (tính theo thời gian loa chạy). Sau đó còn phần cơ bản: trợ lý Xiaozhi, 5 bài nhạc mỗi ngày, radio VOV, 1 báo thức, giờ, thời tiết, xem lịch, Bluetooth, đèn một màu.
+- **Mọi loa, kể cả loa đã cài app từ trước**, dùng đủ mọi tính năng trong 7 ngày kể từ khi lên bản này (tính theo thời gian loa chạy). Sau đó cần key; chưa có key thì còn phần cơ bản: trợ lý Xiaozhi, 5 bài nhạc mỗi ngày, radio VOV, 1 báo thức, giờ, thời tiết, xem lịch, Bluetooth, đèn một màu.
 - **Nhập key** ở Cài đặt → Key của loa: chép mã máy, bấm “Liên hệ lấy key”, dán key nhận được. Mỗi key chỉ chạy trên một loa, kiểm tra ngay trên loa, không cần Internet.
-- Dữ liệu đã lưu không bị xóa, có key là dùng lại được. Cập nhật, cài WiFi và báo thức đã đặt không bao giờ bị khóa.
-- Mã nguồn vẫn mở theo GPLv3 như trước.
+- Dữ liệu và cài đặt đã lưu không bị xóa, có key là dùng lại được. Cập nhật, cài WiFi và báo thức đã đặt không bao giờ bị khóa.
+- Mã nguồn vẫn mở theo GPLv3 như trước. (Bản 2.25 chỉ có ở kênh thử, cho loa cũ dùng mãi không cần key; từ 2.25.1 không còn như vậy.)
 
 ### Bản 2.24 — truyền từ app YouTube sang loa
 

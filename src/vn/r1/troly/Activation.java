@@ -14,14 +14,12 @@ import org.json.JSONObject;
 
 /**
  * Key của loa: mỗi key gắn với một mã máy, do người phát hành ký bằng khóa bí mật (tools/tao-key.html); app chỉ giữ khóa công khai nên không
- * tự tạo key được. Kiểm tra ngay trên loa, không cần Internet. Loa mới cài dùng đủ 7 ngày chạy, sau đó còn phần cơ bản (gate, deny, song).
+ * tự tạo key được. Kiểm tra ngay trên loa, không cần Internet. Mọi loa dùng đủ 7 ngày chạy (tính từ lúc có bản dùng key), sau đó còn phần cơ bản (gate, deny, song).
  * Dữ liệu đã lưu không bao giờ bị xóa. PUB trống = bản dựng này không dùng key, mọi thứ mở.
  */
 final class Activation {
     /** Khóa công khai P-256 của người phát hành (x rồi y, 64 byte viết hex); lấy trong tools/tao-key.html. */
     static final String PUB = "d0c721bd3fbcf9b6509c78bca80c4f3f87c37c5ef075faf3f71ef93b4c18d506ca384d386a4f37975d6c9e80e9373811257569d63c0ae6f1dad8b20b73d28880";
-    /** Loa đã cài app trước ngày này (11/1/2027, giờ Việt Nam) giữ nguyên mọi tính năng. */
-    static final long OLD_BEFORE = 1799600400000L;
     static final long TRIAL = 7 * 86400000L;                           // tính theo thời gian loa chạy, vì đồng hồ R1 hay sai lúc vừa cắm điện
     static final int SONGS = 5, ALARMS = 1;                            // phần cơ bản: số bài mỗi ngày, số báo thức / nhắc việc
     /** Cách liên hệ người phát hành, hiện trên trang nhập key. */
@@ -35,7 +33,7 @@ final class Activation {
     private final SharedPreferences sp;
     private final Context ctx;
     private final String pub;
-    private volatile boolean old, valid;
+    private volatile boolean valid;
     private volatile long run = 0;                                     // loa đã chạy bao lâu từ lúc cài (ms)
     private volatile int exp = 0;
     private volatile String code = "";
@@ -47,14 +45,9 @@ final class Activation {
         if (pub.isEmpty()) return;
         try {
             JSONObject m = mark(null);                                 // gỡ app rồi cài lại: nhớ thời gian đã dùng thử và key cũ
-            if (!sp.contains("old") && m.has("old")) sp.edit().putBoolean("old", m.optBoolean("old")).putLong("run", m.optLong("run")).putString("key", m.optString("key")).putString("code", m.optString("code")).commit();
-            if (!sp.contains("old")) {                                 // lần đầu chạy bản có key: loa mới cài hay đã dùng từ trước
-                android.content.pm.PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-                boolean used = p.lastUpdateTime != p.firstInstallTime || !c.getSharedPreferences("cfg", Context.MODE_PRIVATE).getAll().isEmpty() || new java.io.File(c.getFilesDir(), "dlna-uuid").exists();
-                sp.edit().putBoolean("old", used && p.firstInstallTime < OLD_BEFORE).commit();
-            }
-            old = sp.getBoolean("old", false); run = sp.getLong("run", 0);
-        } catch (Exception e) { old = true; L.e("Key", e); }
+            if (!sp.contains("run") && m.has("run")) sp.edit().putLong("run", m.optLong("run")).putString("key", m.optString("key")).putString("code", m.optString("code")).commit();
+            run = sp.getLong("run", 0);
+        } catch (Exception e) { L.e("Key", e); }
         code();
         check(sp.getString("key", ""));
         keep();
@@ -70,17 +63,17 @@ final class Activation {
     }
     private void keep() {
         sp.edit().putLong("run", run).commit();
-        try { mark(new JSONObject().put("old", old).put("run", run).put("key", sp.getString("key", "")).put("code", code)); } catch (Exception ignored) { }
+        try { mark(new JSONObject().put("run", run).put("key", sp.getString("key", "")).put("code", code)); } catch (Exception ignored) { }
     }
     /** Cộng thời gian chạy; ghi lại mỗi 10 phút. */
-    void ran(long ms) { if (pub.isEmpty() || old) return; long b = run; if (run < 400 * 86400000L) run += ms; if (b / 600000 != run / 600000 || b < TRIAL != run < TRIAL) keep(); }
-    boolean trial() { return !pub.isEmpty() && !old && !keyed() && run < TRIAL; }
+    void ran(long ms) { if (pub.isEmpty()) return; long b = run; if (run < 400 * 86400000L) run += ms; if (b / 600000 != run / 600000 || b < TRIAL != run < TRIAL) keep(); }
+    boolean trial() { return !pub.isEmpty() && !keyed() && run < TRIAL; }
     int daysLeft() { return trial() ? (int) ((TRIAL - run + 86399999) / 86400000) : 0; }
     private boolean keyed() { return valid && !expired(exp, System.currentTimeMillis()); }
 
     /** Câu nhắc cần đọc lúc này (mỗi mốc một lần), null nếu không có. */
     String remind() {
-        if (pub.isEmpty() || old || keyed()) return null;
+        if (pub.isEmpty() || keyed()) return null;
         int d = daysLeft();
         if (valid) return sp.getInt("said", 99) == -1 ? null : "Key của loa đã hết hạn. Loa vẫn dùng được phần cơ bản.";
         return d > 2 || sp.getInt("said", 99) <= d ? null : d > 0 ? "Loa còn " + d + " ngày dùng thử đủ tính năng. Muốn dùng tiếp thì nhập key trên trang của loa."
@@ -90,7 +83,7 @@ final class Activation {
 
     boolean dormant() { return pub.isEmpty(); }
     /** Mở đủ tính năng không. */
-    boolean on() { return pub.isEmpty() || old || keyed() || run < TRIAL; }
+    boolean on() { return pub.isEmpty() || keyed() || run < TRIAL; }
     static boolean expired(int exp, long now) { return exp > 0 && now > DAY0 + (exp + 1) * 86400000L; }      // đồng hồ loa chưa chỉnh (20/01) thì coi như còn hạn
 
     // ------------------------------------------------------------------ mã máy
@@ -182,7 +175,7 @@ final class Activation {
 
     JSONObject json() throws Exception {
         boolean late = valid && expired(exp, System.currentTimeMillis());
-        return new JSONObject().put("ok", true).put("used", !dormant()).put("on", on()).put("old", old).put("valid", valid && !late).put("code", dormant() ? "" : code())
+        return new JSONObject().put("ok", true).put("used", !dormant()).put("on", on()).put("valid", valid && !late).put("code", dormant() ? "" : code())
                 .put("until", valid && exp > 0 ? DAY0 + exp * 86400000L : 0).put("late", late).put("trial", trial()).put("left", daysLeft()).put("songs", on() ? -1 : songsLeft()).put("max", SONGS).put("contact", CONTACT);
     }
 
