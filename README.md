@@ -1,6 +1,6 @@
 # Kênh tự cập nhật của XLUC R1
 
 Nhánh này chỉ chứa bản phát hành cho loa tự tải: `update.json` (ổn định), `update-beta.json` (thử nghiệm) và APK.
-Mã nguồn ở nhánh `main`. Bản này build từ commit 9dcffc229cf49554f4703bf46bf2feb43062ca32.
+Mã nguồn ở nhánh `main`. Bản này build từ commit 4f859369e59affe2fce146c1acf0a06081d2af38.
 
-Cài bằng máy tính: tải `XLUC-R1-2.24.apk` rồi `adb install -r XLUC-R1-2.24.apk`.
+Cài bằng máy tính: tải `XLUC-R1-2.25.apk` rồi `adb install -r XLUC-R1-2.25.apk`.
