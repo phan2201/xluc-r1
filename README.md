@@ -1,9 +1,14 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.26.1.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.26.2.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.26.2 — loa báo đang dùng app
+
+- **Mỗi ngày một lần loa gửi cho người phát hành app: mã máy (`R1-…`), số phiên bản, trạng thái key** (dùng thử / có key / phần cơ bản), để biết app đang chạy trên bao nhiêu loa. Không gửi gì khác: không có câu nói, bài nhạc, địa chỉ mạng hay cài đặt. Dữ liệu nằm trong một Google Sheet của người phát hành.
+- **Tắt được**: Cài đặt → Key của loa → “Báo cho người phát hành”. Tắt rồi app vẫn chạy như thường.
 
 ### Bản 2.26 — sửa lỗi nhảy bài, bảng tạo key trên loa của người phát hành
 
@@ -11,7 +16,6 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 - Phát lại một bài đã mở từ lâu không còn bị bỏ qua vì đường dẫn cũ hết hạn.
 - Loa của người phát hành có bảng tạo key và danh sách loa (Cài đặt → Key của loa). Khóa bí mật chỉ được đọc trong trình duyệt, không gửi sang loa.
 - Trang cập nhật gọn hơn, không còn hiện đường dẫn tải. Mã nguồn và file cài vẫn ở kho này.
-- Có sẵn phần để loa báo mỗi ngày cho người phát hành (chỉ mã máy, phiên bản, có key hay chưa), **chưa bật ở bản này**. Khi bật, trang Key của loa sẽ ghi rõ và có công tắc tắt.
 
 ### Bản 2.25.1 — key của loa
 

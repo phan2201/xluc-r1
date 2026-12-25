@@ -73,6 +73,7 @@ public class AppIT {
         System.setProperty("r1.ttsHosts", base + "/tts?q=");
         System.setProperty("r1.piped", base + "/piped");
         System.setProperty("r1.radioApi", base + "/radio");
+        System.setProperty("r1.report", "");                       // không gửi mã giả lên bảng thật
         System.setProperty("r1.engine", "mp");                   // Robolectric giả lập MediaPlayer; ExoPlayer thử trên máy ảo Android 5.1
         System.setProperty("r1.ytOff", "1");                     // không gọi YouTube thật (đã có RealNetIT)
         System.setProperty("r1.nctApi", base + "/nct");
@@ -1831,7 +1832,7 @@ public class AppIT {
         Thread t = new Thread(() -> { try (java.net.Socket k = ss.accept()) { byte[] b = new byte[4000]; int n = 0; while (!new String(b, 0, n, "UTF-8").contains("}")) n += k.getInputStream().read(b, n, b.length - n); got.append(new String(b, 0, n, "UTF-8")); k.getOutputStream().write("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/x\r\nContent-Length: 0\r\n\r\n".getBytes()); } catch (Exception e) { got.append(e); } });
         t.start();
         System.setProperty("r1.report", "http://127.0.0.1:" + ss.getLocalPort() + "/exec");
-        try { Report.send("R1-AAAA-BBBB", "2.26", "trial"); } finally { System.clearProperty("r1.report"); ss.close(); }
+        try { Report.send("R1-AAAA-BBBB", "2.26", "trial"); } finally { System.setProperty("r1.report", ""); ss.close(); }
         t.join(3000);
         assertEquals("chỉ gửi mã máy, phiên bản, trạng thái key", "{\"c\":\"R1-AAAA-BBBB\",\"v\":\"2.26\",\"k\":\"trial\"}", got.substring(got.indexOf("{")));
         assertFalse("tắt công tắc này không phải phần cần key", post("/api/config", "{\"keyReport\":\"false\"}").has("_need")); assertFalse(svc.cfg.b("keyReport"));
