@@ -19,7 +19,7 @@ import org.json.JSONObject;
  */
 final class Activation {
     /** Khóa công khai P-256 của người phát hành (x rồi y, 64 byte viết hex); lấy trong tools/tao-key.html. */
-    static final String PUB = "";
+    static final String PUB = "d0c721bd3fbcf9b6509c78bca80c4f3f87c37c5ef075faf3f71ef93b4c18d506ca384d386a4f37975d6c9e80e9373811257569d63c0ae6f1dad8b20b73d28880";
     /** Loa đã cài app trước ngày này (11/1/2027, giờ Việt Nam) giữ nguyên mọi tính năng. */
     static final long OLD_BEFORE = 1799600400000L;
     static final long TRIAL = 7 * 86400000L;                           // tính theo thời gian loa chạy, vì đồng hồ R1 hay sai lúc vừa cắm điện
