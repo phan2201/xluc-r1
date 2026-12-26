@@ -194,6 +194,14 @@ public final class WebServer {
                 s.close();
                 return;
             }
+            if (target.startsWith("/f/")) {                           // phông chữ của các kiểu giao diện
+                OutputStream o = s.getOutputStream();
+                byte[] b = font(target.substring(3));
+                if (b == null) write(o, 404, "text/plain", "Không có".getBytes("UTF-8")); else writeCached(o, "font/woff2", b);
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/bg")) {                           // trả ảnh nền đã tải lên
                 OutputStream o = s.getOutputStream();
                 java.io.File f = bgFile();
@@ -372,6 +380,13 @@ public final class WebServer {
         return true;
     }
 
+    /** Phông chữ kèm trong app; null nếu tên không đúng. */
+    static byte[] font(String name) {
+        if (!name.matches("[a-z0-9]{1,16}-(la|vi)\\.woff2")) return null;
+        try (java.io.InputStream i = WebServer.class.getResourceAsStream("/vn/r1/troly/f/" + name)) { return i == null ? null : Net.readAll(i); }
+        catch (Exception e) { return null; }
+    }
+
     java.io.File bgFile() { return new java.io.File(svc.getFilesDir(), "background.img"); }
 
     /** Kiểu ảnh theo mấy byte đầu; null nếu không phải ảnh. */
@@ -440,6 +455,12 @@ public final class WebServer {
             } catch (Exception ignored) { }
         }
         return m;
+    }
+
+    /** Thứ không bao giờ đổi trong một bản app: cho điện thoại giữ lại 30 ngày. */
+    private static void writeCached(OutputStream out, String type, byte[] body) throws java.io.IOException {
+        out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " + body.length + "\r\nCache-Control: max-age=2592000\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+        out.write(body);
     }
 
     static void write(OutputStream out, int code, String type, byte[] body) throws java.io.IOException {

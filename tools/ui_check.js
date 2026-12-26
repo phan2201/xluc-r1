@@ -24,6 +24,13 @@ try {
     for (const t of ['home', 'music', 'sleep', 'cal', 'set']) await run('thẻ ' + t, t => go(t), t);
     const pages = await p.evaluate(() => [].map.call(document.querySelectorAll('.pg'), e => e.id));
     for (const g of pages) await run('trang ' + g, g => go('set', g), g);
+    const kieu = await p.evaluate(() => STYS.map(x => x[0]));
+    for (const k of kieu.concat('')) {
+      await run('kiểu ' + (k || 'kính lỏng'), k => { CFG.uiStyle = k; styApply(); go('home'); S.busy = true; S.state = 'đang nghe'; drawState(); S.state = 'đang nói'; drawState(); S.busy = false; S.state = 'sẵn sàng'; drawState(); go('set', 'p-look'); go('music'); go('home') }, k);
+      const r = await p.evaluate(k => [document.documentElement.getAttribute('data-style') || '', document.querySelectorAll('#face button').length, document.documentElement.scrollWidth, [...document.querySelectorAll('#face [data-f]')].filter(e => e.textContent === 'undefined').length], k);
+      if (r[0] !== k || (k && r[1] < 5) || r[2] > 390 || r[3]) fail('kiểu ' + k + ' hiện sai: ' + r);
+    }
+    console.log(kieu.length + ' kiểu giao diện');
     await run('lịch', () => go('cal')); await p.waitForTimeout(500);
     const cal = await p.evaluate(() => [document.querySelectorAll('#calG .cd').length, document.getElementById('dayT').textContent.length]);
     if (cal[0] < 28 || !cal[1]) fail('lịch không hiện ngày nào: ' + cal);

@@ -240,6 +240,7 @@ final class Activation {
             case "ledShuffle": return "0";
             case "ledPlayFx": return "";
             case "bgTheme": return "none";
+            case "uiStyle": return v.equals("loa") || v.equals("to") ? v : "";
             default: return v;
         }
     }

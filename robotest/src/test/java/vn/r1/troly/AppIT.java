@@ -1813,6 +1813,24 @@ public class AppIT {
     }
 
     /** Loa của chủ app: mở đủ mãi, có bảng tạo key; loa khác không thấy. Báo đang dùng app: đúng nội dung, tắt được. */
+    /** Kiểu giao diện: phông chữ kèm trong app, bản Free chỉ dùng được ba kiểu, kiểu đã chọn còn nguyên khi có key lại. */
+    @Test public void uiStyles() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + WebServer.port + "/f/lexend-vi.woff2").openConnection();
+        byte[] b = Net.readAll(c.getInputStream());
+        assertEquals("font/woff2", c.getContentType()); assertEquals("wOF2", new String(b, 0, 4, "US-ASCII")); assertTrue(c.getHeaderField("Cache-Control").contains("max-age"));
+        for (String bad : new String[]{"OFL.txt", "../giong/x.mp3", "khong-la.woff2"}) { c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + WebServer.port + "/f/" + bad).openConnection(); assertEquals(bad, 404, c.getResponseCode()); }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("url\\(/f/([^)]+)\\)").matcher(Ui.HTML); int n = 0;
+        while (m.find()) { n++; assertNotNull(m.group(1), WebServer.font(m.group(1))); }
+        assertEquals(18, n);
+        post("/api/config", "{\"uiStyle\":\"pixel\"}"); assertEquals("pixel", svc.cfg.s("uiStyle"));
+        svc.getSharedPreferences("key", 0).edit().clear().putString("code", "R1-AAAA-BBBB").putLong("run", 900 * 86400000L).commit();
+        Activation a = new Activation(svc, "00"); svc.cfg.act = a;
+        assertEquals("hết Premium thì về kiểu thường", "", svc.cfg.s("uiStyle")); assertEquals("pixel", svc.cfg.raw("uiStyle"));
+        assertTrue(post("/api/config", "{\"uiStyle\":\"dai\"}").getJSONArray("_need").toString().contains("uiStyle"));
+        assertFalse(post("/api/config", "{\"uiStyle\":\"to\"}").has("_need")); assertEquals("to", svc.cfg.s("uiStyle"));
+    }
+
     /** Dùng đủ 15 ngày liên tục thì mở mục ẩn, báo đúng một lần, người dùng giấu đi thì không tự mở lại. */
     @Test public void fifteenDaysUnlockSounds() throws Exception {
         start("mode", "claude", "claudeKey", "k");

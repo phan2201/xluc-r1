@@ -53,6 +53,7 @@
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version>
         <configuration>
           <redirectTestOutputToFile>false</redirectTestOutputToFile>
+          <additionalClasspathElements><additionalClasspathElement>${project.basedir}/../res-java</additionalClasspathElement></additionalClasspathElements>
           <argLine>-Dfile.encoding=UTF-8 -Dr1.printLog=${r1.printLog} -Dr1.live=${r1.live} -Dr1.wavDir=${r1.wavDir} -Drobolectric.offline=true -Drobolectric.dependency.dir=${project.basedir}/robo-deps</argLine>
         </configuration></plugin>
     </plugins>

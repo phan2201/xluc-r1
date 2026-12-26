@@ -28,7 +28,7 @@ CUR=['2.17',44,'']; GOT=[]
 A=open(ROOT+'/src/vn/r1/troly/Ambient.java',encoding='utf-8').read()
 def arr(n): b=A[A.index(n+' = {'):]; b=b[:b.index('};')]; return re.findall(r'"([^"]*)"',b)
 C=open(ROOT+'/src/vn/r1/troly/Cfg.java',encoding='utf-8').read()
-cfg=dict(re.findall(r'\{"(\w+)",\s*"([^"]*)"',C)); cfg.update(bgTheme=THEME,uiGlass=GLASS,uiAccent='violet',wakeMode='true',alarmBtn='stop',sleepMine='Mưa của tôi|rain:60,cat:30')
+cfg=dict(re.findall(r'\{"(\w+)",\s*"([^"]*)"',C)); cfg.update(bgTheme=THEME,uiGlass=GLASS,uiAccent='violet',uiStyle=os.environ.get('STYLE',''),wakeMode='true',alarmBtn='stop',sleepMine='Mưa của tôi|rain:60,cat:30')
 now=int(time.time()*1000)
 T=[dict(id=1,kind='alarm',at=now+7*3600000,days=31,daily=False,on=True,label='Đi làm',action='',opt={},left=7*3600000,when='6 giờ 30 sáng mai',hm=390,date=20261224,dur=0),
  dict(id=2,kind='alarm',at=now+80*3600000,days=96,daily=False,on=False,label='',action='VOV1',opt={},left=80*3600000,when='8 giờ sáng ngày 26 tháng 12',hm=480,date=20261226,dur=0),
@@ -47,6 +47,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.go(b'')
     def go(self,raw):
         p=self.path.split('?')[0]
+        if p.startswith('/f/'): return self.send(open(ROOT+'/res-java/vn/r1/troly/f/'+os.path.basename(p),'rb').read(),'font/woff2')
         if p=='/': return self.send(open(HTML,'rb').read(),'text/html; charset=utf-8')
         try: b=json.loads(raw or b'{}')
         except Exception: b={}

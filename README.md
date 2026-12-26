@@ -1,9 +1,16 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.27.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.28.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.28 — đổi kiểu giao diện
+
+- **8 kiểu giao diện** ở Cài đặt → Giao diện: Kính lỏng (như trước), Mặt loa, Chữ to (cho người lớn tuổi), Đài bán dẫn, Lịch bloc, Căn phòng, Game pixel, Truyện tranh. Mỗi kiểu có màn hình chính riêng, các mục khác đổi màu và chữ theo.
+- Kiểu được lưu trên loa nên mọi điện thoại thấy giống nhau. Bật **“Kiểu riêng cho máy này”** thì một điện thoại dùng kiểu khác, ví dụ máy của ông bà để Chữ to.
+- Bản Free dùng được Kính lỏng, Mặt loa và Chữ to.
+- Chuyển động mượt hơn khi bấm nút, đổi chữ, chuyển mục, theo [transitions.dev](https://github.com/Jakubantalik/transitions.dev) (Jakub Antalik, giấy phép MIT). Phông chữ kèm theo dùng giấy phép SIL OFL, ghi ở `res-java/vn/r1/troly/f/OFL.txt`.
 
 ### Bản 2.27 — Premium và Free
 
