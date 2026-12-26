@@ -1,9 +1,9 @@
 {
- "versionCode": 62,
- "versionName": "2.27",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/8742f84ce91fa3272bc173495be79bef44007b0f/XLUC-R1-2.27.apk",
- "sha256": "b3799693749db3a9ad3ccf78573ed50dae1ed01808f08eca5614d624b915bb59",
- "size": 10283264,
- "notes": "Đầu trang hiện rõ bản Premium hay Free. 7 ngày Premium tính theo lịch kể từ lúc loa chạy app lần đầu, kể cả ngày không dùng. Ngày hết Premium có sẵn trong lịch, loa nhắc trước 2 ngày.",
- "source": "647f2cabe49eda6c23b412358a58c9292f9a495b"
+ "versionCode": 63,
+ "versionName": "2.28",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/c3e131affe3c38711798d49ba8f079008d29ac8e/XLUC-R1-2.28.apk",
+ "sha256": "af9981f4ad6e42fd21de0bfe8d73485eceb7b272c09f272a59b2126726745fee",
+ "size": 10633295,
+ "notes": "Đổi kiểu giao diện: 8 kiểu ở Cài đặt → Giao diện (Mặt loa, Chữ to, Đài bán dẫn, Lịch bloc, Căn phòng, Game pixel, Truyện tranh). Mỗi điện thoại có thể dùng kiểu riêng. Chuyển động mượt hơn.",
+ "source": "28816f46de512b06fe9f9a944979063e6ac77a1e"
 }
