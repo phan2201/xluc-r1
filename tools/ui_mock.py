@@ -9,6 +9,7 @@ DV={'t':time.time()}
 GAS=[]
 KEY=[sys.argv[4] if len(sys.argv)>4 else 'trial']
 LAB=[os.environ.get('LAB')=='1']
+FT=[0,0]
 def ctl(d,**k): d.update(can=True,ctl=dict(dict(on=True,bright=-1,temp=-1,rgb='',cb=False,cc=False,ct=False),**k))
 DVL=[dv(1,'light','Đèn phòng khách','Yeelight','color4','bật 80%','open',via=['Yeelight']),dv(2,'light','','WiZ','ESP01_SHRGB1C_31','tắt','open',title='Đèn WiZ',via=['WiZ']),dv(3,'plug','Ổ cắm quạt','TP-Link','HS100(EU)','bật','open',via=['TP-Link Kasa']),dv(4,'camera','HIKVISION DS-2CD1021G0E-I','HIKVISION','DS-2CD1021G0E-I','','key',via=['ONVIF']),
  dv(5,'tv','TV Samsung phòng ngủ','Samsung','UA55AU7700','','',via=['AirPlay','UPnP']),dv(6,'smart','','Tuya','Tuya 3.3','','key',title='Thiết bị Tuya / Smart Life',via=['Tuya']),dv(7,'clean','','Xiaomi','rockrobo.vacuum.v1','','key',False,title='Robot hút bụi Xiaomi',via=['Xiaomi']),dv(8,'router','','Viettel','',title='Cục phát WiFi Viettel'),dv(9,'phone','iPhone của Lan','Apple','')]
@@ -63,10 +64,15 @@ class H(http.server.BaseHTTPRequestHandler):
             if a in('key','tuya'): [(d.update(hasKey=True,kind='light',name='Đèn sân',title='Đèn sân'),ctl(d,on=False,bright=60,cb=True)) for d in DVL if d.get('tuya') and not d['hasKey']]
             run=time.time()-DV['t']<4
             return self.send(dict(ok=True,list=DVL,scanning=run,found=int((time.time()-DV['t'])*4) if run else 0,at=int(DV['t']*1000),problem='',noKey=sum(1 for d in DVL if d.get('tuya') and not d['hasKey']),keys=3,match=1,message='Đã tắt 2 đèn.'))
-        if p=='/chu': return self.send(open(ROOT+'/tools/tao-key.html',encoding='utf-8').read().replace('/*XLUC*/','window.XLUC='+json.dumps(dict(pub=os.environ.get('PUB',''),url='/gas'))+';').encode(),'text/html; charset=utf-8')
+        if p=='/chu': return self.send(open(ROOT+'/tools/tao-key.html',encoding='utf-8').read().replace('/*XLUC*/','window.XLUC='+json.dumps(dict(pub=os.environ.get('PUB',''),url='/gas',gs=open(ROOT+'/tools/thong-ke.gs',encoding='utf-8').read())).replace('</','<\\/')+';').encode(),'text/html; charset=utf-8')
         if p=='/gas':
             if b.get('w')!='mk': return self.send(dict(ok=False))
             n=int(time.time()*1000); GAS.extend([dict(c=b['add']['c'],n=b['add']['n'],l=0)] if 'add' in b else []); return self.send(dict(ok=True,list=GAS+[dict(c='R1-9VCR-30J8',n='',l=n-3600000,v='2.26',k='owner'),dict(c='R1-AAAA-BBBB',n='',l=n-7200000,v='2.26',k='trial'),dict(c='R1-CCCC-DDDD',n='Anh Tú',l=n-9*86400000,v='2.25.1',k='on')]))
+        if p=='/api/freetest':
+            if a=='start': FT[0]=time.time()
+            if a in('sim','unsim'): FT[1]=30 if a=='sim' else 0
+            t=time.time()-FT[0]; A=[dict(g='free',n='Trợ lý Xiaozhi',ok=True,t='Trạng thái: sẵn sàng'),dict(g='free',n='Mở nhạc YouTube',ok=False,t='Tìm được bài nhưng tải tiếp giữa bài bị từ chối (403)'),dict(g='free',n='Đài VOV1',ok=True,t='Mở được'),dict(g='lock',n='Danh sách phát',ok=True,t='Đã khóa đúng')]
+            return self.send(dict(ok=True,running=t<3,at=int(FT[0]*1000),list=A[:int(t*2)+1] if FT[0] else [],sim=FT[1]))
         if p=='/api/key':
             if b.get('key'): KEY[0]='on'
             return self.send(dict(ok=True,used=True,on=KEY[0]!='off',valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,end=1798446000000 if KEY[0]=='trial' else 0,songs=3,max=5,contact='https://example.com/lien-he',owner=KEY[0]=='owner',report=True))
@@ -83,7 +89,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if a=='get': return self.send({'ok':True,'from':.25,'len':int(m[1])/44100})
             return self.send(dict(ok=True,bgm=b['id']))
         if p=='/api/labseen': LAB[0]=False; return self.send(dict(ok=True))
-        if p=='/api/status': return self.send(dict(ok=True,labNew=LAB[0],key=KEY[0],keyLeft=5,owner=KEY[0]=='owner',devs=6,ytInfo='Đang nối với Pixel của Lan',ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
+        if p=='/api/status': return self.send(dict(ok=True,labNew=LAB[0],sim=FT[1],locked=KEY[0]=='lock',key='off' if FT[1] or KEY[0]=='lock' else KEY[0],keyLeft=5,owner=KEY[0]=='owner',devs=6,ytInfo='Đang nối với Pixel của Lan',ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
         if p=='/api/sleep':
             if a=='catalog': return self.send(dict(ok=True,sounds=arr('SOUNDS'),presets=arr('PRESETS')))
             if a in('start','play'): SL['mix']={x.split(':')[0]:int(x.split(':')[1]) for x in (b.get('mix') or 'rain:70,thunder:45,wind:20').split(',')}; SL['mode']=SL['mode'] or a=='start'; SL['on']=True; SL['left']=b.get('min',60)*60000

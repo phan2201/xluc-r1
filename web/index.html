@@ -335,6 +335,8 @@ input[type=time],input[type=date]{width:100%;padding:11px 13px;border:1px solid 
 .mx button span{font-size:21px;line-height:1}.mx input{display:none;width:calc(100% - 22px);margin:0 11px 8px}.mx.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}.mx.on input{display:block}
 html:not(.lab) .labo{display:none!important}#otaCur,#ver{-webkit-user-select:none;user-select:none;touch-action:manipulation}#otaCur{padding:8px 4px}
 .vpb{display:flex;gap:10px;justify-content:center;margin:22px 0 14px}.vpb i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}.vpb i.on{background:var(--acc);border-color:var(--acc)}
+.ftc>div{padding:10px 0;border-top:1px solid var(--line)}.ftc>div:first-child{border-top:0;padding-top:0}.ftc b,.ftc span{display:block}.ftc span{font-size:14px;margin-top:2px;padding-left:70px;position:relative}.ftc i{position:absolute;left:0;font-style:normal;color:var(--mute)}
+.fth{font-size:14px;font-weight:650;margin:16px 0 2px}.ftr{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.ftr em{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;color:#fff;background:#15803d}.ftr em.no{background:#c2410c}.ftr b,.ftr small{display:block}.ftr b{font-size:14.5px}.ftr small{color:var(--mute);overflow-wrap:anywhere}.fts{margin:14px 0 0;font-weight:650}
 /* ---------- kho âm thanh ---------- */
 .sd{display:flex;align-items:center;gap:7px;padding:8px 0;border-top:1px solid var(--line)}.sd:first-child{border-top:0}.sd .m{flex:1;min-width:0}.sd .m b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sd .m small{color:var(--mute)}
 .tg{flex:none;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mute);font-size:13px;font-weight:600;cursor:pointer}.tg.on{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -664,7 +666,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 </div><div class="col">
   <div id="ringBar" class="card ringc hidden"><b>🔔 <span id="ringT">Đang kêu</span></b><div class="row"><button class="btn ghost" id="ringSn" onclick="ringSnooze()">Báo lại sau</button><button class="btn red" onclick="ringStop()">Tắt</button></div></div>
   <div class="card hidden" id="labBar"><h3 style="margin:0"><span style="flex:1">Bạn vừa mở khóa Kho âm thanh<small class="mute" style="display:block;font-weight:400;margin-top:3px">Quà cho 15 ngày dùng loa liên tục: tự chọn tiếng khi gọi và khi tạm biệt</small></span></h3><div class="row" style="margin-top:12px"><button class="btn" onclick="labSeen(1)">Xem ngay</button><button class="btn ghost" onclick="labSeen(0)">Để sau</button></div></div>
-  <div class="card hidden" id="keyBar"><h3 style="margin:0"><span style="flex:1"><span id="keyBarT"></span><small class="mute" id="keyBarS" style="display:block;font-weight:400;margin-top:3px"></small></span><button class="btn sm" onclick="keySheet()">Nhập key</button></h3></div>
+  <div class="card hidden" id="keyBar"><h3 style="margin:0"><span style="flex:1"><span id="keyBarT"></span><small class="mute" id="keyBarS" style="display:block;font-weight:400;margin-top:3px"></small></span><button class="btn sm" id="keyBarB">Nhập key</button></h3></div>
   <div class="card" id="upCard"><h3><span style="flex:1">Sắp tới</span><button class="btn sm ghost" onclick="go('cal')">Mở lịch</button></h3><div id="upL"></div></div>
 
   <div class="card" id="dvCard"><h3 style="margin:0"><span style="flex:1">Nhà thông minh<small class="mute" id="dvSum" style="display:block;font-weight:400;margin-top:3px"></small></span><button class="btn sm ghost" onclick="go('set','p-nha')">Xem thiết bị</button></h3></div>
@@ -1170,6 +1172,23 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
   <div class="pg" id="p-key" data-title="Key của loa">
   <div class="card" id="grp-key"><div id="keyP"><div class="empty">Đang xem…</div></div></div>
   </div>
+  <div class="pg" id="p-free" data-title="Loa bản Free">
+  <div class="card">
+    <h3>Chạy thử như loa Free</h3>
+    <small class="mute" style="display:block">Loa của bạn tạm hoạt động đúng như loa bản Free của người khác, để bạn bấm và nói thử. Tự về Premium sau 30 phút, cài đặt đã lưu không mất. Nhạc nền, chế độ ngủ đang chạy sẽ dừng.</small>
+    <button class="btn" id="simB" style="margin-top:12px;width:100%" onclick="simGo()">Bắt đầu chạy thử</button>
+  </div>
+  <div class="card">
+    <h3>Kiểm tra bản Free</h3>
+    <small class="mute" style="display:block">Loa tự thử từng tính năng như một loa Free: tìm và tải nhạc thật, mở đài, thời tiết… Không phát ra tiếng, mất khoảng nửa phút.</small>
+    <button class="btn" id="ftB" style="margin-top:12px;width:100%" onclick="ftGo()">Kiểm tra ngay</button>
+    <div id="ftL"></div>
+  </div>
+  <div class="card">
+    <h3>Free và Premium khác nhau</h3>
+    <div class="ftc" id="ftC"></div>
+  </div>
+  </div>
   <div class="pg" id="p-cast" data-title="Bluetooth &amp; phát từ điện thoại">
   <div class="card" id="grp-cast">
     <h3>Phát từ điện thoại</h3>
@@ -1431,12 +1450,13 @@ var SETP=[
   ['p-bg','M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01',function(){return CFG.bgImage&&CFG.bgImage!=='0'?'Ảnh của bạn':optText('bgTheme').replace(/ \(.*/,'')}]]],
  ['Hệ thống','#64748b',[
   ['p-key','M14.500 9.500a4.500 4.500 0 1 0-4.200 4.500L12 16h2v2h2v2h4v-3.500l-5.700-5.700a4.500 4.500 0 0 0 .2-1.300M8.500 8.500h.01',function(){return S.owner?'Loa của chủ app':S.key==='trial'?'Premium, còn '+S.keyLeft+' ngày':S.key==='off'?'Bản Free':'Premium'}],
+  ['p-free','M4 7h16M4 12h10M4 17h7M17 14l2.500 2.500L23 12',function(){return S.sim?'Đang chạy thử, còn '+S.sim+' phút':''}],
   ['p-ota','M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15',function(){return SETNEW?'<i class="nb in">Có bản mới</i>':esc(S.version||'')}],
   ['p-dev','M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 17a3 3 0 1 0 0-6a3 3 0 0 0 0 6M12 7h.01',function(){return''}],
   ['p-log','M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',function(){return S.errors?'<i class="nb in">'+S.errors+' lỗi</i>':''}]]]],SETNEW=false;
 function optText(id){var e=$(id),o=e&&e.options&&[].filter.call(e.options,function(x){return x.value===String(CFG[id])})[0];return o?o.textContent.replace(/ \(.*/,''):''}
 function setTitle(id){return $(id).getAttribute('data-title')}
-function setDraw(){if(tab!=='set')return;var h=SETP.map(function(g){return'<div class="setn">'+g[0]+'</div><div class="setg">'+g[2].filter(function(x){return x[0]!=='p-key'||S.key}).map(function(x){var t=x[2]();
+function setDraw(){if(tab!=='set')return;var h=SETP.map(function(g){return'<div class="setn">'+g[0]+'</div><div class="setg">'+g[2].filter(function(x){return(x[0]!=='p-key'||S.key)&&(x[0]!=='p-free'||S.owner)}).map(function(x){var t=x[2]();
     return'<button class="setr'+(SETCUR===x[0]?' on':'')+'" onclick="setOpen(\''+x[0]+'\')"><span class="seti" style="background:'+g[1]+'"><svg viewBox="0 0 24 24"><path d="'+x[1]+'"/></svg></span><b>'+esc(setTitle(x[0]))+'</b><small>'+(t.charAt(0)==='<'?t:esc(t))+'</small></button>'}).join('')+'</div>'}).join('');
   if(setDraw._h!==h){setDraw._h=h;$('setList').innerHTML=h}}
 function setOpen(id){var was=SETCUR;SETCUR=id;
@@ -1447,7 +1467,7 @@ function setOpen(id){var was=SETCUR;SETCUR=id;
   if(id==='p-led'&&!LC.fx.length)ledBuild();
   if(id==='p-dev'){devLoad();if(!stockLoad.done){stockLoad.done=true;stockLoad()}}
   if(id==='p-wake')api('wakelearn',{}).then(vpDraw);
-  if(id==='p-key')keyLoad('keyP');if(id==='p-nha')dvLoad(1);if(id==='p-wifi')wfLoad();if(id==='p-log'){log();errs()}if(id==='p-snd'||id==='p-alarm'||id==='p-remind')sdLoad();if(id==='p-eq')eqLoad();if(id==='p-ai')clUse()}
+  if(id==='p-key')keyLoad('keyP');if(id==='p-free')ftLoad();if(id==='p-nha')dvLoad(1);if(id==='p-wifi')wfLoad();if(id==='p-log'){log();errs()}if(id==='p-snd'||id==='p-alarm'||id==='p-remind')sdLoad();if(id==='p-eq')eqLoad();if(id==='p-ai')clUse()}
 function setHide(){SETCUR=null;$('tab-set').classList.remove('open');setDraw();window.scrollTo(0,0)}
 function setClose(){if(!SETCUR)return;setHide();navDone()}
 function copyText(s,msg){
@@ -1710,18 +1730,29 @@ function labSeen(open){S.labNew=false;labBar();api('labseen',{});if(open)go('set
 function tierDraw(){var k=S.key||'',e=$('tier'),t=k?k==='off'?'Free':'Premium':'';e.hidden=!t;e.textContent=t;e.className='tier '+(k==='off'?'free':'pre');document.title='XLUC R1'+(t?' '+t:'')}
 function tierGo(){keySheet()}
 function keyBar(){tierDraw();var k=S.key||'',show=k==='off'||k==='trial';$('keyBar').classList.toggle('hidden',!show);if(!show)return;
+  $('keyBarB').textContent=S.sim?'Về Premium':S.locked?'Liên hệ':'Nhập key';$('keyBarB').onclick=function(){S.sim?simGo():keySheet()};if(S.sim){$('keyBarT').textContent='Đang chạy thử bản Free';$('keyBarS').textContent='Tự về Premium sau '+S.sim+' phút';return}if(S.locked){$('keyBarT').textContent='Premium đã bị khóa';$('keyBarS').textContent='Người phát hành app đã khóa, loa đang dùng bản Free';return}
   $('keyBarT').textContent=k==='trial'?'Bản Premium còn '+S.keyLeft+' ngày':'Đang dùng bản Free';$('keyBarS').textContent=k==='trial'?'Đang mở đủ mọi tính năng':'Nhập key để mở đủ tính năng'}
 function keySheet(why){shOpen('<h3 style="margin:0 0 8px">Key của loa</h3>'+(why?'<p style="margin:0 0 10px">'+esc(why)+'</p>':'')+'<div id="keyS"><div class="empty">Đang xem…</div></div><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');keyLoad('keyS')}
 function keyLoad(id){api('key',{}).then(function(j){var e=$(id);if(!e||!j.ok)return;var d=j.until?new Date(j.until):0,h='';
   if(!j.used){e.innerHTML='<p style="margin:0">Bản này không cần key, mọi tính năng đều mở.</p>';return}
   if(j.owner)h='<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:14px" href="/chu">Tạo key và xem các loa đang dùng</a>';
-  h+='<p style="margin:0 0 10px"><b>'+(j.owner?'Loa của chủ app, mở đủ, không cần key.':j.valid?'Loa đã có key'+(d?', dùng tới '+d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear():', dùng mãi')+'.':j.trial?'Đang dùng bản Premium miễn phí 7 ngày, '+(j.end?'hết lúc '+hmTxt(new Date(j.end).getHours()*60+new Date(j.end).getMinutes())+' ngày '+new Date(j.end).getDate()+'/'+(new Date(j.end).getMonth()+1):'còn '+j.left+' ngày')+'.':j.late?'Key đã hết hạn, đang dùng bản Free.':'Đã hết 7 ngày Premium, đang dùng bản Free.')+'</b></p>';
+  h+='<p style="margin:0 0 10px"><b>'+(j.owner?'Loa của chủ app, mở đủ, không cần key.':j.locked?'Người phát hành app đã khóa Premium trên loa này, loa đang dùng bản Free. Liên hệ để được mở lại.':j.valid?'Loa đã có key'+(d?', dùng tới '+d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear():', dùng mãi')+'.':j.trial?'Đang dùng bản Premium miễn phí 7 ngày, '+(j.end?'hết lúc '+hmTxt(new Date(j.end).getHours()*60+new Date(j.end).getMinutes())+' ngày '+new Date(j.end).getDate()+'/'+(new Date(j.end).getMonth()+1):'còn '+j.left+' ngày')+'.':j.late?'Key đã hết hạn, đang dùng bản Free.':'Đã hết 7 ngày Premium, đang dùng bản Free.')+'</b></p>';
   h+='<label class="f">Mã máy của loa này</label><div class="row"><b id="'+id+'C" style="flex:1;font-size:22px;letter-spacing:1px">'+esc(j.code||'Chờ loa có WiFi')+'</b><button class="btn sm ghost" onclick="copyText($(\''+id+'C\').textContent,\'Đã chép mã máy\')">Chép</button></div>';
   if(!j.valid&&!j.owner){h+='<small class="mute" style="display:block">Gửi mã này cho người phát hành app để lấy key'+(j.contact&&!/^https:/.test(j.contact)?': <b>'+esc(j.contact)+'</b>':'')+'. Key chỉ chạy trên đúng loa này.</small>'+(/^https:\/\//.test(j.contact)?'<a class="btn ghost" style="display:block;text-align:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener noreferrer" href="'+esc(j.contact)+'">Liên hệ lấy key</a>':'')+
     '<label class="f" for="'+id+'K">Dán key vào đây</label><textarea id="'+id+'K" rows="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></textarea><button class="btn" style="width:100%;margin-top:10px" onclick="keyPut(\''+id+'\')">Mở khóa</button>'}
-  if(j.report)h+='<div class="sw" style="margin-top:14px"><span>Báo cho người phát hành<small>Mỗi ngày gửi một lần: mã máy, phiên bản, có key hay chưa. Không gửi gì khác.</small></span><label class="toggle"><input type="checkbox" '+(CFG.keyReport==='false'?'':'checked')+' onchange="api(\'config\',{keyReport:String(this.checked)}).then(function(c){if(c.mode)CFG.keyReport=c.keyReport})"><i></i></label></div>';
+  if(j.report)h+='<div class="sw" style="margin-top:14px"><span>Báo cho người phát hành<small>Mỗi ngày gửi một lần: mã máy, phiên bản, có key hay chưa, ngày hết Premium. Không gửi gì khác.</small></span><label class="toggle"><input type="checkbox" '+(CFG.keyReport==='false'?'':'checked')+' onchange="api(\'config\',{keyReport:String(this.checked)}).then(function(c){if(c.mode)CFG.keyReport=c.keyReport})"><i></i></label></div>';
   if(!j.valid&&!j.trial&&!j.owner)h+='<small class="mute" style="display:block;margin-top:12px"><b>Bản Free có:</b> trợ lý Xiaozhi, '+j.max+' bài nhạc mỗi ngày (hôm nay còn '+j.songs+'), radio VOV, 1 báo thức, giờ, thời tiết, xem lịch, Bluetooth, đèn một màu. Những gì bạn đã lưu vẫn còn, có key là dùng lại được.</small>';
   e.innerHTML=h})}
+/* ---- loa của chủ app: thử và kiểm tra bản Free ---- */
+var FTC=[['Trợ lý','Xiaozhi, gọi “loa ơi”','Thêm Claude và AI khác'],['Nhạc','5 bài mỗi ngày, từng bài một','Không giới hạn, danh sách chờ, yêu thích, danh sách phát'],['Đài','4 kênh VOV','Mọi đài'],['Báo thức, nhắc việc','1 cái, hẹn giờ thoải mái','Không giới hạn, đổi tiếng'],['Hỏi loa','Giờ, ngày âm, thời tiết, tìm trên mạng','Thêm đọc tin tức'],['Lịch','Chỉ xem','Thêm ghi chú, loa nhắc'],['Từ điện thoại','Bluetooth','Thêm YouTube, AirPlay, DLNA'],['Đèn','Một màu','Mọi hiệu ứng'],['Giao diện','Kính lỏng, Mặt loa, Chữ to','8 kiểu, 24 hình nền, nhạc nền'],['Khác','Âm lượng, WiFi, cập nhật','Chế độ ngủ, chỉnh âm, đèn và ổ cắm trong nhà, Home Assistant']];
+function ftLoad(){$('ftC').innerHTML=FTC.map(function(r){return'<div><b>'+r[0]+'</b><span><i>Free</i>'+r[1]+'</span><span><i>Premium</i>'+r[2]+'</span></div>'}).join('');api('freetest',{}).then(ftDraw)}
+function ftGo(){api('freetest',{action:'start'}).then(ftDraw)}
+function ftDraw(j){if(!j||!j.list)return;S.sim=j.sim;simDraw();$('ftB').disabled=j.running;$('ftB').textContent=j.running?'Đang kiểm tra…':j.at?'Kiểm tra lại':'Kiểm tra ngay';
+  var bad=j.list.filter(function(x){return!x.ok}).length,sec=function(g,t){var L=j.list.filter(function(x){return x.g===g});return L.length?'<div class="fth">'+t+'</div>'+L.map(function(x){return'<div class="ftr"><em class="'+(x.ok?'ok':'no')+'">'+(x.ok?'✓':'!')+'</em><span><b>'+esc(x.n)+'</b><small>'+esc(x.t)+'</small></span></div>'}).join(''):''};
+  $('ftL').innerHTML=(j.at&&!j.running?'<p class="fts '+(bad?'no':'ok')+'">'+(bad?bad+' mục chưa ổn, xem dấu ! ở dưới':'Bản Free hoạt động ổn, phần Premium khóa đúng')+'</p>':'')+sec('free','Loa Free dùng được')+sec('lock','Phần Premium phải khóa');
+  clearTimeout(ftDraw.t);if(j.running&&pageOn('p-free'))ftDraw.t=setTimeout(function(){api('freetest',{}).then(ftDraw)},1200)}
+function simDraw(){$('simB').textContent=S.sim?'Về Premium ngay (còn '+S.sim+' phút)':'Bắt đầu chạy thử';$('simB').classList.toggle('ghost',!!S.sim)}
+function simGo(){var on=!S.sim;api('freetest',{action:on?'sim':'unsim'}).then(function(j){if(!j.list)return;ftDraw(j);toast(on?'Loa đang chạy như bản Free':'Đã về Premium');api('config',{}).then(function(c){if(c.mode)fill(c)});st()})}
 function keyPut(id){var t=v(id+'K').trim();if(!t){toast('Dán key vào ô trước đã',true);return}api('key',{key:t}).then(function(j){if(!j.ok)return;if(id==='keyS')shClose();else keyLoad(id);toast('Đã mở khóa, loa dùng đủ tính năng');api('config',{}).then(function(c){if(c.mode)fill(c)});st()})}
 function ytCode(){shOpen('<h3 style="margin:0 0 8px">Nối YouTube bằng mã TV</h3><div id="ytC" class="empty">Đang xin mã…</div><ol class="nhvo"><li>Mở app <b>YouTube</b> trên điện thoại.</li><li>Vào <b>Cài đặt</b> → <b>Xem trên TV</b> → <b>Nhập mã</b>.</li><li>Gõ mã ở trên, bấm <b>Liên kết</b>. Từ lần sau chỉ cần bấm nút truyền là thấy loa.</li></ol><small class="mute" style="display:block">Nối kiểu này thì điện thoại nào có mã cũng điều khiển được, kể cả khi không chung WiFi. Mã chỉ dùng trong ít phút. Muốn hủy mọi liên kết: tắt rồi bật lại “Nút truyền của YouTube”.</small><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');
   api('ytcode').then(function(j){var e=$('ytC');if(!e)return;if(j.code){e.className='';e.style.cssText='font-size:30px;font-weight:700;letter-spacing:2px;text-align:center;margin:14px 0';e.textContent=j.code}else e.textContent='Chưa lấy được mã. '+(j.error||'')})}

@@ -313,7 +313,7 @@ public final class WebServer {
             else if (path.equals("/") || path.equals("/index.html")) {
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
             } else if (path.equals("/chu") && svc.key.owner()) {   // bảng của chủ app: tạo key, xem các loa đang dùng
-                write(out, 200, "text/html; charset=utf-8", Ui.KEYTOOL.replace("/*XLUC*/", "window.XLUC=" + new JSONObject().put("pub", Activation.PUB).put("url", Report.url()) + ";").getBytes("UTF-8"));
+                write(out, 200, "text/html; charset=utf-8", Ui.KEYTOOL.replace("/*XLUC*/", "window.XLUC=" + new JSONObject().put("pub", Activation.PUB).put("url", Report.url()).put("gs", Ui.GS) + ";").getBytes("UTF-8"));
             } else if (path.startsWith("/dial/")) {                // nút truyền trong app YouTube
                 YtCast y = svc.yt;
                 String host = heads.get("host");
@@ -478,7 +478,8 @@ public final class WebServer {
     private static JSONObject ok() throws Exception { return new JSONObject().put("ok", true); }
 
     /** Trả về null nghĩa là gửi nhật ký dạng văn bản. */
-    private JSONObject api(String name, JSONObject in) throws Exception {
+    private FreeTest free;
+    JSONObject api(String name, JSONObject in) throws Exception {
         if (!svc.key.on() && Activation.needs(name, in.optString("action"), in.optBoolean("add") || in.has("bands"))) throw new Activation.NeedKey();
         switch (name) {
             case "status": return svc.status();
@@ -745,9 +746,18 @@ public final class WebServer {
                 }
                 return svc.devices.json();
             }
+            case "freetest": {                                     // loa của chủ app: xem bản Free dùng được gì
+                if (!svc.key.owner()) throw new Exception("Chỉ có trên loa của chủ app");
+                synchronized (this) { if (free == null) free = new FreeTest(svc, this); }
+                String act = in.optString("action");
+                if (act.equals("start")) free.start();
+                if (act.equals("sim") || act.equals("unsim")) { svc.key.sim(act.equals("sim")); svc.keyChanged(); }
+                return free.json();
+            }
             case "labseen": svc.streak.fresh(false); return ok();
             case "key": {                                          // key của loa
                 if (!in.optString("key").trim().isEmpty()) { svc.key.enter(in.optString("key")); svc.onConfigChanged(); }
+                else svc.lockCheck(true);
                 return svc.key.json();
             }
             case "ytcode": { YtCast y = svc.yt; if (y == null) throw new Exception("Hãy bật “Nút truyền của YouTube” trước"); return ok().put("code", y.tvCode()); }      // mã TV để nối bằng tay

@@ -50,8 +50,8 @@ final class Activation {
         if (pub.isEmpty()) return;
         try {
             JSONObject m = mark(null);                                 // gỡ app rồi cài lại: nhớ thời gian đã dùng thử và key cũ
-            if (!sp.contains("run") && m.has("run")) sp.edit().putLong("run", m.optLong("run")).putLong("start", m.optLong("start")).putString("key", m.optString("key")).putString("code", m.optString("code")).commit();
-            run = sp.getLong("run", 0); start = sp.getLong("start", 0);
+            if (!sp.contains("run") && m.has("run")) sp.edit().putLong("run", m.optLong("run")).putLong("start", m.optLong("start")).putBoolean("lock", m.optBoolean("lock")).putString("key", m.optString("key")).putString("code", m.optString("code")).commit();
+            run = sp.getLong("run", 0); start = sp.getLong("start", 0); locked = sp.getBoolean("lock", false);
         } catch (Exception e) { L.e("Key", e); }
         code();
         check(sp.getString("key", ""));
@@ -68,7 +68,7 @@ final class Activation {
     }
     private void keep() {
         sp.edit().putLong("run", run).putLong("start", start).commit();
-        try { mark(new JSONObject().put("run", run).put("start", start).put("key", sp.getString("key", "")).put("code", code)); } catch (Exception ignored) { }
+        try { mark(new JSONObject().put("run", run).put("start", start).put("lock", locked).put("key", sp.getString("key", "")).put("code", code)); } catch (Exception ignored) { }
     }
     /** Gọi mỗi phút. */
     void ran(long ms) { ran(ms, System.currentTimeMillis(), Net.online()); }
@@ -88,9 +88,33 @@ final class Activation {
         } else run += ms;
         if (s == 0 && start != 0 || b / 600000 != run / 600000 || run >= TRIAL) keep();
     }
-    boolean trial() { return !pub.isEmpty() && !owner() && !keyed() && run < TRIAL; }
+    /** Luồng đang kiểm tra "loa Free dùng được gì": với riêng luồng này loa coi như chưa có key. */
+    static final ThreadLocal<Boolean> AS_FREE = new ThreadLocal<>();
+    private volatile long simEnd = 0;                                 // loa của chủ chạy thử như bản Free tới lúc này (Net.up)
+    static final long SIM = 30 * 60000L;
+    void sim(boolean on) { simEnd = on && owner() ? Net.up() + SIM : 0; if (on) sp.edit().putInt("songs", 0).commit(); }
+    /** Số phút còn chạy thử bản Free; 0 = không. */
+    int simLeft() { long d = simEnd - Net.up(); return simEnd == 0 || d <= 0 || !owner() ? 0 : (int) ((d + 59999) / 60000); }
+
+    private volatile boolean locked;                                   // người phát hành khóa Premium của loa này
+    boolean locked() { return locked && !owner(); }
+    /** Theo danh sách khóa của người phát hành; trả về true nếu vừa đổi. */
+    synchronized boolean lock(boolean on) {
+        if (pub.isEmpty() || on == locked) return false;
+        locked = on;
+        sp.edit().putBoolean("lock", on).remove("said").commit();
+        keep();
+        L.i(on ? "Key: người phát hành đã khóa Premium trên loa này" : "Key: người phát hành đã mở lại Premium");
+        return true;
+    }
+    /** Dấu của một mã máy trong danh sách khóa công khai: không đọc ngược ra mã được ngay. */
+    static String tag(String code) {
+        try { return Devices.hex(MessageDigest.getInstance("SHA-256").digest(("khoa|" + code).getBytes("UTF-8")), 0, 8).toLowerCase(Locale.US); } catch (Exception e) { return ""; }
+    }
+
+    boolean trial() { return !pub.isEmpty() && !owner() && !locked && !keyed() && run < TRIAL; }
     int daysLeft() { return trial() ? (int) ((TRIAL - run + 86399999) / 86400000) : 0; }
-    private boolean keyed() { return valid && !expired(exp, System.currentTimeMillis()); }
+    private boolean keyed() { return !locked && valid && !expired(exp, System.currentTimeMillis()); }
 
     /** Lúc hết bản Premium (ms); 0 = không hết, chưa biết hoặc đang là bản Free. */
     long end() {
@@ -117,17 +141,18 @@ final class Activation {
     /** Câu nhắc cần đọc lúc này (mỗi mốc một lần), null nếu không có. */
     String remind() {
         if (pub.isEmpty() || owner()) return null;
+        if (locked) return sp.getInt("said", 99) == -2 ? null : "Người phát hành app đã khóa bản Premium trên loa này. Loa vẫn dùng được bản Free.";
         if (valid && !keyed()) return sp.getInt("said", 99) == -1 ? null : "Key của loa đã hết hạn, loa chuyển sang bản Free.";
         int d = left(System.currentTimeMillis());
         return d > 2 || sp.getInt("said", 99) <= d ? null : d > 0 ? "Bản Premium của loa còn " + d + " ngày. Muốn dùng tiếp đủ tính năng thì nhập key trên trang của loa."
                 : "Đã hết 7 ngày dùng bản Premium, loa chuyển sang bản Free. Muốn mở đủ thì nhập key trên trang của loa.";
     }
-    void reminded() { sp.edit().putInt("said", valid && !keyed() ? -1 : left(System.currentTimeMillis())).commit(); }
+    void reminded() { sp.edit().putInt("said", locked ? -2 : valid && !keyed() ? -1 : left(System.currentTimeMillis())).commit(); }
 
     boolean owner() { return !pub.isEmpty() && OWNER.equals(code); }
     boolean dormant() { return pub.isEmpty(); }
     /** Mở đủ tính năng không. */
-    boolean on() { return pub.isEmpty() || owner() || keyed() || run < TRIAL; }
+    boolean on() { return AS_FREE.get() == null && (pub.isEmpty() || (owner() ? simLeft() == 0 : !locked && (keyed() || run < TRIAL))); }
     static boolean expired(int exp, long now) { return exp > 0 && now > DAY0 + (exp + 1) * 86400000L; }      // đồng hồ loa chưa chỉnh (20/01) thì coi như còn hạn
 
     // ------------------------------------------------------------------ mã máy
@@ -207,6 +232,7 @@ final class Activation {
     synchronized void enter(String key) throws Exception {
         if (dormant()) throw new Exception("Bản này không cần key");
         if (code().isEmpty()) throw new Exception("Loa chưa có mã máy, nối WiFi trước đã");
+        if (locked()) throw new Exception("Người phát hành đã khóa Premium trên loa này. Hãy liên hệ để được mở lại");
         int e = verify(pub, code, key);
         if (e < 0) throw new Exception(dec(key).length < 60 ? "Key bị thiếu, hãy chép đủ cả đoạn" : "Key không đúng, hoặc là key của loa khác. Mã máy này là " + code);
         if (expired(e, System.currentTimeMillis())) throw new Exception("Key này đã hết hạn");
@@ -218,9 +244,9 @@ final class Activation {
     }
 
     JSONObject json() throws Exception {
-        boolean late = valid && expired(exp, System.currentTimeMillis());
-        return new JSONObject().put("ok", true).put("used", !dormant()).put("on", on()).put("valid", valid && !late).put("code", dormant() ? "" : code())
-                .put("until", valid && exp > 0 ? DAY0 + exp * 86400000L : 0).put("late", late).put("trial", trial()).put("left", daysLeft()).put("end", end()).put("songs", on() ? -1 : songsLeft()).put("max", SONGS).put("contact", CONTACT).put("owner", owner()).put("report", !Report.URL.isEmpty());
+        boolean late = valid && !locked && expired(exp, System.currentTimeMillis());
+        return new JSONObject().put("ok", true).put("used", !dormant()).put("on", on()).put("valid", valid && !late && !locked).put("code", dormant() ? "" : code())
+                .put("until", valid && exp > 0 ? DAY0 + exp * 86400000L : 0).put("late", late).put("trial", trial()).put("left", daysLeft()).put("end", end()).put("songs", on() ? -1 : songsLeft()).put("max", SONGS).put("contact", CONTACT).put("locked", locked()).put("sim", simLeft()).put("owner", owner()).put("report", !Report.URL.isEmpty());
     }
 
     // ------------------------------------------------------------------ phần cần key

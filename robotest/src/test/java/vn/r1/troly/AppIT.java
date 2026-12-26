@@ -1813,6 +1813,54 @@ public class AppIT {
     }
 
     /** Loa của chủ app: mở đủ mãi, có bảng tạo key; loa khác không thấy. Báo đang dùng app: đúng nội dung, tắt được. */
+    /** Người phát hành khóa Premium của một loa: loa tự tải danh sách về so, về bản Free, mở lại là dùng tiếp; loa chủ app không bị khóa. */
+    @Test public void remoteLock() throws Exception {
+        final String[] reply = {"{\"ok\":true,\"ban\":2,\"khoa\":[\"" + Activation.tag("R1-4Q9P-0NSA") + "\"]}"};
+        final List<String> asked = new CopyOnWriteArrayList<>();
+        route = new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) { asked.add(r.getMethod() + " " + r.getPath()); return new MockResponse().setBody(reply[0]); } };
+        start("mode", "claude", "claudeKey", "k");
+        assertEquals("cùng cách tính với tools/thong-ke.gs", "b55716f0b492a431", Activation.tag("R1-4Q9P-0NSA"));
+        svc.getSharedPreferences("key", 0).edit().clear().putString("code", "R1-4Q9P-0NSA").putLong("run", 86400000L).commit();
+        Activation a = new Activation(svc, "00"); svc.key = a; svc.cfg.act = a; svc.player.act = a; svc.keyChanged();
+        System.setProperty("r1.report", base + "/exec");
+        try {
+            assertTrue(a.on()); asked.clear();
+            svc.lockCheck(true); waitFor("bị khóa", () -> a.locked(), 5000);
+            assertEquals("[GET /exec]", asked.toString());                                    // không gửi mã máy hay gì khác
+            assertFalse(a.on()); assertFalse(a.trial()); assertEquals("xiaozhi", svc.cfg.s("mode")); assertEquals(0, a.end());
+            JSONObject st = get("/api/status"); assertTrue(st.getBoolean("locked")); assertEquals("off", st.getString("key"));
+            assertTrue(a.remind().contains("đã khóa bản Premium")); a.reminded(); assertNull(a.remind());
+            assertTrue(post("/api/key", "{\"key\":\"ABC\"}").getString("error").contains("khóa Premium"));
+            assertTrue("mở lại app vẫn khóa", new Activation(svc, "00").locked());
+            assertNull("mã cũ trong Google Sheet: giữ nguyên trạng thái", unlockReply(reply, "<html>doGet</html>")); assertTrue(a.locked());
+            assertEquals(Boolean.FALSE, unlockReply(reply, "{\"ok\":true,\"khoa\":[]}")); assertTrue(a.lock(false));
+            assertTrue(a.on()); assertNull(a.remind()); assertEquals("claude", svc.cfg.s("mode"));
+            svc.getSharedPreferences("key", 0).edit().putString("code", Activation.OWNER).commit();
+            Activation o = new Activation(svc, "00"); o.lock(true); assertTrue(o.on()); assertFalse(o.locked());
+        } finally { System.setProperty("r1.report", ""); }
+    }
+    private Boolean unlockReply(String[] reply, String t) throws Exception { reply[0] = t; return Report.locks("R1-4Q9P-0NSA"); }
+
+    /** Loa của chủ app: chạy thử như loa Free rồi tự về, và tự kiểm tra bản Free mà không đổi gì của người đang dùng. */
+    @Test public void ownerTriesFree() throws Exception {
+        start("mode", "claude", "claudeKey", "k", "ledFx", "aurora");
+        svc.getSharedPreferences("key", 0).edit().clear().putString("code", "R1-AAAA-BBBB").commit();
+        Activation a = new Activation(svc, "00"); svc.key = a; svc.cfg.act = a; svc.player.act = a;
+        assertTrue("loa khác không có mục này", post("/api/freetest", "{}").getString("error").contains("chủ app"));
+        svc.getSharedPreferences("key", 0).edit().putString("code", Activation.OWNER).commit();
+        final Activation o = new Activation(svc, "00"); svc.key = o; svc.cfg.act = o; svc.player.act = o; svc.keyChanged();
+        assertEquals(30, post("/api/freetest", "{\"action\":\"sim\"}").getInt("sim"));
+        JSONObject st = get("/api/status"); assertEquals("off", st.getString("key")); assertTrue(st.getBoolean("owner")); assertEquals(30, st.getInt("sim"));
+        assertEquals("xiaozhi", svc.cfg.s("mode")); assertTrue(post("/api/notes", "{\"action\":\"save\"}").getBoolean("need")); assertEquals(5, o.songsLeft());
+        assertEquals(0, post("/api/freetest", "{\"action\":\"unsim\"}").getInt("sim")); assertEquals("claude", svc.cfg.s("mode")); assertTrue(o.on());
+
+        post("/api/freetest", "{\"action\":\"start\"}");
+        for (int i = 0; i < 20 && get("/api/freetest").getBoolean("running"); i++) { assertTrue("người đang dùng không bị ảnh hưởng", o.on() && svc.cfg.s("mode").equals("claude")); Thread.sleep(500); }
+        JSONObject r = get("/api/freetest"); assertFalse(r.toString(), r.getBoolean("running")); int lock = 0;
+        for (int i = 0; i < r.getJSONArray("list").length(); i++) { JSONObject x = r.getJSONArray("list").getJSONObject(i); if (x.getString("g").equals("lock")) { lock++; assertTrue(x.toString(), x.getBoolean("ok")); } }
+        assertEquals(13, lock);
+    }
+
     /** Kiểu giao diện: phông chữ kèm trong app, bản Free chỉ dùng được ba kiểu, kiểu đã chọn còn nguyên khi có key lại. */
     @Test public void uiStyles() throws Exception {
         start("mode", "claude", "claudeKey", "k");
@@ -1865,9 +1913,9 @@ public class AppIT {
         Thread t = new Thread(() -> { try (java.net.Socket k = ss.accept()) { byte[] b = new byte[4000]; int n = 0; while (!new String(b, 0, n, "UTF-8").contains("}")) n += k.getInputStream().read(b, n, b.length - n); got.append(new String(b, 0, n, "UTF-8")); k.getOutputStream().write("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/x\r\nContent-Length: 0\r\n\r\n".getBytes()); } catch (Exception e) { got.append(e); } });
         t.start();
         System.setProperty("r1.report", "http://127.0.0.1:" + ss.getLocalPort() + "/exec");
-        try { Report.send("R1-AAAA-BBBB", "2.26", "trial"); } finally { System.setProperty("r1.report", ""); ss.close(); }
+        try { Report.send("R1-AAAA-BBBB", "2.26", "trial", 1798446000000L); } finally { System.setProperty("r1.report", ""); ss.close(); }
         t.join(3000);
-        assertEquals("chỉ gửi mã máy, phiên bản, trạng thái key", "{\"c\":\"R1-AAAA-BBBB\",\"v\":\"2.26\",\"k\":\"trial\"}", got.substring(got.indexOf("{")));
+        assertEquals("chỉ gửi mã máy, phiên bản, trạng thái key, ngày hết Premium", "{\"c\":\"R1-AAAA-BBBB\",\"v\":\"2.26\",\"k\":\"trial\",\"e\":1798446000000}", got.substring(got.indexOf("{")));
         assertFalse("tắt công tắc này không phải phần cần key", post("/api/config", "{\"keyReport\":\"false\"}").has("_need")); assertFalse(svc.cfg.b("keyReport"));
     }
 }

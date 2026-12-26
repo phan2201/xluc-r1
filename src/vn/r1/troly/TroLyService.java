@@ -1186,12 +1186,27 @@ public class TroLyService extends Service {
         L.i("Dùng loa đủ " + Streak.DAYS + " ngày liên tục: đã mở thêm Kho âm thanh");
     }
 
+    /** Xem người phát hành có khóa Premium loa này không. */
+    void lockCheck(boolean now) {
+        if (key.dormant() || key.owner()) return;
+        report.lockTick(key.code(), now, new Report.Locked() { @Override public void set(boolean on) { if (key.lock(on)) keyChanged(); } });
+    }
+
+    /** Premium vừa bật / tắt (hết hạn, nhập key, bị khóa, chạy thử bản Free): áp dụng ngay. */
+    synchronized void keyChanged() {
+        boolean on = key.on();
+        if (on == wasOn) return;
+        wasOn = on;
+        if (!on) { L.i("Key: chuyển sang bản Free"); sleep.stop(3); bgm.stop(); }
+        onConfigChanged();
+    }
+
     private void keyTick() {
         if (key.dormant()) return;
         key.ran(60000);
-        report.tick(cfg.b("keyReport"), key.code(), updater.currentName(), key.owner() ? "owner" : key.trial() ? "trial" : key.on() ? "on" : "off");
-        boolean on = key.on();
-        if (on != wasOn) { wasOn = on; if (!on) { L.i("Key: hết bản Premium, chuyển sang bản Free"); sleep.stop(3); bgm.stop(); } onConfigChanged(); }
+        report.tick(cfg.b("keyReport"), key.code(), updater.currentName(), key.owner() ? "owner" : key.trial() ? "trial" : key.on() ? "on" : "off", key.end());
+        lockCheck(false);
+        keyChanged();
         String m = key.remind();
         int h = java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY);
         if (m == null || h < 8 || h >= 21 || isBusy() || ringing || player.isPlaying() || sleep.on() || !Net.online()) return;
@@ -2039,7 +2054,7 @@ public class TroLyService extends Service {
                 .put("timers", timers.json(System.currentTimeMillis(), tz()))
                 .put("ringing", ringing)
                 .put("errors", L.errorCount())
-                .put("devs", devices.count()).put("key", key.dormant() ? "" : key.trial() ? "trial" : key.on() ? "on" : "off").put("keyLeft", key.daysLeft()).put("owner", key.owner()).put("labNew", streak.fresh())
+                .put("devs", devices.count()).put("key", key.dormant() ? "" : key.trial() ? "trial" : key.on() ? "on" : "off").put("keyLeft", key.daysLeft()).put("owner", key.owner()).put("labNew", streak.fresh()).put("locked", key.locked()).put("sim", key.simLeft())
                 .put("ap", Net.hotspot).put("apNote", hotspot.note)
                 .put("airInfo", air == null ? "Đang tắt" : air.info()).put("cast", player.casting())
                 .put("dlna", dlna != null && dlna.running())
