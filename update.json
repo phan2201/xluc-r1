@@ -1,9 +1,9 @@
 {
- "versionCode": 62,
- "versionName": "2.27",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/8742f84ce91fa3272bc173495be79bef44007b0f/XLUC-R1-2.27.apk",
- "sha256": "b3799693749db3a9ad3ccf78573ed50dae1ed01808f08eca5614d624b915bb59",
- "size": 10283264,
- "notes": "Đầu trang hiện rõ bản Premium hay Free. 7 ngày Premium tính theo lịch kể từ lúc loa chạy app lần đầu, kể cả ngày không dùng. Ngày hết Premium có sẵn trong lịch, loa nhắc trước 2 ngày.",
- "source": "647f2cabe49eda6c23b412358a58c9292f9a495b"
+ "versionCode": 64,
+ "versionName": "2.29",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/1566e175a0d307ea64324b6a8969973820a1d043/XLUC-R1-2.29.apk",
+ "sha256": "f793af544a89fc0a5994311c22c9bfd1980c623723feb9abb2d4d31b0fe597bc",
+ "size": 10653775,
+ "notes": "Cải thiện phần Premium: trang của loa ghi rõ khi Premium bị người phát hành khóa. Lần báo mỗi ngày có thêm ngày hết Premium. Gồm cả 8 kiểu giao diện của bản 2.28.",
+ "source": "dae0201d6f7cc6fb99e11e73e7b4f6736a9c6f3c"
 }
