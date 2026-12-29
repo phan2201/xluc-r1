@@ -1,9 +1,9 @@
 {
- "versionCode": 65,
- "versionName": "2.30",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/e28d3a5984a543b0eed102b189bfd1619c25387d/XLUC-R1-2.30.apk",
- "sha256": "79806a3fa38a2756485c05fa1b81b9dd88ed4251cda4cfdadb03fd790d31005d",
- "size": 10694735,
- "notes": "Loa nói một câu khi mở nhạc, mở đài hay bật thiết bị xong. Tiếng mưa, sấm, sóng, suối là bản thu thật. Tìm bài hát theo lời. Nói thoáng với thiết bị trong nhà, hỏi được đang bật hay tắt. Chọn tỉnh thành xem thời tiết 7 ngày. Nhắn tin với người phát hành.",
- "source": "e8c59547cd4526236f58c693105b335f88bcd6ed"
+ "versionCode": 66,
+ "versionName": "2.31",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/1fdad5f4e051fea108a1d12f1baa9aee11a9eb92/XLUC-R1-2.31.apk",
+ "sha256": "e34b191a2738bcca92f5cd2588654019cf75d1b9ec46054715ef78af84ae5d7a",
+ "size": 10711119,
+ "notes": "Người phát hành cấp key từ xa, loa tự nhận và mở Premium, không phải nhập gì. Thêm web quản lý loa cho người phát hành. Kèm mọi thay đổi của 2.30: loa nói khi làm xong, tiếng thiên nhiên thật, tìm nhạc theo lời, thời tiết theo tỉnh, nhắn tin.",
+ "source": "1021cc4e293492860b1e2cdc660a27bf4d2d0007"
 }
