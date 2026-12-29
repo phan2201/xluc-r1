@@ -1,9 +1,9 @@
 {
- "versionCode": 66,
- "versionName": "2.31",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/1fdad5f4e051fea108a1d12f1baa9aee11a9eb92/XLUC-R1-2.31.apk",
- "sha256": "e34b191a2738bcca92f5cd2588654019cf75d1b9ec46054715ef78af84ae5d7a",
+ "versionCode": 67,
+ "versionName": "2.32",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/c83141ec977a10fcba09994670089c749a2345c1/XLUC-R1-2.32.apk",
+ "sha256": "1acfa3430b45df373e696f13ece132075f267378bef5d1a0876f6ca90b759761",
  "size": 10711119,
- "notes": "Người phát hành cấp key từ xa, loa tự nhận và mở Premium, không phải nhập gì. Thêm web quản lý loa cho người phát hành. Kèm mọi thay đổi của 2.30: loa nói khi làm xong, tiếng thiên nhiên thật, tìm nhạc theo lời, thời tiết theo tỉnh, nhắn tin.",
- "source": "1021cc4e293492860b1e2cdc660a27bf4d2d0007"
+ "notes": "Người phát hành quản lý được mọi loa từ web, kể cả loa chủ app. Cấp key từ xa, loa tự nhận. Kèm mọi thay đổi của 2.30: loa nói khi làm xong, tiếng thiên nhiên thật, tìm nhạc theo lời, thời tiết theo tỉnh, nhắn tin.",
+ "source": "83ba8ebbb334553d02c53fd0c05903af39bde11d"
 }
