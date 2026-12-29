@@ -69,6 +69,11 @@ public final class Xiaozhi {
     private volatile long lastVoice, sttAt;                     // đo tốc độ phản hồi: lúc dứt lời, lúc máy chủ nghe ra chữ
     private volatile boolean bargeIn;
     private volatile boolean awaitingReply;
+    private volatile boolean taken;                             // lượt này đã nhận một câu lệnh: câu tới muộn không được thành lệnh mới
+    /** Loa tự báo lúc người dùng nói xong ("manual"). Máy chủ tự đoán ("auto") thì hay cắt giữa câu; chỉ quay về cách đó nếu máy chủ không trả lời kiểu này. */
+    private volatile boolean serverEnds;
+    private int noAnswer;
+    static final int NO_GAP_MS = 8000;                          // 8 giây liền không ngừng lấy một nhịp: tiếng ồn, không phải người nói
     private volatile boolean userStop;
     // Từ đánh thức qua máy chủ Xiaozhi (như R1BOX): gửi câu nói, máy chủ nhận dạng, không có từ đánh thức thì hủy
     private volatile boolean passive, suppress;
@@ -340,6 +345,10 @@ public final class Xiaozhi {
                 // Mất kết nối khi chưa kịp trả lời (mạng chập chờn, máy chủ đóng ngang) thì nối lại tối đa 2 lần liền, không bỏ cuộc trò chuyện.
                 int lost = 0;
                 for (int k = 0; k < MAX_FOLLOW_UPS && closed && !idleEnded && !userStop && !bye && !finish && !endAfter; k++) {
+                    if ((replied || localReplied) && !cfg.b("xzFollow")) {      // người dùng chọn: mỗi câu phải gọi lại
+                        if (localReplied) { Thread.sleep(150); long u = System.currentTimeMillis() + 60000; while (!userStop && svc.speakingLocal() && System.currentTimeMillis() < u) Thread.sleep(60); }
+                        break;
+                    }
                     if (replied || localReplied) lost = 0;
                     else {
                         if (++lost > 2) break;
@@ -429,6 +438,7 @@ public final class Xiaozhi {
         speaking = false;
         listening = false;
         awaitingReply = false;
+        taken = false;
         bargeIn = false;
         suppress = false;
         helloLatch = new CountDownLatch(1);
@@ -594,17 +604,19 @@ public final class Xiaozhi {
     private void startListening() {
         try {
             send(new JSONObject().put("session_id", sessionId).put("type", "listen")
-                    .put("state", "start").put("mode", "auto"));
+                    .put("state", "start").put("mode", serverEnds ? "auto" : "manual"));
         } catch (Exception ignored) { }
         listening = true;
         awaitingReply = false;
+        taken = false;
         speechMs = 0;
         silenceAfterMs = 0;
-        lastActivity = listenStart = System.currentTimeMillis();
+        lastActivity = listenStart = lastGap = System.currentTimeMillis();
         status = "đang nghe";
     }
 
     private int speechMs, silenceAfterMs;
+    private long lastGap;                                       // lần cuối có chỗ ngừng giữa các chữ
 
     /** Người dùng đã nói xong (theo mic trên loa): báo máy chủ xử lý ngay, không chờ máy chủ tự nhận ra. */
     private void sendStopListening() {
@@ -634,6 +646,10 @@ public final class Xiaozhi {
         if (!followUp && svc.wakeAt > 0) L.i("Sẵn sàng nghe sau " + (System.currentTimeMillis() - svc.wakeAt) + " ms từ lúc gọi");
         svc.wakeAt = 0;
         try { ar.startRecording(); } catch (IllegalStateException ignored) { }
+        if (followUp) for (int i = 0; i < 20; i++) {               // bỏ tiếng mic còn đọng từ lúc loa đang nói / đang nối lại
+            long t = System.nanoTime();
+            if (ar.read(pcm, 0, frame) <= 0 || System.nanoTime() - t > FRAME_MS * 500000L) break;
+        }
         while (!closed && !userStop) {
                 int got = 0;
                 while (got < frame) {
@@ -656,20 +672,24 @@ public final class Xiaozhi {
                     startListening();
                     continue;
                 }
-                if (speaking) {                                      // đang nói: không gửi mic (tránh tự nghe mình), chỉ canh "loa ơi" để ngắt lời
-                    lastActivity = now;
+                if (speaking || awaitingReply && !listening) {       // đang nói / đang nghĩ: không gửi mic, chỉ canh "loa ơi" để ngắt lời
+                    if (speaking) lastActivity = now;
                     if (svc.heardWakeWhileSpeaking(pcm, frame, rate)) bargeIn = true;
-                    continue;
+                    if (speaking || now - lastActivity <= REPLY_TIMEOUT_MS) continue;
                 }
                 svc.speakingEnded();
                 if (now - lastActivity > (awaitingReply ? REPLY_TIMEOUT_MS : IDLE_TIMEOUT_MS)) {
                     L.i(awaitingReply ? "Máy chủ không trả lời, kết thúc phiên" : "Im lặng, kết thúc phiên Xiaozhi");
+                    if (awaitingReply && !taken && ++noAnswer >= 2 && !serverEnds) { serverEnds = true; L.i("Máy chủ không nghe ra câu nào: chuyển sang để máy chủ tự nhận lúc nói xong"); }
                     idleEnded = true;
                     break;
                 }
                 if (endAfter && !awaitingReply && now - lastActivity > 2500 && now > drainUntil) { L.i("Trợ lý đã mở nhạc xong: kết thúc phiên"); finish = true; break; }
                 if (!listening) {
-                    if (!awaitingReply && !endAfter && now - lastActivity > 150 && now > drainUntil) startListening();  // trợ lý nói xong: nghe tiếp
+                    if (!awaitingReply && !endAfter && now - lastActivity > 150 && now > drainUntil) {   // trợ lý nói xong: nghe tiếp
+                        if (!replied || cfg.b("xzFollow")) startListening();
+                        else if (now - lastActivity > 1500) { finish = true; break; }      // đợi thêm: trợ lý có thể còn nói câu nữa
+                    }
                     continue;
                 }
                 int lv = Mic.rms(pcm, frame);
@@ -678,9 +698,9 @@ public final class Xiaozhi {
                 WebSocket w = ws;
                 if (w != null && n > 0) w.send(ByteString.of(out, 0, n));
                 if (vad.speech(lv)) { lastActivity = lastVoice = now; speechMs += FRAME_MS; silenceAfterMs = 0; }
-                else if (speechMs > 0) silenceAfterMs += FRAME_MS;
+                else { lastGap = now; if (speechMs > 0) silenceAfterMs += FRAME_MS; }
                 if (!awaitingReply && speechMs >= 240 && silenceAfterMs >= Vad.endSilence(speed, speechMs)) sendStopListening();
-                else if (!awaitingReply && speechMs >= 400 && now - listenStart > MAX_LISTEN_MS) {
+                else if (!awaitingReply && speechMs >= 400 && (now - listenStart > MAX_LISTEN_MS || now - lastGap > NO_GAP_MS)) {
                     L.i("Nghe quá lâu (xung quanh ồn): gửi phần đã nghe");   // trước đây nghe mãi tới khi tự phục hồi cắt phiên
                     sendStopListening();
                 }
@@ -834,6 +854,10 @@ public final class Xiaozhi {
                     if (awaitingReply) { awaitingReply = false; lastActivity = System.currentTimeMillis(); }
                     break;
                 }
+                if (taken && !passive || speaking) { L.i("Bỏ qua câu nghe được lúc đang trả lời: " + t); break; }
+                taken = true;
+                noAnswer = 0;
+                listening = false;                                 // đã có câu lệnh: thôi gửi mic, lời nói thêm không thành lệnh mới
                 L.i("Nghe được: " + t);
                 sttAt = System.currentTimeMillis(); lastTurn = Net.up();
                 String call = Commands.afterWakeWord(t, svc.cfg.s("wakeWords"));

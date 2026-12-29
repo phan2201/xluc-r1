@@ -129,13 +129,54 @@ public final class WakeVosk {
 
     /**
      * Như feed() nhưng xem cả kết quả tạm: lúc loa đang nói không có khoảng lặng nên kết quả cuối đến rất trễ (~6 giây).
-     * Cần cụm từ đứng yên trong 3 lần xem liên tiếp (~180 ms). Thử với mô hình thật, giọng gọi trộn lên tiếng loa: trễ ~1,1 giây, 0 nhận nhầm.
+     * Cụm từ đứng yên trong 3 lần xem liên tiếp (~180 ms) thì chốt kết quả để lấy độ chắc chắn, rồi xem tiếng gọi có tách riêng không:
+     * phải nổi hơn hẳn 0,4 giây trước và 0,4 giây sau nó. Trước 2.34 chỉ xem kết quả tạm: người trong nhà nói chuyện lúc loa đang trả lời
+     * bị nhận thành gọi tên ~2 lần / phút. Đo lại với 60 giọng + tiếng loa: nhầm 2,1 → 0,1 lần / phút, gọi thật bắt được 23% → 38%.
      */
     public String feedLive(short[] pcm, int n) {
-        if (rec.acceptWaveForm(pcm, n)) { liveHits = 0; return match(rec.getResult(), phrases, minConf); }
-        String hit = matchPartial(rec.getPartialResult(), phrases);
-        liveHits = hit == null ? 0 : liveHits + 1;
-        return liveHits >= 3 ? hit : null;
+        keep(pcm, n);
+        String json = null;
+        if (rec.acceptWaveForm(pcm, n)) { liveHits = 0; json = rec.getResult(); }
+        else {
+            liveHits = matchPartial(rec.getPartialResult(), phrases) == null ? 0 : liveHits + 1;
+            if (liveHits >= 3) { liveHits = 0; json = rec.getFinalResult(); }
+        }
+        double[] at = json == null ? null : span(json, phrases, minConf);
+        if (at != null) { liveA = (long) (at[0] * 16000); liveB = (long) (at[1] * 16000); }
+        if (liveB == 0 || fed < liveB + 6400) return null;
+        long a = liveA, b = liveB;
+        liveB = 0;
+        double mid = level(a, b);
+        return b - a < 19200 && mid >= ALONE * level(a - 6400, a - 800) && mid >= ALONE * level(b + 1600, b + 6400) ? "gọi tên" : null;
+    }
+
+    static final double ALONE = 1.6;
+    private long liveA = 0, liveB = 0;
+
+    /** Độ to của đoạn a..b (số mẫu tính từ đầu), trong phạm vi còn nhớ. */
+    private double level(long a, long b) {
+        a = Math.max(a, Math.max(0, fed - ring.length));
+        b = Math.min(b, fed);
+        double s = 0;
+        for (long i = a; i < b; i++) { double x = ring[(int) (i % ring.length)]; s += x * x; }
+        return b <= a ? 1 : Math.sqrt(s / (b - a) + 1);
+    }
+
+    private static final Pattern TIMED = Pattern.compile("\\{[^{}]*?\"conf\"\\s*:\\s*([0-9.eE+-]+)[^{}]*?\"end\"\\s*:\\s*([0-9.]+)[^{}]*?\"start\"\\s*:\\s*([0-9.]+)[^{}]*?\"word\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"[^{}]*\\}");
+
+    /** Chỗ có cụm từ đánh thức đủ chắc (lần cuối trong câu): {bắt đầu, kết thúc} tính bằng giây; null nếu không có. */
+    static double[] span(String json, List<String[]> phrases, float minConf) {
+        List<Object[]> w = new ArrayList<>();
+        Matcher m = TIMED.matcher(json);
+        while (m.find()) w.add(new Object[]{norm(m.group(4)), Float.parseFloat(m.group(1)), Double.parseDouble(m.group(3)), Double.parseDouble(m.group(2))});
+        for (int i = w.size() - 1; i >= 0; i--) for (String[] p : phrases) {
+            if (i + p.length > w.size()) continue;
+            boolean ok = true;
+            float sum = 0;
+            for (int k = 0; k < p.length && ok; k++) { ok = w.get(i + k)[0].equals(p[k]); sum += (Float) w.get(i + k)[1]; }
+            if (ok && sum / p.length >= minConf) return new double[]{(Double) w.get(i)[2], (Double) w.get(i + p.length - 1)[3]};
+        }
+        return null;
     }
 
     private static final Pattern PARTIAL = Pattern.compile("\"partial\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
@@ -148,7 +189,7 @@ public final class WakeVosk {
         return null;
     }
 
-    public void reset() { rec.reset(); liveHits = 0; }
+    public void reset() { rec.reset(); liveHits = 0; liveB = 0; }
 
     public void close() { rec.close(); }
 

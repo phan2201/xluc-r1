@@ -644,11 +644,11 @@ public class TroLyService extends Service {
             if (wake != null) wake.close();
             if (wakeLive != null) wakeLive.close();
             wake = new WakeVosk(vosk.model(), Arrays.asList(words.split(",")), WakeVosk.effective(conf));
-            wakeLive = new WakeVosk(vosk.model(), Arrays.asList(words.split(",")), conf, true);
+            wakeLive = new WakeVosk(vosk.model(), Arrays.asList(words.split(",")), WakeVosk.effective(conf));
             wakeKey = words;
         }
         wake.setMinConf(WakeVosk.effective(conf));
-        wakeLive.setMinConf(conf);
+        wakeLive.setMinConf(WakeVosk.effective(conf));
         wake.voice = voice();
         wake.voiceConf = conf;
         long preAt = 0;                                   // lúc nối trước máy chủ vì nghe giống từ đánh thức

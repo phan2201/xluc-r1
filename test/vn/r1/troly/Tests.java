@@ -182,8 +182,11 @@ public class Tests {
                 }
                 eq("dứt lời khi ồn " + noise + " (kết thúc lúc " + endAt + ")", true, endAt >= 3400 && endAt <= 4200);
             }
-            eq("câu ngắn chờ thêm", 900, Vad.endSilence("ultra", 300));
-            eq("chế độ từ tốn", 1500, Vad.endSilence("careful", 300));
+            eq("câu ngắn chờ thêm", 1100, Vad.endSilence("ultra", 300));
+            eq("chế độ từ tốn", 2300, Vad.endSilence("careful", 300));
+            eq("mặc định: ngừng 1 giây giữa câu vẫn chờ", true, Vad.endSilence("balanced", 2000) > 1000);
+            double[] sp = WakeVosk.span("{\"result\" : [{ \"conf\" : 0.9, \"end\" : 1.2, \"start\" : 1.0, \"word\" : \"loa\" }, { \"conf\" : 0.7, \"end\" : 1.6, \"start\" : 1.2, \"word\" : \"ơi\" }], \"text\" : \"loa ơi\"}", WakeVosk.parsePhrases(java.util.Arrays.asList("loa ơi")), .6f);
+            eq("chỗ gọi tên trong câu", "1.0 1.6", sp == null ? null : sp[0] + " " + sp[1]);
             eq("ngưỡng từ đánh thức", "0.600", String.format(java.util.Locale.US, "%.3f", WakeVosk.effective(0.40f)));
         }
         { // cắt câu để đọc ngay khi AI đang viết

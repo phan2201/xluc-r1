@@ -932,8 +932,9 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <label class="f">Nghe xa (tự tăng tiếng mic khi nói nhỏ): <b id="wakeGainV"></b></label>
     <div class="vol"><small class="mute">Tắt</small><input id="wakeGain" type="range" min="1" max="10" step="1" oninput="drawConf()"><small class="mute">Rất xa</small></div>
     <label class="f">Tốc độ phản hồi</label>
-    <select id="speed"><option value="ultra">Ultra — vừa dứt lời là trả lời</option><option value="balanced">Cân bằng — hay ngập ngừng thì chọn mục này</option><option value="careful">Từ tốn — chờ lâu, không bị cắt lời</option></select>
+    <select id="speed"><option value="ultra">Nhanh — ngừng 0,8 giây là trả lời, dễ bị cắt lời</option><option value="balanced">Cân bằng — ngừng 1,2 giây</option><option value="careful">Từ tốn — ngừng 2 giây, cho người hay ngập ngừng</option></select>
     <small class="mute" id="latSt" style="display:block;margin-top:6px"></small>
+    <div class="sw" style="margin-top:12px"><span>Trả lời xong thì nghe tiếp<small>Nói luôn câu sau, không cần gọi lại (chế độ Xiaozhi). Nhà hay có người nói chuyện thì nên tắt</small></span><label class="toggle"><input type="checkbox" id="xzFollow"><i></i></label></div>
     <details class="adv"><summary>Nâng cao: cách nhận từ đánh thức</summary>
     <label class="f">Cách nhận</label>
     <select id="wakeEngine"><option value="vosk">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value="xiaozhi">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value="groq">Gửi lên Groq — cần khóa Groq bên dưới</option></select>
@@ -1411,10 +1412,10 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
+'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','xzFollow','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
 'btnGrab','remindSound','remindVol','alarmBtn','alarmSnooze','alarmMax','alarmRamp','alarmLight','alarmBrief','noteTime','sleepMin','sleepVol','sleepDuck','sleepLight'];
-var BOOL={voiceDone:1,xzTools:1,msgOn:1,msgSay:1,btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaYt:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+var BOOL={voiceDone:1,xzFollow:1,xzTools:1,msgOn:1,msgSay:1,btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaYt:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}

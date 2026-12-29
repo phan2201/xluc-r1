@@ -20,12 +20,15 @@ final class Vad {
 
     double threshold() { return Math.max(min, Math.max(noise * 2.2, peak * 0.15)); }
 
-    /** Phải im bao lâu mới coi là nói xong: câu quá ngắn ("ờ…") thì chờ thêm. */
+    /**
+     * Phải im bao lâu mới coi là nói xong. Mới nói được một hai chữ ("mở bài…", "ờ…") thì chờ thêm: người ta hay ngừng để nghĩ ở đó.
+     * Trước 2.34 là 660 / 1000 / 1500: hay chốt câu lúc người dùng còn đang nói.
+     */
     static int endSilence(String speed, int speechMs) {
-        int base = "careful".equals(speed) ? 1500 : "balanced".equals(speed) ? 1000 : 660;
-        return speechMs < 700 && base < 1000 ? base + 240 : base;
+        int base = "careful".equals(speed) ? 2000 : "ultra".equals(speed) ? 800 : 1200;
+        return speechMs < 1100 ? base + 300 : base;
     }
 
     /** Cho chế độ Claude / AI miễn phí (loa tự ghi câu nói rồi gửi đi nhận dạng). */
-    static int recordSilence(String speed) { return "careful".equals(speed) ? 1300 : "balanced".equals(speed) ? 900 : 600; }
+    static int recordSilence(String speed) { return "careful".equals(speed) ? 1800 : "ultra".equals(speed) ? 800 : 1200; }
 }

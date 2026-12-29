@@ -665,6 +665,47 @@ public class AppIT {
         waitFor("dừng", () -> !svc.xiaozhi.isActive(), 5000);
     }
 
+    /** 2.34: đang nghĩ / đang trả lời thì lời nói thêm không được thành lệnh mới; tắt "nghe tiếp" thì trả lời xong là thôi. */
+    @Test public void xiaozhiIgnoresTalkWhileAnswering() throws Exception {
+        final int[] f = new int[2];
+        final XzServer xz = new XzServer() {
+            @Override void reply(final WebSocket ws) { new Thread(() -> { try {
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", "Kể chuyện vui").toString());
+                sleep(400); f[0] = frames.get(); sleep(800); f[1] = frames.get();                 // đang nghĩ: loa không gửi mic nữa
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", "âm lượng ba mươi").toString());
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "start").toString());
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", "âm lượng hai mươi").toString());
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "sentence_start").put("text", "Ngày xưa có con mèo.").toString());
+                sleep(500);
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "stop").toString());
+            } catch (Exception e) { e.printStackTrace(); } }).start(); }
+        };
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket",
+                            new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                    if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "xzFollow", "false");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 8000);
+        svc.setVolume(60);
+        final int v0 = svc.getVolume();
+        ShadowAudioRecord.setSource(tone(5000, 9000));
+        post("/api/listen", "{}");
+        waitFor("trả lời xong", () -> L.dump().contains("Trợ lý nói xong"), 20000);
+        assertTrue("đã gửi tiếng nói", f[0] > 0);
+        assertEquals("nghĩ thì thôi gửi mic", f[0], f[1]);
+        assertTrue(L.dump(), L.dump().contains("Bỏ qua câu nghe được lúc đang trả lời: âm lượng ba mươi") && L.dump().contains("lúc đang trả lời: âm lượng hai mươi"));
+        assertEquals("không nhận lệnh mới", v0, svc.getVolume());
+        waitFor("tắt nghe tiếp: thôi luôn", () -> !svc.xiaozhi.isActive(), 5000);
+        assertEquals("không mở lượt nghe mới", 1, xz.count("listen", "start"));
+        for (JSONObject o : xz.texts) if (o.optString("state").equals("start")) assertEquals("loa tự báo nói xong", "manual", o.getString("mode"));
+    }
+
     /** 2.15: Claude trả lời dạng dòng chảy: loa đọc câu đầu trong khi câu sau còn đang viết, lịch sử vẫn đúng. */
     @Test public void claudeStreamsAndSpeaksEarly() throws Exception {
         route = new Dispatcher() {
