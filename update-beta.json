@@ -1,9 +1,9 @@
 {
- "versionCode": 68,
- "versionName": "2.33",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/d507c0eafcf2e44f12a0bef913de291f79d5ff91/XLUC-R1-2.33.apk",
- "sha256": "1c57f4b288def9777d2203b131d3bab6cbbcff32b0fbb6f98ade874b871a3b85",
- "size": 10711119,
- "notes": "Mở nhạc, đài hay chế độ ngủ (bằng lời hoặc bấm trên trang) thì loa nói một câu. Nói được “bật chế độ ngủ 30 phút và mở nhạc nhẹ”: nhạc nhỏ dần rồi tự tắt. Có bản mới thì trang hiện nhãn, lên bản mới xong loa báo cho biết.",
- "source": "c412ca08ecf2ef2cadf3548354cea3146ce170a0"
+ "versionCode": 69,
+ "versionName": "2.34",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/83445323d305efecab2bfe998c8b1dac65d5e156/XLUC-R1-2.34.apk",
+ "sha256": "7c7e77c389d0c0c80566c9a5dca13b038c69ffa57d93eab4a3e1ca1386258ca6",
+ "size": 10715215,
+ "notes": "Loa đang trả lời thì không nhận nhầm lời người trong nhà thành lệnh mới. Chờ bạn nói hết câu rồi mới trả lời, chỉnh được ở Cài đặt → Gọi loa. Thêm công tắc “Trả lời xong thì nghe tiếp”.",
+ "source": "a50fa58c1342f2a410dd48d5b526330a285ad792"
 }
