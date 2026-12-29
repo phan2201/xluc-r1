@@ -27,6 +27,8 @@ final class Inbox {
         boolean allowed();
         /** Có thư / loa mới: đọc lên. Trả về false nếu lúc này chưa tiện (loa bận, đêm): lát nữa hỏi lại. */
         boolean tell(String text);
+        /** Người phát hành gửi key qua tin nhắn: trả về câu báo cho người dùng, null = loa đã có key tốt hơn. */
+        String key(String text);
     }
 
     private final File file;
@@ -173,7 +175,13 @@ final class Inbox {
             String x = m.optString("x");
             m.put("x", x.length() > MAX ? x.substring(0, MAX) : x);
             list.put(m); last = m.optLong("i");
-            if (!mine(m)) fresh.add(m);
+            if (mine(m)) continue;
+            if (!env.owner() && m.optString("tu").equals("chu") && m.optString("den").equals(env.code()) && m.optString("x").startsWith("KEY:")) {
+                String t = env.key(m.optString("x"));                  // đừng đọc cả dãy key lên
+                m.put("x", t == null ? "Key của loa (loa đang có key dài hơn)" : t);
+                if (t != null) synchronized (say) { say.add(t); }
+                hot = Net.up() + HOT;
+            } else fresh.add(m);
         }
         last = Math.max(last, Math.max(0, r.optLong("cuoi")));
         if (list.length() > KEEP) { JSONArray n = new JSONArray(); for (int k = list.length() - KEEP; k < list.length(); k++) n.put(list.get(k)); list = n; }

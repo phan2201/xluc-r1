@@ -243,6 +243,14 @@ final class Activation {
         L.i("Key: đã nhận, loa mở đủ tính năng");
     }
 
+    /** Key người phát hành gửi thẳng tới loa; vẫn kiểm tra chữ ký như key nhập tay. null = loa đang có key dùng lâu hơn. */
+    synchronized String gift(String key) {
+        int e = verify(pub, code(), key);
+        if (e >= 0 && valid && !expired(exp, System.currentTimeMillis()) && (exp == 0 || e != 0 && e <= exp)) return null;
+        try { enter(key); return "Người phát hành vừa gửi key, loa đã mở đủ tính năng Premium. Chúc bạn dùng loa vui vẻ!"; }
+        catch (Exception x) { return "Người phát hành gửi key nhưng loa chưa nhận được. " + x.getMessage() + "."; }
+    }
+
     JSONObject json() throws Exception {
         boolean late = valid && !locked && expired(exp, System.currentTimeMillis());
         return new JSONObject().put("ok", true).put("used", !dormant()).put("on", on()).put("valid", valid && !late && !locked).put("code", dormant() ? "" : code())

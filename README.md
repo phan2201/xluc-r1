@@ -1,9 +1,15 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.30.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.31.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.31 — web quản lý loa
+
+- **Trang web quản lý cho người phát hành**, chạy ngay trong Google Sheet của họ nên mở được ở mọi nơi, vào bằng mật khẩu: xem loa nào đang dùng, còn bao nhiêu ngày Premium, đặt tên, ghi chú, khóa hoặc mở nhiều loa một lúc, nhắn tin, cấp key, xem biểu đồ 30 ngày. Khóa bí mật để tạo key vẫn chỉ được đọc trong trình duyệt.
+- **Nhận key từ xa**: người phát hành bấm “Gửi thẳng tới loa”, loa kiểm tra key rồi tự mở Premium, người dùng không phải nhập gì.
+- Loa không gửi thêm thông tin nào so với bản 2.30.
 
 ### Bản 2.30 — loa biết báo khi làm xong, tiếng thiên nhiên thật, nhắn tin
 

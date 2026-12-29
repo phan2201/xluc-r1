@@ -119,7 +119,7 @@ final class NewTests {
         java.io.File f = java.io.File.createTempFile("hop", ".json"); f.delete();
         final List<String> said = new ArrayList<>(); final boolean[] free = {true}, own = {false};
         Inbox.Env env = new Inbox.Env() {
-            @Override public String code() { return own[0] ? "R1-9VCR-30J8" : "R1-AAAA-BBBB"; } @Override public boolean owner() { return own[0]; } @Override public boolean allowed() { return true; }
+            @Override public String code() { return own[0] ? "R1-9VCR-30J8" : "R1-AAAA-BBBB"; } @Override public boolean owner() { return own[0]; } @Override public boolean allowed() { return true; } @Override public String key(String t) { return t.endsWith("CU") ? null : "đã nhận " + t; }
             @Override public boolean tell(String t) { if (!free[0]) return false; said.add(t); return true; }
         };
         Inbox b = new Inbox(f, env);
@@ -135,6 +135,8 @@ final class NewTests {
         eq("tin đã có thì bỏ qua", 2, b.json().getJSONArray("list").length());
         b.read(); eq("đã đọc", 0, b.unread());
         eq("nhớ sau khi tắt loa", b.token(), new Inbox(f, env).token());
+        said.clear(); b.take(new JSONObject("{\"tin\":[{\"i\":10,\"l\":3,\"tu\":\"chu\",\"den\":\"R1-AAAA-BBBB\",\"x\":\"KEY: ABC\"},{\"i\":11,\"l\":3,\"tu\":\"chu\",\"den\":\"R1-AAAA-BBBB\",\"x\":\"KEY: CU\"},{\"i\":12,\"l\":3,\"tu\":\"chu\",\"den\":\"*\",\"x\":\"KEY: chung\"}],\"cuoi\":12}"), false);
+        eq("key gửi thẳng: tự nhận, không đọc dãy key", "[đã nhận KEY: ABC Bạn có tin nhắn từ người phát hành: KEY: chung.]", said.toString());
         eq("trả lời được khi có thư", true, b.fits(Inbox.parse("trả lời là cảm ơn")));
         eq("loa thường không nhắn cho loa khác", false, b.fits(Inbox.parse("nhắn cho Tú là chào")));
         f.delete(); own[0] = true; said.clear(); b = new Inbox(f, env);

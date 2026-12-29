@@ -139,6 +139,8 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   `Weather.PLACES` (63 tỉnh cũ + nơi thuộc về sau 7/2025), `weatherGeo` = "tên|vĩ độ|kinh độ".
   `Tapes` + `tools/nhac/thu.py`, `nguon.py`: bản thu thật ở nhánh `nhac`, thư mục `tn1/` (đổi file thì dùng thư mục mới, loa bản cũ còn cần file cũ). Nguồn chỉ lấy hết bản quyền / CC0 / CC BY, ghi tác giả ở `tn1/README.md`.
   `Inbox` + `thong-ke.gs` `BAN` ≥ 3: tin nhắn người dùng ↔ chủ app. Mã hộp thư (`token`) do loa tự tạo, nơi nhận ghi băm ở lần đầu; loa chủ app phải được `/chu` đăng ký (`hop`, có mật khẩu). `Report.ban` < 3 thì không gửi gì (bản cũ sẽ ghi đè dòng của loa). `Updater.newer/news` = thẻ báo bản mới / vừa lên bản mới.
+- 2.31 (web quản lý): `tools/quan-ly.html` nằm trong `thong-ke.gs` (`TRANG`, `gen_ui.py` ghép; `python3 tools/gen_ui.py <file>` xuất bản đủ để dán), mở bằng `Report.URL?web=1`, gọi `goi()` qua `google.script.run`. **Mọi hàm khác trong `.gs` phải có `_` ở cuối tên**, không thì ai mở trang cũng gọi được không cần mật khẩu.
+  `BAN` = 4. Tin “KEY: …” từ chủ app → `Activation.gift` tự nhận key (vẫn kiểm tra chữ ký). Không làm lệnh điều khiển từ xa loa của người khác.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

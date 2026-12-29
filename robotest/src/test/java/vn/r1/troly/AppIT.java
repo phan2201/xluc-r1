@@ -1954,6 +1954,20 @@ public class AppIT {
         } finally { System.setProperty("r1.report", ""); Report.ban = -1; }
     }
 
+    /** 2.31: key cấp trên web quản lý, gửi qua tin nhắn: loa tự kiểm tra rồi mở Premium. */
+    @Test public void keyByMail() throws Exception {
+        start("mode", "claude", "claudeKey", "k");
+        svc.getSharedPreferences("key", 0).edit().clear().putString("code", "R1-GGGG-HHHH").putLong("run", 900 * 86400000L).commit();
+        Activation a = new Activation(svc, "3ed7a28ec648edce5d5b7e252f6b2aafbb44835114a24b3caa8f710f64993bc25711a34cdc9229080b639f09977feb7ca91ecce1649bfea8ad85c72b206ade7e"); svc.key = a; svc.cfg.act = a; svc.player.act = a; svc.keyChanged(); assertFalse(a.on());
+        new java.io.File(svc.getFilesDir(), "hop-thu.json").delete();
+        svc.inbox.take(new JSONObject().put("cuoi", 1).put("tin", new JSONArray().put(new JSONObject().put("i", 101).put("l", 1).put("tu", "chu").put("den", "R1-GGGG-HHHH").put("x", "KEY: 0451AA-SAI"))), false);
+        assertFalse("key sai thì không mở", a.on());
+        String key = "04001D-N0YEW3-N42GR2-MF7Y7D-TFKSB7-ZEN222-9F2CWG-PRRV5B-1FH41X-15813Y-7XZJ2D-JS655K-JSWZK5-MA6VV8-916EYY-KZ2S9M-1QHT6V-G7TV90";
+        svc.inbox.take(new JSONObject().put("cuoi", 2).put("tin", new JSONArray().put(new JSONObject().put("i", 102).put("l", 1).put("tu", "chu").put("den", "R1-GGGG-HHHH").put("x", "KEY: " + key))), false);
+        assertTrue(L.dump(), a.on()); assertEquals("claude", svc.cfg.s("mode")); assertNull("gửi lại key cũ thì bỏ qua", a.gift("KEY: " + key));
+        assertFalse("không hiện dãy key trên trang", svc.inbox.json().toString().contains(key.substring(0, 20)));
+    }
+
     /** Loa của chủ app: chạy thử như loa Free rồi tự về, và tự kiểm tra bản Free mà không đổi gì của người đang dùng. */
     @Test public void ownerTriesFree() throws Exception {
         start("mode", "claude", "claudeKey", "k", "ledFx", "aurora");

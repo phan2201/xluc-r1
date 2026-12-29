@@ -760,7 +760,7 @@ public final class WebServer {
                 if (!in.optString("key").trim().isEmpty()) { svc.key.enter(in.optString("key")); svc.onConfigChanged(); }
                 else if (in.optString("action").equals("report")) svc.report.now(svc.key.code(), svc.updater.currentName(), svc.keyState(), svc.key.end());
                 else svc.lockCheck(true);
-                return svc.key.json().put("sent", svc.report.sent).put("sentErr", svc.report.problem);
+                return svc.key.json().put("sent", svc.report.sent).put("sentErr", svc.report.problem).put("web", svc.key.owner() && Report.ban >= 4 ? Report.url() + "?web=1" : "");
             }
             case "mail": {                                         // tin nhắn với người phát hành app
                 String act = in.optString("action");

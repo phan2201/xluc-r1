@@ -1235,6 +1235,7 @@ public class TroLyService extends Service {
             @Override public String code() { return key.code(); }
             @Override public boolean owner() { return key.owner(); }
             @Override public boolean allowed() { return !key.dormant() && cfg.b("msgOn") && (key.owner() || cfg.b("keyReport")); }
+            @Override public String key(String t) { String r = key.gift(t); keyChanged(); return r; }
             @Override public boolean tell(String t) {
                 if (!cfg.b("msgSay")) return true;                      // chỉ hiện trên trang
                 int h = java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY);
