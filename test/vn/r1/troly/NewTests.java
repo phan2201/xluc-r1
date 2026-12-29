@@ -140,9 +140,12 @@ final class NewTests {
         eq("trả lời được khi có thư", true, b.fits(Inbox.parse("trả lời là cảm ơn")));
         eq("loa thường không nhắn cho loa khác", false, b.fits(Inbox.parse("nhắn cho Tú là chào")));
         f.delete(); own[0] = true; said.clear(); b = new Inbox(f, env);
+        eq("loa chủ chưa đăng ký: như loa thường", false, b.json().getBoolean("owner"));
         b.take(new JSONObject("{\"tin\":[],\"cuoi\":0,\"gio\":1000,\"ten\":{\"R1-AAAA-BBBB\":\"Tú\"},\"moi\":[]}"), true);
         b.take(new JSONObject("{\"tin\":[{\"i\":1,\"l\":1,\"tu\":\"R1-AAAA-BBBB\",\"den\":\"chu\",\"x\":\"Xin key\"}],\"cuoi\":1,\"gio\":2000,\"ten\":{\"R1-AAAA-BBBB\":\"Tú\"},\"moi\":[{\"c\":\"R1-CCCC-1234\",\"f\":1500,\"v\":\"2.30\"}]}"), false);
         eq("chủ app: tên người nhắn, loa mới", "[Tú nhắn: Xin key. Có loa mới dùng app, mã đuôi 1 2 3 4, bản 2 chấm 30.]", said.toString());
+        said.clear(); b.take(new JSONObject("{\"tin\":[{\"i\":2,\"l\":1,\"tu\":\"chu\",\"den\":\"R1-9VCR-30J8\",\"x\":\"Chào bạn hiền\"},{\"i\":3,\"l\":1,\"tu\":\"chu\",\"den\":\"R1-AAAA-BBBB\",\"x\":\"cho Tú\"}],\"cuoi\":3,\"ten\":{\"R1-AAAA-BBBB\":\"Tú\"}}"), false);
+        eq("web nhắn riêng cho loa chủ thì đọc, nhắn cho loa khác thì không", "[Người phát hành nhắn: Chào bạn hiền.]", said.toString());
         eq("chủ app nhắn theo tên", true, b.fits(Inbox.parse("nhắn cho tú là có rồi")));
         f.delete();
 

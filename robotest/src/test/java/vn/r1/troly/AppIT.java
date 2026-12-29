@@ -1854,7 +1854,7 @@ public class AppIT {
             assertEquals(Boolean.FALSE, unlockReply(reply, "{\"ok\":true,\"khoa\":[]}")); assertTrue(a.lock(false));
             assertTrue(a.on()); assertNull(a.remind()); assertEquals("claude", svc.cfg.s("mode"));
             svc.getSharedPreferences("key", 0).edit().putString("code", Activation.OWNER).commit();
-            Activation o = new Activation(svc, "00"); o.lock(true); assertTrue(o.on()); assertFalse(o.locked());
+            Activation o = new Activation(svc, "00"); assertTrue(o.owner()); o.lock(true); assertFalse("khóa loa chủ từ web: mất cả quyền chủ", o.on() || o.owner()); assertTrue(o.locked()); assertTrue(new Activation(svc, "00").locked()); o.lock(false); assertTrue(o.on() && o.owner());
         } finally { System.setProperty("r1.report", ""); }
     }
     private Boolean unlockReply(String[] reply, String t) throws Exception { reply[0] = t; return Report.locks("R1-4Q9P-0NSA"); }

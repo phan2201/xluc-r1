@@ -60,7 +60,7 @@ final class Inbox {
         if (!file.exists()) return;
         try (FileInputStream i = new FileInputStream(file)) {
             JSONObject o = new JSONObject(new String(Net.readAll(i), "UTF-8"));
-            token = o.optString("t"); last = o.optLong("last", -1); seen = o.optLong("seen"); since = o.optLong("since");
+            token = o.optString("t"); last = o.optLong("last", -1); seen = o.optLong("seen"); since = o.optLong("since"); boss = o.optBoolean("boss");
             if (o.optJSONArray("list") != null) list = o.getJSONArray("list");
             if (o.optJSONObject("names") != null) names = o.getJSONObject("names");
         } catch (Exception e) { L.e("Không đọc được hộp thư", e); }
@@ -69,18 +69,21 @@ final class Inbox {
         try {
             File t = new File(file.getPath() + ".tmp");
             try (FileOutputStream o = new FileOutputStream(t)) {
-                o.write(new JSONObject().put("t", token).put("last", last).put("seen", seen).put("since", since).put("list", list).put("names", names).toString().getBytes("UTF-8"));
+                o.write(new JSONObject().put("t", token).put("last", last).put("seen", seen).put("since", since).put("boss", boss).put("list", list).put("names", names).toString().getBytes("UTF-8"));
             }
             if (!t.renameTo(file)) { file.delete(); t.renameTo(file); }
         } catch (Exception e) { L.e("Không lưu được hộp thư", e); }
     }
 
-    private boolean mine(JSONObject m) { return m.optString("tu").equals(env.owner() ? "chu" : env.code()); }
+    /** Loa này đang nhận thư của mọi loa: là loa chủ app và đã được đăng ký (bảng /chu, có mật khẩu). Chưa đăng ký thì nhắn như loa thường. */
+    private volatile boolean boss = false;
+    private boolean boss() { return boss && env.owner(); }
+    private boolean mine(JSONObject m) { return m.optString("tu").equals(env.code()) || boss() && m.optString("tu").equals("chu") && !m.optString("den").equals(env.code()); }
     synchronized int unread() { int n = 0; for (int k = 0; k < list.length(); k++) { JSONObject m = list.optJSONObject(k); if (m.optLong("i") > seen && !mine(m)) n++; } return n; }
     synchronized void read() { if (last > seen) { seen = last; save(); } }
 
     synchronized JSONObject json() throws Exception {
-        return new JSONObject().put("ok", true).put("owner", env.owner()).put("me", env.code()).put("list", new JSONArray(list.toString())).put("names", new JSONObject(names.toString()))
+        return new JSONObject().put("ok", true).put("owner", boss()).put("me", env.code()).put("list", new JSONArray(list.toString())).put("names", new JSONObject(names.toString()))
                 .put("problem", !problem.isEmpty() ? problem : Report.ban >= 0 && Report.ban < 3 ? env.owner() ? "gs" : "Người phát hành chưa bật tin nhắn, bạn thử lại sau" : "").put("on", env.allowed());
     }
 
@@ -123,7 +126,7 @@ final class Inbox {
         if (!Net.online()) throw new Exception("Loa chưa có mạng");
         if (Report.ban < 3) Report.locks(env.code());                     // vừa bật loa, hoặc chủ app vừa dán mã mới: hỏi lại nơi nhận
         if (Report.ban < 3) throw new Exception(env.owner() ? "Cần dán lại mã trong Google Sheet, xem ở Bảng của chủ app" : "Người phát hành chưa bật tin nhắn, bạn thử lại sau");
-        exchange(text, env.owner() ? to : null);
+        exchange(text, boss() ? to : null);
         hot = Net.up() + HOT; next = Net.up() + FAST;
     }
 
@@ -140,10 +143,9 @@ final class Inbox {
                 if (!l.equals("nhieu") && !l.equals("ban")) problem = m;
                 throw new Exception(l.equals("chu") ? "Mở Bảng của chủ app một lần để bật tin nhắn" : m);
             }
-            if (env.owner() && r.optJSONObject("ten") == null) { problem = "chu"; throw new Exception("Mở Bảng của chủ app một lần để bật tin nhắn"); }
             problem = "";
             take(r, first);
-            next = Net.up() + (Net.up() < hot ? FAST : env.owner() ? OWNER : SLOW);
+            next = Net.up() + (Net.up() < hot ? FAST : boss() ? OWNER : SLOW);
         }
     }
 
@@ -167,6 +169,7 @@ final class Inbox {
     synchronized void take(JSONObject r, boolean first) throws Exception {
         JSONArray a = r.optJSONArray("tin");
         JSONObject ten = r.optJSONObject("ten");
+        boss = ten != null;
         if (ten != null) names = ten;
         List<JSONObject> fresh = new ArrayList<>();
         for (int k = 0; a != null && k < a.length(); k++) {
@@ -176,7 +179,7 @@ final class Inbox {
             m.put("x", x.length() > MAX ? x.substring(0, MAX) : x);
             list.put(m); last = m.optLong("i");
             if (mine(m)) continue;
-            if (!env.owner() && m.optString("tu").equals("chu") && m.optString("den").equals(env.code()) && m.optString("x").startsWith("KEY:")) {
+            if (m.optString("tu").equals("chu") && m.optString("den").equals(env.code()) && m.optString("x").startsWith("KEY:")) {
                 String t = env.key(m.optString("x"));                  // đừng đọc cả dãy key lên
                 m.put("x", t == null ? "Key của loa (loa đang có key dài hơn)" : t);
                 if (t != null) synchronized (say) { say.add(t); }
@@ -186,22 +189,22 @@ final class Inbox {
         last = Math.max(last, Math.max(0, r.optLong("cuoi")));
         if (list.length() > KEEP) { JSONArray n = new JSONArray(); for (int k = list.length() - KEEP; k < list.length(); k++) n.put(list.get(k)); list = n; }
         if (!fresh.isEmpty()) { hot = Net.up() + HOT; L.i("Hộp thư: " + fresh.size() + " tin mới"); }
-        if (!fresh.isEmpty() && !(first && env.owner())) synchronized (say) { say.add(speak(fresh)); }
+        if (!fresh.isEmpty() && !(first && boss())) synchronized (say) { say.add(speak(fresh)); }
         JSONArray moi = r.optJSONArray("moi");
-        if (env.owner() && since > 0 && moi != null && moi.length() > 0) synchronized (say) { say.add(speakNew(moi)); }
+        if (boss() && since > 0 && moi != null && moi.length() > 0) synchronized (say) { say.add(speakNew(moi)); }
         if (r.optLong("gio") > 0) since = r.optLong("gio");
         save();
         flush();
     }
 
-    private String who(String code) { String n = names.optString(code); return n.isEmpty() ? "loa " + spell(code) : n; }
+    private String who(String code) { if (code.equals("chu")) return "người phát hành"; String n = names.optString(code); return n.isEmpty() ? "loa " + spell(code) : n; }
     /** Đọc 4 chữ cuối của mã máy, từng chữ. */
     static String spell(String code) { return code.substring(Math.max(0, code.length() - 4)).replaceAll("(.)", "$1 ").trim(); }
     private static String cut(String s) { return s.length() > 240 ? s.substring(0, 240) + ". Phần còn lại bạn xem trên trang của loa" : s; }
 
     private String speak(List<JSONObject> l) {
         StringBuilder b = new StringBuilder();
-        if (env.owner()) for (JSONObject m : l.subList(Math.max(0, l.size() - 3), l.size())) b.append(Control.cap(who(m.optString("tu")))).append(" nhắn: ").append(cut(m.optString("x"))).append(". ");
+        if (boss()) for (JSONObject m : l.subList(Math.max(0, l.size() - 3), l.size())) b.append(Control.cap(who(m.optString("tu")))).append(" nhắn: ").append(cut(m.optString("x"))).append(". ");
         else { b.append("Bạn có tin nhắn từ người phát hành: "); for (JSONObject m : l.subList(Math.max(0, l.size() - 3), l.size())) b.append(cut(m.optString("x"))).append(". "); }
         return b.toString().replace("..", ".").trim();
     }
@@ -244,7 +247,7 @@ final class Inbox {
     synchronized boolean fits(Say s) {
         if (s.op.equals("read") || s.op.equals("send")) return true;
         if (s.op.equals("reply")) return lastFrom() != null;
-        return env.owner() && (s.op.equals("all") || find(s.to) != null);
+        return boss() && (s.op.equals("all") || find(s.to) != null);
     }
     private synchronized String lastFrom() { for (int k = list.length() - 1; k >= 0; k--) { JSONObject m = list.optJSONObject(k); if (!mine(m)) return m.optString("tu"); } return null; }
     private synchronized String find(String name) {
@@ -268,7 +271,7 @@ final class Inbox {
                 read();
                 return l.isEmpty() ? "Bạn chưa có tin nhắn nào." : (fresh ? "" : "Không có tin mới. Tin gần nhất: ") + speak(l);
             }
-            if (!env.owner()) { send(s.text, null); return "Mình đã gửi tin cho người phát hành rồi nhé. Có trả lời mình sẽ báo bạn."; }
+            if (!boss()) { send(s.text, null); return "Mình đã gửi tin cho người phát hành rồi nhé. Có trả lời mình sẽ báo bạn."; }
             if (s.op.equals("send")) return "Đây là loa của người phát hành rồi. Bạn nói: nhắn cho tên người dùng, là, rồi nội dung.";
             String to = s.op.equals("all") ? "*" : s.op.equals("reply") ? lastFrom() : find(s.to);
             if (to == null) return "Mình không thấy loa nào tên " + s.to + ".";

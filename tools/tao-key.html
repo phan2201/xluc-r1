@@ -72,7 +72,7 @@ function hop(w){if(BAN>=3&&X.hop&&X.hop.t)ask({w:w,hop:X.hop}).catch(function(){
 var DL=[],DF='',DO='',DAY=864e5;
 function ne(a,b){a=String(a||'0').split('.');b=b.split('.');for(var i=0;i<3;i++){var d=(+a[i]||0)-(+b[i]||0);if(d)return d>0}return true}
 /* còn bao nhiêu ngày Premium: [chữ to, chữ nhỏ, màu] */
-function het(x,now){now=now||Date.now();if(x.k==='owner')return['Không giới hạn','loa của bạn','x1'];if(x.x)return['Đã khóa','còn bản Free','x3'];
+function het(x,now){now=now||Date.now();if(x.k==='owner')return['Không giới hạn','loa chủ app','x1'];if(x.x)return['Đã khóa','còn bản Free','x3'];
   if(!x.l)return[x.h>0?'Key '+x.h+' ngày':x.h===0?'Key dùng mãi':'Đã tạo key','chưa thấy loa báo về',''];if(x.k==='off')return['Bản Free','đã hết Premium',''];
   var e=x.e,est=0;if(!e&&x.k==='trial'){e=x.f+7*DAY;est=1}
   if(e){var d=Math.ceil((e-now)/DAY),t='tới '+new Date(e).toLocaleDateString('vi',{day:'numeric',month:'numeric',year:'numeric'});return d<=0?['Hết hạn',t,'x3']:[(est?'Tối đa ':'Còn ')+d+' ngày',(x.k==='trial'?'dùng thử, ':'có key, ')+t,d<=2?'x3':d<=7?'x2':'x1']}

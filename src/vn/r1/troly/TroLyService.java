@@ -1214,8 +1214,8 @@ public class TroLyService extends Service {
 
     /** Xem người phát hành có khóa Premium loa này không. */
     void lockCheck(boolean now) {
-        if (key.dormant()) return;                                    // loa chủ app cũng tải để biết nơi nhận đang chạy bản nào; không bao giờ bị khóa
-        report.lockTick(key.code(), now, new Report.Locked() { @Override public void set(boolean on) { if (!key.owner() && key.lock(on)) keyChanged(); } });
+        if (key.dormant()) return;                                    // loa chủ app cũng vậy: từ 2.32 khóa được từ web quản lý
+        report.lockTick(key.code(), now, new Report.Locked() { @Override public void set(boolean on) { if (key.lock(on)) keyChanged(); } });
     }
 
     /** Premium vừa bật / tắt (hết hạn, nhập key, bị khóa, chạy thử bản Free): áp dụng ngay. */

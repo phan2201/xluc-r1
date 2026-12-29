@@ -15,7 +15,7 @@
 const MAT_KHAU = 'DOI-MAT-KHAU-NAY';
 const TOI_DA = 5000;                                  // số loa tối đa, chặn người phá gửi mã giả
 const COT = ['Mã máy', 'Tên', 'Lần đầu', 'Lần cuối', 'Phiên bản', 'Key', 'Hạn key (ngày, 0 = mãi)', 'Hết Premium', 'Khóa Premium', 'Hộp thư', 'Ghi chú', 'Key đã cấp'];
-const BAN = 4;                                         // bản của file này, bảng của chủ app dựa vào đây để biết có cần dán lại không
+const BAN = 5;                                         // bản của file này, bảng của chủ app dựa vào đây để biết có cần dán lại không
 
 function bang_() {
   const s = SpreadsheetApp.getActive();
@@ -73,6 +73,7 @@ function chuApp_(o) {
   if (o.lock) nhieu(o.lock).forEach(function (c) { ghi_(c, function (r) { r[8] = o.lock.on ? 'x' : ''; }, true); });
   if (o.del) nhieu(o.del).forEach(function (c) { ghi_(c, null, true); PropertiesService.getScriptProperties().deleteProperty('D|' + c); });
   if (o.hop && MA.test(o.hop.c || '') && String(o.hop.t || '').length >= 20) PropertiesService.getScriptProperties().setProperties({ CHU: o.hop.c, HOP: 'h' + bam_('hop|' + o.hop.t) });
+  if (o.thoi) { PropertiesService.getScriptProperties().deleteProperty('CHU'); PropertiesService.getScriptProperties().deleteProperty('HOP'); }      // loa chủ thôi nhận thư của mọi loa
   let loi = '';
   if (o.tin) nhieu(o.tin).forEach(function (c) { loi = (c === '*' || MA.test(c || '') ? gui_('chu', c, sach_(o.tin.x)) : 'den') || loi; });
   if (o.doc && MA.test(o.doc.c || '')) PropertiesService.getScriptProperties().setProperty('D|' + o.doc.c, String(Number(o.doc.i) || 0));      // đã đọc tới tin số mấy của loa đó

@@ -97,7 +97,7 @@ final class Activation {
     int simLeft() { long d = simEnd - Net.up(); return simEnd == 0 || d <= 0 || !owner() ? 0 : (int) ((d + 59999) / 60000); }
 
     private volatile boolean locked;                                   // người phát hành khóa Premium của loa này
-    boolean locked() { return locked && !owner(); }
+    boolean locked() { return locked; }
     /** Theo danh sách khóa của người phát hành; trả về true nếu vừa đổi. */
     synchronized boolean lock(boolean on) {
         if (pub.isEmpty() || on == locked) return false;
@@ -149,7 +149,8 @@ final class Activation {
     }
     void reminded() { sp.edit().putInt("said", locked ? -2 : valid && !keyed() ? -1 : left(System.currentTimeMillis())).commit(); }
 
-    boolean owner() { return !pub.isEmpty() && OWNER.equals(code); }
+    /** Loa chủ app. Bị khóa từ web quản lý thì thôi là loa chủ (mất bảng /chu, về bản Free) cho tới khi mở lại. */
+    boolean owner() { return !pub.isEmpty() && OWNER.equals(code) && !locked; }
     boolean dormant() { return pub.isEmpty(); }
     /** Mở đủ tính năng không. */
     boolean on() { return AS_FREE.get() == null && (pub.isEmpty() || (owner() ? simLeft() == 0 : !locked && (keyed() || run < TRIAL))); }
