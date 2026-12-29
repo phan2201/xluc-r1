@@ -38,6 +38,7 @@ T=[dict(id=1,kind='alarm',at=now+7*3600000,days=31,daily=False,on=True,label='Đ
 SL=dict(on=False,mode=False,mix={},left=0)
 N=[dict(id=1,date=20261223,time=540,title='Họp phụ huynh',text='Mang sổ liên lạc',color='orange',repeat='',remind=True,before=[0,60]),dict(id=2,date=20261225,time=-1,title='Đi nhà thờ',text='',color='red',repeat='yearly',remind=True,before=[0]),dict(id=3,date=20261223,time=-1,title='Đóng tiền điện',text='',color='blue',repeat='monthly',remind=True,before=[0])]
 SD=[dict(id='a%d'%i,name=n,sec=1.2+i/10,wake=i in(0,2),bye=i==5) for i,n in enumerate(['Một','Hai','Ba'])]
+MAIL=[]; UNREAD=[2]; NEWS=[os.environ.get('NEWS','len')]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self,*a): pass
     def send(self,b,t='application/json',code=200):
@@ -75,10 +76,22 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(dict(ok=True,running=t<3,at=int(FT[0]*1000),list=A[:int(t*2)+1] if FT[0] else [],sim=FT[1]))
         if p=='/api/key':
             if b.get('key'): KEY[0]='on'
-            return self.send(dict(ok=True,used=True,on=KEY[0]!='off',valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,end=1798446000000 if KEY[0]=='trial' else 0,songs=3,max=5,contact='https://example.com/lien-he',owner=KEY[0]=='owner',report=True))
+            return self.send(dict(ok=True,used=True,on=KEY[0]!='off',valid=KEY[0]=='on',code='R1-7K3F-92QD',until=0,late=False,trial=KEY[0]=='trial',left=5,end=1798446000000 if KEY[0]=='trial' else 0,songs=3,max=5,contact='https://example.com/lien-he',owner=KEY[0]=='owner',report=True,sent=int(time.time()*1000)-3600000,sentErr=''))
+        if p=='/api/mail':
+            now=int(time.time()*1000); o=KEY[0]=='owner'; me='R1-7K3F-92QD'
+            if not MAIL: MAIL.extend([dict(i=1,l=now-9e7,tu=me,den='chu',x='Loa mình mở nhạc hay bị dừng giữa bài, xem giúp mình với'),dict(i=2,l=now-8e6,tu='chu',den=me,x='Bạn cập nhật lên bản mới nhất rồi thử lại nhé'),dict(i=3,l=now-6e6,tu='chu',den='*',x='Bản 2.30 có tiếng mưa thật, mời cả nhà thử')]+([dict(i=4,l=now-9e5,tu='R1-4Q9P-0NSA',den='chu',x='Cho mình hỏi key dùng mãi thì sao?')] if o else []))
+            if a=='send': MAIL.append(dict(i=len(MAIL)+1,l=now,tu='chu' if o else me,den=b.get('to') if o else 'chu',x=b['text']))
+            if a=='read': UNREAD[0]=0
+            return self.send(dict(ok=True,owner=o,me=me,list=MAIL,names={me:'Tú','R1-4Q9P-0NSA':'','R1-AAAA-BBBB':'Lan'} if o else {},problem=os.environ.get('MAILBAD',''),on=True))
+        if p=='/api/weather':
+            if a=='places': return self.send(dict(ok=True,list=[dict(n='Hà Nội',g='21.024|105.841',m=''),dict(n='Bình Dương',g='10.98|106.652',m='TP. Hồ Chí Minh'),dict(n='Đà Nẵng',g='16.068|108.221',m='')]))
+            if a=='find': return self.send(dict(ok=True,list=[dict(n='Bảo Lộc',g='11.548|107.808',m='Lâm Đồng')]))
+            if a=='page': return self.send(dict(ok=True,place=cfg.get('weatherCity','Hà Nội'),now=dict(t=27,feel=30,hum=84,wind=9,code=80,day=1,text='Có mưa rào nhẹ'),hours=[dict(h='%02d'%((14+i)%24),t=27-i//4,code=[80,3,61,0][i%4],p=60-i) for i in range(24)],days=[dict(code=[80,2,95,0,3,61,51][i],hi=30-i%3,lo=22+i%2,p=[70,20,80,0,10,60,40][i],d='2026-12-%02d'%(29-i if 0 else 25+i)) for i in range(7)]))
+            return self.send(dict(ok=True,text='Hà Nội bây giờ trời quang, 27 độ.'))
         if p=='/api/ytcode': return self.send(dict(ok=True,code='637 686 662 222'))
         if p=='/api/ping': return self.send(dict(ok=True))
-        if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
+        if p=='/api/update' and a=='seen': NEWS[0]=''; return self.send(dict(ok=True))
+        if p=='/api/update': return self.send(dict(ok=True,current=CUR[0],currentCode=CUR[1],status=CUR[2],working=False,percent=-1,notes='Nhắn tin giữa các loa, tiếng thiên nhiên thu thật.',newer=NEWS[0]=='moi',urls=['https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update-beta.json','https://raw.githubusercontent.com/phan2201/xluc-r1/ota/update.json','https://github.com/phan2201/xluc-r1/releases/latest/download/update.json']))
         if p=='/api/apkupload':
             if raw[:2]!=b'PK': return self.send(dict(ok=False,error='File này không phải bản cập nhật của XLUC R1'))
             GOT.append(len(raw)); print('nhan',len(raw),flush=True); CUR[:]=['2.20',50,'đã cập nhật']; return self.send(dict(ok=True,version='2.20'))
@@ -89,7 +102,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if a=='get': return self.send({'ok':True,'from':.25,'len':int(m[1])/44100})
             return self.send(dict(ok=True,bgm=b['id']))
         if p=='/api/labseen': LAB[0]=False; return self.send(dict(ok=True))
-        if p=='/api/status': return self.send(dict(ok=True,labNew=LAB[0],sim=FT[1],locked=KEY[0]=='lock',key='off' if FT[1] or KEY[0]=='lock' else KEY[0],keyLeft=5,owner=KEY[0]=='owner',devs=6,ytInfo='Đang nối với Pixel của Lan',ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
+        if p=='/api/status': return self.send(dict(ok=True,mail=UNREAD[0],newVer='2.31' if NEWS[0]=='moi' else '',upd=dict(v='2.30',t='Loa nói khi làm xong việc. Tiếng thiên nhiên thu thật. Nhắn tin với người phát hành.') if NEWS[0]=='len' else None,labNew=LAB[0],sim=FT[1],locked=KEY[0]=='lock',key='off' if FT[1] or KEY[0]=='lock' else KEY[0],keyLeft=5,owner=KEY[0]=='owner',devs=6,ytInfo='Đang nối với Pixel của Lan',ip='192.168.1.3',port=8080,host='xluc-r1.local',state='sẵn sàng',volume=50,mode='xiaozhi',xzStatus='sẵn sàng',timers=T,music=False,musicUrl='',pos=0,dur=0,wakeStatus='đang chờ “loa ơi”',version='2.18',errors=2,sleep=SL,ringing=False,alarmRing=False,notes=[dict(title='Họp phụ huynh',time=540)],btRaw=True))
         if p=='/api/sleep':
             if a=='catalog': return self.send(dict(ok=True,sounds=arr('SOUNDS'),presets=arr('PRESETS')))
             if a in('start','play'): SL['mix']={x.split(':')[0]:int(x.split(':')[1]) for x in (b.get('mix') or 'rain:70,thunder:45,wind:20').split(',')}; SL['mode']=SL['mode'] or a=='start'; SL['on']=True; SL['left']=b.get('min',60)*60000

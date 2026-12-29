@@ -132,7 +132,11 @@ public final class Player {
 
     /** Tìm và phát (chặn tới khi có link bài đầu). Trả về tên bài. */
     public String playInput(String input) throws Exception {
-        List<Music.Item> items = music.resolve(input);
+        return open(music.resolve(input));
+    }
+
+    /** Mở danh sách vừa tìm được (bài đầu đã có link). */
+    String open(List<Music.Item> items) throws Exception {
         allow(items.get(0));
         if (single()) items = new ArrayList<>(items.subList(0, 1));
         dropCast();

@@ -1,9 +1,24 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.29.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.30.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.30 — loa biết báo khi làm xong, tiếng thiên nhiên thật, nhắn tin
+
+- **Làm xong thì nói một câu**: “Mình đã mở bài Lạc trôi trên YouTube cho bạn rồi nhé. Chúc bạn nghe nhạc vui vẻ!”, tương tự với đài, chế độ ngủ, thiết bị trong nhà. Tắt ở Cài đặt → Trợ lý AI.
+- **Tìm nhạc theo lời**: “tìm bài hát có câu em ơi lên phố”. Loa hỏi các trang lời nhạc, không ra thì tìm câu hát trên YouTube.
+- **Thiết bị trong nhà nói thoáng hơn**: “bật cho tôi cái quạt đi”, “trời nóng quá mở quạt lên”. Có nhiều quạt thì loa hỏi lại muốn cái nào. **Hỏi trạng thái**: “quạt đang bật hay tắt”, “tắt hết đèn chưa”, “kiểm tra thiết bị trong nhà”.
+- **Xiaozhi tự gọi việc trên loa** (mở nhạc, bật tắt thiết bị, tìm trên mạng, thời tiết…), nên câu nói không đúng mẫu vẫn làm được. Có công tắc ở Cài đặt → Trợ lý AI.
+- **Tìm trên mạng** kỹ hơn: thêm nguồn Bing, bỏ kết quả lạc đề, đọc vào trong trang, tự sửa tên hãng hay viết sai.
+- **Thời tiết**: chọn tỉnh thành (cả tên cũ lẫn tên sau sáp nhập), huyện, xã rồi lưu lại; trang chủ có thẻ thời tiết, bấm vào xem 24 giờ và 7 ngày. Nói “lưu thời tiết ở Đà Nẵng”, “thứ bảy trời thế nào”.
+- **Tiếng thiên nhiên là bản thu thật** (danh sách, tác giả, giấy phép: nhánh `nhac`, `tn1/README.md`). Loa tải lần đầu khi bật tiếng đó, mỗi tiếng 1–2 MB; chưa có mạng thì dùng tiếng tự tạo như trước.
+- **Báo bản mới ngay trên trang chủ**, kèm có gì mới; loa vừa lên bản mới cũng hiện những gì đã đổi.
+- **Nhắn tin với người phát hành app**: Cài đặt → Tin nhắn, hoặc nói “nhắn cho người phát hành: …”. Có trả lời thì loa đọc lên.
+  - Loa hỏi hộp thư 15 phút một lần (sau khi vừa nhắn thì 1 phút một lần), gửi kèm **mã máy và một mã hộp thư** ngẫu nhiên. Tin nhắn lưu trong Google Sheet của người phát hành.
+  - Tắt “Nhận tin nhắn”, hoặc tắt “Báo cho người phát hành” ở mục Key, thì loa không hỏi hộp thư nữa.
+- Mục Key ghi rõ lần báo gần nhất cho người phát hành, và có nút “Báo ngay”.
 
 ### Bản 2.29 — quản lý loa cho người phát hành
 

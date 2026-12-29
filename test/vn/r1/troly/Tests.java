@@ -1191,7 +1191,7 @@ public class Tests {
         eq("tin tức hôm nay có gì", "INFO:news", cmd("tin tức hôm nay có gì"));
         eq("điểm tin sáng nay", "INFO:news", cmd("điểm tin sáng nay"));
         eq("hôm nay có tin gì mới", "INFO:news", cmd("hôm nay có tin gì mới"));
-        eq("tin nhắn: không phải tin tức", null, cmd("đọc tin nhắn mới"));
+        eq("tin nhắn: không phải tin tức", "MAIL:đọc tin nhắn mới", cmd("đọc tin nhắn mới"));
         eq("tìm trên mạng", "SEARCH:giá vàng hôm nay", cmd("tìm trên mạng giá vàng hôm nay"));
         eq("tra cứu", "SEARCH:lịch thi đấu bóng đá", cmd("tra cứu lịch thi đấu bóng đá"));
         eq("tìm kiếm thông tin về", "SEARCH:sơn đoòng", cmd("tìm kiếm thông tin về sơn đoòng"));
@@ -1450,6 +1450,7 @@ public class Tests {
         }
 
         try { DeviceTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("dò thiết bị không ném lỗi", "ổn", x.toString()); }
+        try { NewTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("bài thử 2.30 không ném lỗi", "ổn", x.toString()); }
         try { AirTests.run(); } catch (Exception x) { x.printStackTrace(System.out); eq("AirPlay không ném lỗi", "ổn", x.toString()); }
 
         System.out.println("\nĐạt: " + pass + "   Sai: " + fail);

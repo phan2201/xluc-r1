@@ -81,6 +81,7 @@ public class AppIT {
         System.setProperty("r1.keysvc", "off");                  // không bật trợ năng qua ADB khi kiểm thử
         System.setProperty("r1.ap", "off");                      // Robolectric không có WiFi thật
         System.setProperty("r1.airplay", "off");                 // bài riêng về AirPlay tự bật
+        System.setProperty("r1.bing", base + "/bing"); System.setProperty("r1.thu", base + "/thu/");
         System.setProperty("r1.ddg", base + "/ddg");                // tự phục hồi sẽ tắt tiến trình kiểm thử
     }
 
@@ -403,6 +404,8 @@ public class AppIT {
         final List<JSONObject> texts = new CopyOnWriteArrayList<>();
         final AtomicInteger frames = new AtomicInteger(), decoded = new AtomicInteger();
         volatile String sttText = "Kể chuyện vui";
+        volatile JSONObject callTool = null;                 // gọi việc trên loa rồi mới trả lời
+        final java.util.concurrent.BlockingQueue<JSONObject> mcp = new java.util.concurrent.LinkedBlockingQueue<>();
         volatile boolean closeAfterReply = false;           // giống máy chủ xiaozhi.me thật: đóng kết nối ngay sau câu trả lời
         OpusDecoder dec;
         XzServer() { try { dec = new OpusDecoder(16000, 1); } catch (Exception e) { throw new RuntimeException(e); } }
@@ -415,8 +418,19 @@ public class AppIT {
                 if (type.equals("hello")) {
                     ws.send(new JSONObject().put("type", "hello").put("transport", "websocket").put("session_id", "s1")
                             .put("audio_params", new JSONObject().put("format", "opus").put("sample_rate", 24000)).toString());
+                    if (callTool != null) for (String m : new String[]{"initialize", "notifications/initialized", "tools/list"}) {
+                        JSONObject q = new JSONObject().put("jsonrpc", "2.0").put("method", m); if (!m.startsWith("not")) q.put("id", m.equals("initialize") ? 1 : 2);
+                        ws.send(new JSONObject().put("type", "mcp").put("payload", q).toString());
+                    }
+                } else if (type.equals("mcp")) { mcp.add(o);
                 } else if (type.equals("listen") && o.optString("state").equals("stop")) {
-                    reply(ws);
+                    if (callTool != null) { final WebSocket w = ws; new Thread(() -> { try {
+                        w.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", sttText).toString());
+                        while (mcp.size() < 2) sleep(20);
+                        mcp.clear();
+                        w.send(new JSONObject().put("session_id", "s1").put("type", "mcp").put("payload", new JSONObject().put("jsonrpc", "2.0").put("id", 3).put("method", "tools/call").put("params", callTool)).toString());
+                        JSONObject r = mcp.poll(15, java.util.concurrent.TimeUnit.SECONDS); mcp.add(r); String t = sttText; reply(w);
+                    } catch (Exception e) { e.printStackTrace(); } }).start(); } else reply(ws);
                 }
             } catch (Exception e) { e.printStackTrace(); }
         }
@@ -1104,7 +1118,7 @@ public class AppIT {
         assertEquals(1, get("/api/fav").getJSONArray("items").length());
         post("/api/ask", "{\"text\":\"tắt nhạc sau 2 giây\"}");
         waitFor("hẹn giờ tắt nhạc", () -> !svc.player.isPlaying() && L.dump().contains("Hẹn giờ tắt nhạc: đã tắt"), 6000);
-        assertEquals("Đang mở 1 bài yêu thích.", post("/api/ask", "{\"text\":\"mở nhạc yêu thích\"}").getString("answer"));
+        assertTrue(post("/api/ask", "{\"text\":\"mở nhạc yêu thích\"}").getString("answer").startsWith("Mình mở 1 bài yêu thích cho bạn rồi nhé. "));
         waitFor("phát lại bài yêu thích", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 5000);
         assertFalse(post("/api/fav", "{\"action\":\"toggle\"}").getBoolean("fav"));
         assertEquals(0, get("/api/fav").getJSONArray("items").length());
@@ -1113,7 +1127,7 @@ public class AppIT {
         String w = post("/api/ask", "{\"text\":\"thời tiết ở Đà Nẵng thế nào\"}").getString("answer");
         assertEquals("Đà Nẵng bây giờ trời nhiều mây, 24 độ, độ ẩm 80 phần trăm. Hôm nay từ 20 đến 27 độ, khả năng mưa 40 phần trăm.", w);
         String wx = seenPath("/wx").get(0).getPath();
-        assertTrue(wx, wx.contains("latitude=16.07") && wx.contains("timezone=Asia%2FHo_Chi_Minh"));
+        assertTrue(wx, wx.contains("latitude=16.068") && wx.contains("timezone=Asia%2FHo_Chi_Minh"));
         assertTrue(post("/api/weather", "{\"place\":\"Đà Nẵng\",\"day\":1}").getString("text").startsWith("Ngày mai ở Đà Nẵng có mưa vừa"));
         // ---- Nhật ký lỗi: lưu ra file, tải về được, xóa được
         L.e("Lỗi thử nghiệm", new RuntimeException("hỏng"));
@@ -1250,7 +1264,7 @@ public class AppIT {
         waitFor("phát VOV1", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 5000);
         assertEquals("Đã lưu 1 bài thành danh sách radio sáng.", post("/api/ask", "{\"text\":\"lưu danh sách này là radio sáng\"}").getString("answer"));
         post("/api/stop", "{}");
-        assertEquals("Đang mở danh sách radio sáng, 1 bài.", post("/api/ask", "{\"text\":\"mở danh sách radio sáng\"}").getString("answer"));
+        assertTrue(post("/api/ask", "{\"text\":\"mở danh sách radio sáng\"}").getString("answer").startsWith("Mình mở danh sách radio sáng, 1 bài, cho bạn rồi nhé. "));
         waitFor("phát lại danh sách", () -> svc.player.isPlaying() && "Radio VOV1".equals(svc.player.title()), 5000);
         JSONObject pl = get("/api/playlists");
         assertEquals("radio sáng", pl.getJSONArray("lists").getJSONObject(0).getString("name"));
@@ -1315,7 +1329,7 @@ public class AppIT {
         start("mode", "claude", "claudeKey", "k", "sleepVol", "35");
         svc.setVolume(60);
         final int v0 = svc.getVolume();
-        assertEquals("Đã bật mưa rơi và sấm xa.", askA("bật tiếng mưa và tiếng sấm"));
+        assertTrue(askA("bật tiếng mưa và tiếng sấm").startsWith("Mình đã bật mưa rơi và sấm xa rồi nhé. "));
         JSONObject sl = get("/api/status").getJSONObject("sleep");
         assertTrue(sl.toString(), sl.getBoolean("on") && !sl.getBoolean("mode") && sl.getJSONObject("mix").length() == 2 && sl.getLong("left") > 55 * 60000L);
         assertEquals(v0, svc.getVolume());
@@ -1555,7 +1569,7 @@ public class AppIT {
         assertEquals("Đang tìm bài lạc trôi.", post("/api/ask", "{\"text\":\"Mở bài Lạc trôi\"}").getString("answer"));
         waitFor("phát nhạc", () -> svc.player.isPlaying(), 8000);
         assertEquals(0, seenPath("/v1/messages").size());
-        assertEquals("Chuyển bài.", post("/api/ask", "{\"text\":\"Bài tiếp theo\"}").getString("answer"));
+        assertEquals("Mình chuyển bài rồi nhé.", post("/api/ask", "{\"text\":\"Bài tiếp theo\"}").getString("answer"));
         assertEquals("Đã dừng.", post("/api/ask", "{\"text\":\"Dừng\"}").getString("answer"));
         assertFalse(svc.player.isPlaying());
     }
@@ -1705,8 +1719,12 @@ public class AppIT {
             post("/api/devices", "{\"action\":\"rename\",\"key\":\"A8:BB:50:00:00:01\",\"name\":\"Đèn phòng khách\"}");
             JSONObject o = post("/api/devices", "{\"action\":\"set\",\"key\":\"A8:BB:50:00:00:01\",\"on\":true}").getJSONArray("list").getJSONObject(0);
             assertTrue(o.toString(), o.getJSONObject("ctl").getBoolean("on")); assertTrue(st.getBoolean("state")); assertEquals("bật 50%", o.getString("state"));
-            assertEquals("Đã tắt đèn phòng khách.", svc.localCommand("tắt đèn phòng khách")); assertFalse(st.getBoolean("state"));
+            assertEquals("Mình đã tắt đèn phòng khách rồi nhé.", svc.localCommand("tắt đèn phòng khách")); assertFalse(st.getBoolean("state"));
             assertEquals("Đèn phòng khách sáng 30 phần trăm.", svc.localCommand("để đèn phòng khách ba mươi phần trăm")); assertEquals(30, st.getInt("dimming")); assertTrue(st.getBoolean("state"));
+            assertEquals("Đèn phòng khách đang bật, sáng 30 phần trăm.", svc.localCommand("đèn phòng khách đang bật hay tắt")); assertEquals("Trong nhà có 1 thiết bị. Đang bật: đèn phòng khách.", svc.localCommand("kiểm tra thiết bị trong nhà"));
+            assertEquals("Mình đã tắt đèn phòng khách rồi nhé.", svc.localCommand("tắt giúp mình cái đèn ở ngoài phòng khách với")); assertFalse(st.getBoolean("state"));
+            assertEquals("Mình đã bật đèn phòng khách rồi nhé.", svc.tool("self.home.control", new JSONObject().put("device", "đèn khách").put("on", true))); assertTrue(st.getBoolean("state"));
+            assertTrue(svc.tool("self.home.control", new JSONObject().put("device", "quạt").put("on", true)).startsWith("Không có thiết bị tên quạt"));
             assertEquals("Đèn phòng khách: thiết bị không đổi được màu.", svc.localCommand("đổi đèn phòng khách sang màu đỏ"));
             assertEquals("đèn của loa vẫn là việc của loa", "Đã tắt đèn.", svc.localCommand("tắt đèn"));
             assertFalse(post("/api/devices", "{\"action\":\"set\",\"key\":\"la\",\"on\":true}").getBoolean("ok"));
@@ -1840,6 +1858,101 @@ public class AppIT {
         } finally { System.setProperty("r1.report", ""); }
     }
     private Boolean unlockReply(String[] reply, String t) throws Exception { reply[0] = t; return Report.locks("R1-4Q9P-0NSA"); }
+
+    /** 2.30: máy chủ Xiaozhi gọi việc trên loa (MCP): mở nhạc theo lời, nói xong thì thôi nghe để nhạc phát. */
+    @Test public void xiaozhiCallsTools() throws Exception {
+        final XzServer xz = new XzServer();
+        route = withPiped(new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket", new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                    if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+                    if (r.getPath().startsWith("/ddg")) return new MockResponse().setBody("<a class=\"result__a\" href=\"https://loinhac.vn/lac-troi\">Lời bài hát Lạc Trôi - Sơn Tùng M-TP</a><a class=\"result__snippet\">Người theo hương hoa mây mù giăng lối</a>");
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        });
+        xz.sttText = "Có cái bài gì mà người theo hương hoa ấy"; xz.callTool = new JSONObject().put("name", "self.music.play_by_lyrics").put("arguments", new JSONObject().put("lyrics", "người theo hương hoa mây mù"));
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "musicPiped", "true");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+        post("/api/listen", "{}");
+        waitFor("nhạc phát", () -> svc.player.isPlaying(), 25000);
+        assertTrue(xz.texts.get(0).getJSONObject("features").getBoolean("mcp"));
+        waitFor("trả kết quả cho máy chủ", () -> xz.mcp.size() == 1, 5000);
+        JSONObject r = xz.mcp.peek(); assertEquals("s1", r.getString("session_id"));
+        String t = r.getJSONObject("payload").getJSONObject("result").getJSONArray("content").getJSONObject(0).getString("text");
+        assertTrue(t, t.startsWith("Đã mở bài \"Lạc Trôi")); assertTrue(xz.count("listen", "start") == 1);
+        waitFor("nói xong thì kết thúc phiên", () -> !svc.xiaozhi.isActive(), 15000);
+        assertTrue(L.dump(), L.dump().contains("Trợ lý đã mở nhạc xong: kết thúc phiên")); assertTrue(svc.player.isPlaying()); assertEquals("không nghe thêm lượt nữa", 1, xz.count("listen", "start"));
+        svc.player.stop();
+        svc.cfg.update(new JSONObject().put("xzTools", "false")); xz.callTool = null; int n = xz.texts.size(); ShadowAudioRecord.setSource(tone(1000, 9000)); xz.sttText = "Kể chuyện";
+        post("/api/listen", "{}"); waitFor("tắt công tắc thì không báo có công cụ", () -> xz.texts.size() > n, 10000); assertFalse(xz.texts.get(n).getJSONObject("features").has("mcp"));
+        svc.stopAll();
+    }
+
+    /** 2.30: tìm theo lời, câu báo khi làm xong, chọn nơi xem thời tiết. */
+    @Test public void lyricsAnnounceAndWeatherPlace() throws Exception {
+        System.setProperty("r1.geoApi", base + "/geo"); System.setProperty("r1.weatherApi", base + "/wx");
+        final List<String> wx = new CopyOnWriteArrayList<>();
+        route = withPiped(new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) {
+            try {
+                if (r.getPath().startsWith("/ddg")) return new MockResponse().setResponseCode(202).setBody("xác minh");
+                if (r.getPath().startsWith("/bing")) return new MockResponse().setBody("<li class=\"b_algo\"><h2><a href=\"https://loinhac.vn/1\">Lời bài hát Lạc Trôi - Sơn Tùng M-TP | Loi nhac</a></h2><p>Người theo hương hoa mây mù giăng lối</p></li>");
+                if (r.getPath().startsWith("/geo")) return json(new JSONObject().put("results", new JSONArray().put(new JSONObject().put("name", "Bảo Lộc").put("latitude", 11.548).put("longitude", 107.808).put("country_code", "VN").put("admin1", "Lâm Đồng"))));
+                if (r.getPath().startsWith("/wx")) { wx.add(r.getPath()); return json(new JSONObject("{\"current\":{\"time\":\"2026-12-29T14:15\",\"temperature_2m\":24.4,\"apparent_temperature\":25,\"relative_humidity_2m\":80,\"weather_code\":3,\"wind_speed_10m\":7.2,\"is_day\":1},\"hourly\":{\"time\":[\"2026-12-29T13:00\",\"2026-12-29T14:00\",\"2026-12-29T15:00\"],\"temperature_2m\":[1,24,25],\"weather_code\":[0,3,61],\"precipitation_probability\":[0,10,60]},\"daily\":{\"time\":[\"2026-12-29\",\"2026-12-30\",\"2026-12-31\"],\"weather_code\":[3,63,0],\"temperature_2m_max\":[27.2,25,26],\"temperature_2m_min\":[20.1,19,18],\"precipitation_probability_max\":[40,75,0]}}")); }
+            } catch (Exception ignored) { }
+            return new MockResponse().setResponseCode(404);
+        } });
+        start("mode", "claude", "claudeKey", "k", "musicPiped", "true");
+        assertEquals("Đang tìm bài có câu: người theo hương hoa mây mù.", post("/api/ask", "{\"text\":\"tìm bài hát có câu người theo hương hoa mây mù\"}").getString("answer"));
+        waitFor("báo đã mở", () -> get("/api/status").getString("lastA").startsWith("Mình tìm thấy bài Lạc Trôi, đã mở trên YouTube cho bạn rồi nhé."), 15000);
+        assertTrue(svc.player.isPlaying());
+        post("/api/ask", "{\"text\":\"mở đài VOV một\"}");
+        waitFor("báo đã mở đài", () -> get("/api/status").getString("lastA").startsWith("Mình đã mở đài VOV1 cho bạn rồi nhé."), 8000);
+        assertEquals("Mình tắt đài rồi nhé.", post("/api/ask", "{\"text\":\"tắt đài đi\"}").getString("answer"));
+        svc.cfg.update(new JSONObject().put("voiceDone", "false")); post("/api/ask", "{\"text\":\"mở bài lạc trôi\"}"); waitFor("phát", () -> svc.player.isPlaying(), 8000);
+        sleep(300); assertEquals("tắt công tắc thì chỉ nói như cũ", "Đang tìm bài lạc trôi.", get("/api/status").getString("lastA")); svc.player.stop();
+
+        assertTrue(post("/api/ask", "{\"text\":\"lưu thời tiết ở Đà Nẵng\"}").getString("answer").startsWith("Mình đã lưu nơi xem thời tiết là Đà Nẵng. Đà Nẵng bây giờ"));
+        assertEquals("Đà Nẵng", svc.cfg.s("weatherCity")); assertEquals("Đà Nẵng|16.068|108.221", svc.cfg.s("weatherGeo")); assertTrue(wx.get(0), wx.get(0).contains("latitude=16.068"));
+        JSONObject p = post("/api/weather", "{\"action\":\"page\"}");
+        assertEquals("Đà Nẵng", p.getString("place")); assertEquals("14", p.getJSONArray("hours").getJSONObject(0).getString("h")); assertEquals(3, p.getJSONArray("days").length()); assertEquals("Nhiều mây", p.getJSONObject("now").getString("text")); assertEquals("dùng lại dự báo vừa tải", 1, wx.size());
+        assertEquals(63, post("/api/weather", "{\"action\":\"places\"}").getJSONArray("list").length());
+        assertEquals("11.548|107.808", post("/api/weather", "{\"action\":\"find\",\"q\":\"bảo lộc\"}").getJSONArray("list").getJSONObject(0).getString("g"));
+        post("/api/config", "{\"weatherCity\":\"Bảo Lộc\",\"weatherGeo\":\"Bảo Lộc|11.5|107.8\"}"); assertEquals("Bảo Lộc", post("/api/weather", "{\"action\":\"page\"}").getString("place")); assertTrue(wx.get(1).contains("latitude=11.5&"));
+        assertTrue(post("/api/ask", "{\"text\":\"ngày kia có mưa không\"}").getString("answer").startsWith("Ngày kia ở Bảo Lộc trời quang, từ 18 đến 26 độ"));
+    }
+
+    /** 2.30: nhắn tin hai chiều qua bảng tính, báo ngay cho người phát hành. */
+    @Test public void mailTwoWays() throws Exception {
+        final List<JSONObject> got = new CopyOnWriteArrayList<>(); final JSONArray box = new JSONArray(); final int[] ban = {2};
+        route = new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) {
+            try {
+                if (r.getPath().startsWith("/echo")) { synchronized (box) { long a = Long.parseLong(r.getPath().substring(6)); JSONArray t = new JSONArray(); for (int i = 0; i < box.length(); i++) if (box.getJSONObject(i).getLong("i") > a) t.put(box.get(i)); return json(new JSONObject().put("ok", true).put("ban", 3).put("tin", t).put("cuoi", box.length())); } }
+                if (r.getMethod().equals("GET")) return json(new JSONObject().put("ok", true).put("ban", ban[0]).put("khoa", new JSONArray()));
+                JSONObject o = new JSONObject(r.getBody().readUtf8()); got.add(o);
+                if (o.has("x")) synchronized (box) { box.put(new JSONObject().put("i", box.length() + 1).put("l", 1000).put("tu", o.getString("c")).put("den", "chu").put("x", o.getString("x"))); }
+                return new MockResponse().setResponseCode(302).setHeader("Location", base + "/echo/" + o.optLong("a"));      // Google trả kết quả ở địa chỉ khác
+            } catch (Exception e) { return new MockResponse().setResponseCode(500); }
+        } };
+        start("mode", "claude", "claudeKey", "k");
+        svc.getSharedPreferences("key", 0).edit().clear().putString("code", "R1-AAAA-BBBB").putLong("run", 900 * 86400000L).commit();
+        svc.key = new Activation(svc, "00"); new java.io.File(svc.getFilesDir(), "hop-thu.json").delete(); Report.ban = -1;
+        System.setProperty("r1.report", base + "/exec");
+        try {
+            JSONObject j = post("/api/key", "{\"action\":\"report\"}"); assertTrue(j.getLong("sent") > 0); assertEquals("", j.getString("sentErr")); assertEquals("off", got.get(0).getString("k")); got.clear();
+            j = post("/api/mail", "{\"action\":\"send\",\"text\":\"chào\"}"); assertTrue(j.getString("error"), j.getString("error").contains("chưa bật tin nhắn")); assertEquals("bảng tính bản cũ: không gửi gì lên", 0, got.size());
+            ban[0] = 3;
+            assertEquals("bản Free cũng nhắn được", "Mình đã gửi tin cho người phát hành rồi nhé. Có trả lời mình sẽ báo bạn.", post("/api/ask", "{\"text\":\"nhắn cho người phát hành: Loa mình hay mất nhạc\"}").getString("answer"));
+            assertEquals("Loa mình hay mất nhạc", got.get(0).getString("x")); assertEquals("R1-AAAA-BBBB", got.get(0).getString("c")); assertEquals(40, got.get(0).getString("t").length()); assertFalse(got.get(0).has("to"));
+            synchronized (box) { box.put(new JSONObject().put("i", 2).put("l", 2000).put("tu", "chu").put("den", "R1-AAAA-BBBB").put("x", "Bạn cập nhật nhé")); }
+            sleep(50); post("/api/ask", "{\"text\":\"đọc tin nhắn\"}");
+            assertEquals("Bạn có tin nhắn từ người phát hành: Bạn cập nhật nhé.", get("/api/status").getString("lastA"));
+            assertEquals(0, get("/api/status").getInt("mail")); assertEquals(2, post("/api/mail", "{}").getJSONArray("list").length());
+            svc.cfg.update(new JSONObject().put("keyReport", "false")); int n = got.size(); svc.inbox.tick(); sleep(300); assertEquals("tắt báo thì không hỏi hộp thư", n, got.size());
+        } finally { System.setProperty("r1.report", ""); Report.ban = -1; }
+    }
 
     /** Loa của chủ app: chạy thử như loa Free rồi tự về, và tự kiểm tra bản Free mà không đổi gì của người đang dùng. */
     @Test public void ownerTriesFree() throws Exception {

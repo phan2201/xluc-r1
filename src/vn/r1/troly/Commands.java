@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * So khớp CÓ DẤU để không nhầm "nhớ lại" với "nhỏ lại"; chỉ nhận câu ngắn để không nhầm câu hỏi.
  */
 public final class Commands {
-    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, VOLUME_GET, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST, SEARCH, AMBIENT, CAL }
+    public enum Type { STOP, VOLUME_SET, VOLUME_UP, VOLUME_DOWN, VOLUME_GET, RESET, MUSIC, PLAY, NEXT, RADIO, LIGHT, MODE, TIMER, FAV, WEATHER, INFO, BT, PLIST, SEARCH, AMBIENT, CAL, LYRIC, MAIL }
 
     public static final class Cmd {
         public final Type type; public final int value; public final String query;
@@ -38,7 +38,7 @@ public final class Commands {
     private static final String POLITE = "(?:(?:hãy|làm ơn|bạn|loa|cho tôi|cho mình|cho em|giúp tôi|giúp mình) )*";
     private static final String TAIL = "(?: (?:lại|nhạc|đi|nhé|nha|ngay|giúp tôi|giùm|với|một chút|chút|thêm|nữa|lên|nào))*";
     private static final Pattern STOP = Pattern.compile("^" + POLITE
-            + "(?:dừng|dừng lại|tạm dừng|ngừng|ngừng lại|tắt|tắt nhạc|tắt đi|im|im lặng|im đi|thôi|stop|dừng nhạc|ngừng phát nhạc|dừng phát nhạc)"
+            + "(?:dừng|dừng lại|tạm dừng|ngừng|ngừng lại|tắt|tắt nhạc|tắt đi|im|im lặng|im đi|thôi|stop|dừng nhạc|ngừng phát nhạc|dừng phát nhạc|(?:tắt|dừng|ngừng)(?: phát)? (?:cái )?(?:đài|radio|bài hát|bài|bài nhạc|truyện|podcast)(?: (?:này|đang phát))?)"
             + TAIL + "$");
     private static final String[] RESET = {"cuộc trò chuyện mới", "xóa lịch sử", "xoá lịch sử", "bắt đầu lại từ đầu"};
     /** Mở đầu câu yêu cầu nghe: "mở", "cho tôi nghe", "tôi muốn nghe", "mở cho mình"... */
@@ -157,7 +157,16 @@ public final class Commands {
     // ---- Thời tiết: value 0 = hôm nay / bây giờ, 1 = ngày mai; query = nơi (null = nơi trong cài đặt); "rain" ở đầu nếu hỏi về mưa
     private static final Pattern WEATHER_Q = Pattern.compile("(?:^| )(?:thời tiết|dự báo thời tiết|nhiệt độ|bao nhiêu độ|mấy độ|độ ẩm)(?: |$)"
             + "|(?:^| )trời (?:.* )?(?:mưa|nắng|nóng|lạnh|rét|thế nào|ra sao|như thế nào|đẹp|có mưa)(?: |$)|(?:^| )(?:có mưa không|mưa không|có mưa ko)(?: |$)");
-    private static final String NOT_PLACE = "(?:hôm nay|ngày mai|mai|bây giờ|hiện tại|hiện giờ|lúc này|sáng nay|chiều nay|tối nay|đêm nay|thế nào|ra sao|như thế nào|"
+    private static final Pattern WEATHER_SAVE = Pattern.compile("^" + POLITE + "(?:lưu|đặt|đổi|chọn|chuyển|cài)(?: lại)?(?: (?:nơi|chỗ|địa điểm|khu vực|vùng|tỉnh|thành phố))?(?: xem| coi)?(?: dự báo)? thời tiết(?: (?:là|thành|sang|về|ở|tại|qua|cho))+ (?:tỉnh |thành phố )?(.+?)" + END + "$");
+    /** "thứ bảy", "chủ nhật" -> cách hôm nay mấy ngày (0 nếu không nói thứ). */
+    private static int weekday(String p) {
+        String[][] w = {{" chủ nhật "}, {" thứ hai ", " thứ 2 "}, {" thứ ba ", " thứ 3 "}, {" thứ tư ", " thứ 4 "}, {" thứ năm ", " thứ 5 "}, {" thứ sáu ", " thứ 6 "}, {" thứ bảy ", " thứ 7 "}};
+        int now = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(java.util.Calendar.DAY_OF_WEEK) - 1;
+        if (p.contains(" cuối tuần ")) return (6 - now + 7) % 7;
+        for (int i = 0; i < 7; i++) for (String x : w[i]) if (p.contains(x)) return (i - now + 7) % 7;
+        return 0;
+    }
+    private static final String NOT_PLACE = "(?:ngày kia|ngày mốt|cuối tuần|chủ nhật|thứ (?:hai|ba|tư|năm|sáu|bảy|[2-7])|tuần này|hôm nay|ngày mai|mai|bây giờ|hiện tại|hiện giờ|lúc này|sáng nay|chiều nay|tối nay|đêm nay|thế nào|ra sao|như thế nào|"
             + "bao nhiêu độ|mấy độ|bao nhiêu|có mưa không|có mưa|mưa không|có nắng không|nóng không|lạnh không|rét không|không|nhé|nha|vậy|thế|"
             + "đi|nào|ạ|thì sao|sao|có|trời|tại|ở|của|là|nhiệt độ|độ ẩm|dự báo|thời tiết|ngoài trời|xem|cho tôi biết|cho tôi|cho mình|đọc|nói|giúp tôi|mưa|nắng|nóng|lạnh|rét|đẹp|được)";
 
@@ -172,7 +181,9 @@ public final class Commands {
         boolean topic = Pattern.compile("(?:^| )(?:thời tiết|dự báo|nhiệt độ|bao nhiêu độ|mấy độ|độ ẩm)(?: |$)").matcher(n).find();
         if (!topic && !(p.contains(" không ") || p.contains(" thế nào ") || p.contains(" ra sao ") || p.contains(" chưa ") || p.contains(" sao ")))
             return null;                                   // "trời mưa to quá": kể chuyện, không phải hỏi
-        int day = p.contains(" ngày mai ") || p.contains(" mai ") ? 1 : 0;
+        Matcher sv = WEATHER_SAVE.matcher(n);
+        if (sv.matches()) return new Cmd(Type.WEATHER, 100, ":" + sv.group(1).trim());           // 100 = lưu nơi xem thời tiết
+        int day = p.contains(" ngày kia ") || p.contains(" ngày mốt ") ? 2 : p.contains(" ngày mai ") || p.contains(" mai ") ? 1 : weekday(p);
         boolean rain = p.contains(" mưa ");
         String place = null;
         Matcher m = Pattern.compile("(?:^| )(?:ở|tại)(?: thành phố| tỉnh)? (.+)$").matcher(n);
@@ -201,13 +212,25 @@ public final class Commands {
     /** Các cách nhận dạng giọng nói viết chữ Bluetooth (so trên chữ không dấu). */
     private static final Pattern NEWS_WORD = Pattern.compile("(?:^| )(?:tin tức|bản tin|điểm tin|thời sự|tin nóng|tin mới)(?: |$)");
     /** "tìm trên mạng giá vàng", "tra cứu lịch thi đấu", "tìm kiếm thông tin về X", "search X". */
-    private static final String SQ = "(?: (?:trên mạng|trên google|trên internet|trên in tơ nét|google|gu gồ|mạng|thông tin|giúp tôi|giúp mình|cho tôi|cho mình|giùm|về|xem|thử))";
+    private static final String SQ = "(?: (?:trên mạng|trên google|trên internet|trên in tơ nét|google|gu gồ|mạng|thông tin|giúp tôi|giúp mình|cho tôi|cho mình|giùm|về|xem|thử|nâng cao|kỹ|chi tiết))";
     /** Câu hỏi cần thông tin mới (giá cả, kết quả, lịch…): ở chế độ Xiaozhi loa tự tìm trên mạng (máy chủ Xiaozhi không tìm được). */
     private static final Pattern FRESH_TOPIC = Pattern.compile("(?:^| )(?:giá vàng|giá xăng|giá dầu|giá điện|giá bạc|giá đô|giá bitcoin|giá cổ phiếu|giá lúa|giá heo|giá lợn|giá cà phê|giá tiêu|giá cao su|"
             + "tỷ giá|tỉ giá|kết quả|tỉ số|tỷ số|lịch thi đấu|bảng xếp hạng|xổ số|xố số|sổ xố|lịch chiếu|lịch cúp điện|lịch mất điện|tin mới về|ai vô địch|ai thắng|"
             + "chứng khoán|vn index|vnindex|lãi suất)(?: |$)");
     private static final Pattern FRESH_WHEN = Pattern.compile("(?:^| )(?:hôm nay|hiện nay|hiện tại|bây giờ|mới nhất|tối qua|đêm qua|hôm qua|sáng nay|chiều nay|tối nay|tuần này|tuần qua|tháng này|năm nay|bao nhiêu|thế nào|ra sao|mấy|chưa|ai)(?: |$)");
-    private static final Pattern SEARCH = Pattern.compile("^" + POLITE + "(?:(?:tìm kiếm|tra cứu|search|google|gu gồ)" + SQ + "*|(?:tìm|tra)" + SQ + "+) (.+?)" + END + "$");
+    private static final Pattern SEARCH = Pattern.compile("^" + POLITE + "(?:(?:tìm kiếm|tìm hiểu|tra cứu|tra google|search|google|gu gồ|lên mạng (?:tìm|xem|tra)|hỏi google)" + SQ + "*|(?:tìm|tra)" + SQ + "+) (.+?)" + END + "$");
+    // ---- tìm nhạc theo lời: "tìm bài hát có câu em ơi lên phố", "bài nào có lời anh đã từng nghĩ", "mở bài mà có đoạn..."
+    private static final Pattern LYRIC = Pattern.compile("^" + POLITE + WANT + "(?:(?:tìm|tìm kiếm|tìm giúp|mở|phát|bật|nghe|cho nghe|kiếm|đoán)" + TO_ME + " )?(?:lại )?(?:nhạc|(?:cái )?bài(?: hát| nhạc)?|ca khúc)(?: (?:gì|nào|đó|này))?(?: (?:mà|theo|trong đó|có))+"
+            + " (?:lời(?: bài hát| hát| nhạc)?|câu(?: hát)?|đoạn(?: hát| nhạc)?|khúc|điệp khúc)(?: (?:là|như là|như|hát là|hát|rằng|thế này|như này|như vầy))* (.+?)$");
+    private static final Pattern LYRIC2 = Pattern.compile("^" + POLITE + "(?:tìm|tìm kiếm)(?: (?:nhạc|bài|bài hát))? (?:theo|bằng|qua) lời(?: bài hát)?(?: là)? (.+?)$");
+    static String lyric(String n) {
+        if (words(n) > 40) return null;
+        Matcher m = LYRIC.matcher(n);
+        if (!m.matches()) { m = LYRIC2.matcher(n); if (!m.matches()) return null; }
+        String q = m.group(1).replaceFirst(" (?:là bài (?:gì|nào)|tên (?:là )?gì|bài gì|là gì)(?: (?:vậy|thế|nhỉ|ạ))*$", "").replaceFirst("(?: (?:nhé|nha|giúp tôi|giúp mình|giùm|với))+$", "").trim();
+        return words(q) < 2 ? null : q;
+    }
+
     private static final Pattern BT_WORD = Pattern.compile("(?:^| )(?:b(?:o |u )?lu(?:e)? ?t(?:oo|o|u|ut)t?h?|blue tooth|lu tut|bluetooth|bluetoth|bluthooth|blutut|bluetut)(?: |$)");
     /** "bật bluetooth lên", "mở bluetooth cho tôi", "chuyển sang chế độ bluetooth", "kết nối bluetooth" — 1 bật, 0 tắt, -1 không phải. */
     static int bluetooth(String n) {
@@ -359,6 +382,7 @@ public final class Commands {
         String n = norm(text).replaceFirst("^(?:(?:loa ơi|ơi loa|này|ê|alo|ok) )+", "");
         if (n.isEmpty()) return null;
         if (SNOOZE.matcher(Timers.prep(text)).matches()) return new Cmd(Type.TIMER, 1, text);
+        if (Inbox.parse(text) != null) return new Cmd(Type.MAIL, 0, text);
         SleepMode.Say am = SleepMode.parse(text, ambientOn);
         if (am != null) return new Cmd(Type.AMBIENT, 0, text);
         if (Notes.parse(text, System.currentTimeMillis(), java.util.TimeZone.getDefault()) != null) return new Cmd(Type.CAL, 0, text);
@@ -368,6 +392,8 @@ public final class Commands {
         if (FAV_PLAY.matcher(n).matches()) return new Cmd(Type.FAV, 2);
         int bt = bluetooth(n);
         if (bt >= 0) return new Cmd(Type.BT, bt);
+        String ly = lyric(n);
+        if (ly != null) return new Cmd(Type.LYRIC, 0, ly);
         Matcher se = SEARCH.matcher(n);
         if (se.matches() && words(n) <= 20) return new Cmd(Type.SEARCH, 0, se.group(1).trim());
         if (words(n) <= 18 && FRESH_TOPIC.matcher(n).find() && FRESH_WHEN.matcher(n).find()) return new Cmd(Type.SEARCH, 1, n);   // 1 = tự nhận ra

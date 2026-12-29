@@ -205,6 +205,43 @@ public final class Music {
         throw new Exception("Không tìm được bài “" + q + "”: " + err.getMessage());
     }
 
+    /** Tìm bài theo một câu hát: hỏi các trang lời nhạc tối đa 6 giây, không ra thì tìm thẳng câu hát trên YouTube (YouTube nhận ra lời khá tốt). Bài đầu đã có link phát. */
+    List<Item> byLyrics(final String lyric) throws Exception {
+        java.util.concurrent.FutureTask<String> f = new java.util.concurrent.FutureTask<>(new java.util.concurrent.Callable<String>() { @Override public String call() {
+            return songFromHits(lyric, WebSearch.search("lời bài hát \"" + lyric + "\"", 6));
+        } });
+        Thread t = new Thread(f, "loi-bai-hat"); t.setDaemon(true); t.start();
+        String name = null;
+        try { name = f.get(6, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { L.i("Trang lời nhạc không kịp trả lời"); }
+        L.i("Tìm theo lời “" + lyric + "”: " + (name == null ? "hỏi thẳng YouTube" : name));
+        if (name != null) return resolve(name);
+        List<Item> l = new ArrayList<>(searchByName("lời bài hát " + lyric));
+        for (int i = 0; i < l.size(); i++) if (!Commands.plain(l.get(i).title).matches(".*\\b(?:karaoke|beat|tone nam|tone nu|cover|remix|reaction)\\b.*")) { l.add(0, l.remove(i)); break; }      // ưu tiên bản có người hát
+        l.get(0).url = resolveOne(l.get(0));
+        return l;
+    }
+
+    /** Tên bài (kèm ca sĩ) trong tiêu đề trang lời nhạc: "Lời bài hát Em ơi lên phố - Minh Vương M4U | ..."; chỉ tin khi phần trích có câu hát đó. */
+    static String songFromHits(String lyric, List<WebSearch.Hit> hits) {
+        String ly = Commands.plain(lyric);
+        String[] w = ly.split(" ");
+        for (WebSearch.Hit h : hits) {
+            String t = h.title.replaceAll("(?iu)\\(.*?\\)|\\[.*?\\]", " ");
+            if (!(t + " " + h.url).matches("(?iu).*(?:lời bài hát|loi-bai-hat|lời nhạc|lyrics?|hợp âm|hop-am|hopam|bai-hat|genius\\.com|zingmp3|nhaccuatui).*")) continue;
+            String body = " " + Commands.plain(h.title + " " + h.snippet) + " ";
+            if (!body.contains(" " + ly + " ")) {
+                int n = 0;
+                for (int i = 0; i + 2 < w.length; i++) if (body.contains(" " + w[i] + " " + w[i + 1] + " " + w[i + 2] + " ")) n++;
+                if (w.length < 3 || n * 2 < w.length - 2) continue;
+            }
+            t = t.replaceFirst("(?iu)^.*?(?:lời bài hát|lời nhạc|hợp âm(?: bài hát)?|lyrics?(?: bài hát)?)\\s*[:\\-–|]?\\s*(?=\\S)", "").replaceAll("(?iu)[|•·].*$", " ").replaceAll("(?iu)\\b(?:lyrics?|lời bài hát|kèm hợp âm|hợp âm|chuẩn|mới nhất|full|mp3|zing|nhaccuatui)\\b", " ").replaceAll("[\"“”]", " ");
+            String[] part = t.split("\\s+[-–—]\\s+");
+            String r = (part[0] + (part.length > 1 ? " " + part[1] : "")).replaceAll("\\s+", " ").replaceAll("[\\s.,…-]+$", "").trim();
+            if (r.length() >= 2 && r.length() <= 80) return r;
+        }
+        return null;
+    }
+
     /** Lấy link phát cho một bài trong danh sách (khi tới lượt). */
     public String resolveOne(Item it) throws Exception {
         if (it.url != null && !Relay.gone(it.url)) return it.url;

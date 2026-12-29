@@ -58,6 +58,11 @@ public final class Xiaozhi {
     /** Loa tự trả lời (thời tiết, giờ, báo thức, tìm trên mạng…): trả lời xong vẫn nghe tiếp câu sau như khi máy chủ trả lời. */
     private volatile boolean localReplied;                      // người dùng / trợ lý đã chào tạm biệt: thôi nghe tiếp
     static final int MAX_FOLLOW_UPS = 40;
+    /** Trợ lý vừa mở nhạc giúp (Tools): nói xong câu này thì thôi nghe, để nhạc phát. */
+    volatile boolean endAfter;
+    /** Máy chủ đã từng gọi công cụ trên loa này: câu tìm kiếm để trợ lý tự tìm rồi tóm tắt, tự nhiên hơn loa đọc kết quả. */
+    volatile boolean toolsWork;
+    private final java.util.concurrent.ExecutorService toolRun = java.util.concurrent.Executors.newCachedThreadPool();
     private volatile boolean finish;                            // câu lệnh kết thúc cuộc trò chuyện (mở nhạc, dừng)
     volatile long lastTurn;                                     // lần cuối có câu hỏi / câu trả lời (để biết phiên có bị kẹt không)
     private long listenStart;
@@ -276,6 +281,7 @@ public final class Xiaozhi {
         userStop = false;
         bye = false;
         finish = false;
+        endAfter = false;
         boolean talked = false;
         answer.setLength(0);
         typed = text != null;
@@ -333,7 +339,7 @@ public final class Xiaozhi {
                 // như trò chuyện liên tục (im lặng 8 giây, hoặc bấm dừng, thì thôi).
                 // Mất kết nối khi chưa kịp trả lời (mạng chập chờn, máy chủ đóng ngang) thì nối lại tối đa 2 lần liền, không bỏ cuộc trò chuyện.
                 int lost = 0;
-                for (int k = 0; k < MAX_FOLLOW_UPS && closed && !idleEnded && !userStop && !bye && !finish; k++) {
+                for (int k = 0; k < MAX_FOLLOW_UPS && closed && !idleEnded && !userStop && !bye && !finish && !endAfter; k++) {
                     if (replied || localReplied) lost = 0;
                     else {
                         if (++lost > 2) break;
@@ -661,8 +667,9 @@ public final class Xiaozhi {
                     idleEnded = true;
                     break;
                 }
+                if (endAfter && !awaitingReply && now - lastActivity > 2500 && now > drainUntil) { L.i("Trợ lý đã mở nhạc xong: kết thúc phiên"); finish = true; break; }
                 if (!listening) {
-                    if (!awaitingReply && now - lastActivity > 150 && now > drainUntil) startListening();  // trợ lý nói xong: nghe tiếp
+                    if (!awaitingReply && !endAfter && now - lastActivity > 150 && now > drainUntil) startListening();  // trợ lý nói xong: nghe tiếp
                     continue;
                 }
                 int lv = Mic.rms(pcm, frame);
@@ -682,7 +689,7 @@ public final class Xiaozhi {
 
     private void sendHello(int micRate) throws Exception {
         send(new JSONObject().put("type", "hello").put("version", 1).put("transport", "websocket")
-                .put("features", new JSONObject())
+                .put("features", cfg.b("xzTools") ? new JSONObject().put("mcp", true) : new JSONObject())
                 .put("audio_params", new JSONObject().put("format", "opus").put("sample_rate", micRate)
                         .put("channels", 1).put("frame_duration", FRAME_MS)));
     }
@@ -858,8 +865,9 @@ public final class Xiaozhi {
                         || cmd.type == Commands.Type.VOLUME_DOWN || cmd.type == Commands.Type.VOLUME_GET || cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
                         || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
                         || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH
-                        || cmd.type == Commands.Type.AMBIENT || cmd.type == Commands.Type.CAL);
-                if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
+                        || cmd.type == Commands.Type.AMBIENT || cmd.type == Commands.Type.CAL || cmd.type == Commands.Type.MAIL);
+                if (cmd != null && cmd.type == Commands.Type.SEARCH && toolsWork && !svc.oa.usable()) break;      // trợ lý tự tìm bằng công cụ
+                if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.LYRIC || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
                         || cmd.type == Commands.Type.NEXT)) {
                     // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
                     try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "music")); }
@@ -868,7 +876,7 @@ public final class Xiaozhi {
                 }
                 String local = svc.localCommand(t, true); // âm lượng / dừng / nhạc / hẹn giờ / thời tiết xử lý ngay trên loa
                 if (local != null && !local.isEmpty()) L.i("Loa trả lời: " + local);
-                if (local != null && !local.isEmpty() && selfReply) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
+                if (local != null && !local.isEmpty() && (selfReply || quiet && svc.stopTalk(t) || cmd.type == Commands.Type.NEXT && svc.cfg.b("voiceDone"))) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
                 // Trả lời xong vẫn nghe tiếp (bản 2.5.3 tự trả lời xong là kết thúc phiên, trông như loa tắt luôn);
                 // lệnh mở nhạc thì thôi, để nhạc phát.
                 if (local != null && selfReply && cmd.type != Commands.Type.AMBIENT && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
@@ -908,6 +916,26 @@ public final class Xiaozhi {
                     status = "chờ";
                     L.i("Trợ lý nói xong");
                 }
+                break;
+            }
+            case "mcp": {                                        // máy chủ hỏi / gọi việc trên loa
+                final JSONObject q = o.optJSONObject("payload");
+                if (q == null || !cfg.b("xzTools")) break;
+                final String sid = o.optString("session_id", sessionId);
+                final boolean call = "tools/call".equals(q.optString("method"));
+                final int myGen = connGen;
+                if (call) { toolsWork = true; lastActivity = System.currentTimeMillis(); }
+                toolRun.execute(new Runnable() { @Override public void run() {
+                    JSONObject r = Tools.handle(q, svc.updater == null ? "" : svc.updater.currentName(), new Tools.Do() { @Override public String run(String n, JSONObject a) throws Exception {
+                        L.i("Trợ lý gọi việc trên loa: " + n + " " + a);
+                        String t = svc.tool(n, a);
+                        L.i("Trả về trợ lý: " + (t != null && t.length() > 300 ? t.substring(0, 300) + "…" : t));
+                        return t;
+                    } });
+                    if (r == null || myGen != connGen) return;
+                    if (call) lastActivity = System.currentTimeMillis();
+                    try { send(new JSONObject().put("session_id", sid).put("type", "mcp").put("payload", r)); } catch (Exception e) { L.i("Trả lời công cụ: " + e.getMessage()); }
+                } });
                 break;
             }
             case "llm": lastActivity = System.currentTimeMillis(); break;   // cảm xúc cho màn hình: chỉ ghi nhận còn hoạt động

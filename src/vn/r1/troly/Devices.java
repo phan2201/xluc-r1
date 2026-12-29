@@ -684,13 +684,60 @@ final class Devices {
         x.shutdown();
     }
 
-    /** Câu nói nhắm tới thiết bị trong nhà: làm luôn và trả về câu xác nhận; null nếu không phải. */
+    /** Đang chờ người dùng trả lời "bật cái nào": thiết bị khớp, lệnh, hạn chờ. */
+    private Control.Ask waiting; private long waitTill;
+
+    private List<Dev> usable() { List<Dev> l = new ArrayList<>(); synchronized (this) { for (Dev d : known.values()) if (can(d)) l.add(d); } return l; }
+
+    /** Câu nói nhắm tới thiết bị trong nhà (ra lệnh hoặc hỏi trạng thái): làm luôn và trả về câu trả lời; null nếu không phải. */
     String voice(String text) {
-        List<Dev> l = new ArrayList<>();
-        synchronized (this) { for (Dev d : known.values()) if (can(d)) l.add(d); }
-        final Control.Ask a = Control.parse(text, l);
-        if (a == null) return null;
+        List<Dev> l = usable();
+        Control.Ask a;
+        synchronized (this) { a = waiting; waiting = null; if (Net.up() > waitTill) a = null; }
+        if (a != null) {
+            List<Dev> c = Control.choose(text, a.to);
+            if (c != null) { a.to = new ArrayList<>(c); a.ask = ""; a.what = c.size() == 1 ? Control.titles(c) : ""; return act(a); }
+        }
+        a = Control.parse(text, l);
+        if (a == null) {
+            Control.Query q = Control.query(text, l);
+            if (q == null) return null;
+            if (closed()) return "Xem thiết bị trong nhà cần key. Bạn xem ở mục Key của loa trên trang cài đặt nhé.";
+            return look(q);
+        }
         if (closed()) return "Bật tắt thiết bị trong nhà cần key. Bạn xem ở mục Key của loa trên trang cài đặt nhé.";
+        if (!a.ask.isEmpty()) { synchronized (this) { waiting = a; waitTill = Net.up() + 45000; } return a.ask; }
+        return act(a);
+    }
+
+    /** Hỏi lại từng thiết bị rồi đọc trạng thái. */
+    String look(Control.Query q) {
+        java.util.concurrent.ExecutorService x = java.util.concurrent.Executors.newFixedThreadPool(Math.max(1, Math.min(8, q.of.size())));
+        for (final Dev d : q.of) x.execute(new Runnable() { @Override public void run() {
+            try { synchronized (lock(d.key())) { learn(d, Control.get(d, keyOf(d))); } } catch (Throwable e) { d.err = Control.say(e); }
+        } });
+        x.shutdown();
+        try { x.awaitTermination(6, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        String r = Control.tell(q);
+        L.i("Thiết bị trong nhà: " + r);
+        return r;
+    }
+
+    /** Cho trợ lý (Tools): mọi thiết bị kèm trạng thái mới hỏi. */
+    String describe() { Control.Query q = new Control.Query(); q.all = true; q.of.addAll(usable()); return look(q); }
+
+    /** Cho trợ lý (Tools): bật / tắt / chỉnh theo tên gần đúng. */
+    String byName(String name, Boolean on, int bright) {
+        if (closed()) return "Bật tắt thiết bị trong nhà cần key Premium.";
+        List<Dev> l = usable(), m = Control.match(Commands.digits(Commands.norm(name)), l);
+        if (m.isEmpty()) return l.isEmpty() ? "Loa chưa điều khiển được thiết bị nào." : "Không có thiết bị tên " + name + ". Các thiết bị đang có: " + Control.titles(l) + ".";
+        if (m.size() > 1) return "Có " + m.size() + " thiết bị khớp: " + Control.titles(m) + ". Hãy hỏi người dùng muốn cái nào.";
+        Control.Ask a = new Control.Ask();
+        a.to.addAll(m); a.what = Control.titles(m); a.cmd.on = on; if (bright > 0) a.cmd.bright = Math.min(100, bright);
+        return act(a);
+    }
+
+    private String act(final Control.Ask a) {
         final java.util.concurrent.atomic.AtomicInteger ok = new java.util.concurrent.atomic.AtomicInteger();
         final String[] why = {""};
         java.util.concurrent.ExecutorService x = java.util.concurrent.Executors.newFixedThreadPool(Math.min(8, a.to.size()));

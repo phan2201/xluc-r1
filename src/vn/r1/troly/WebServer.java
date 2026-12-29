@@ -313,7 +313,7 @@ public final class WebServer {
             else if (path.equals("/") || path.equals("/index.html")) {
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
             } else if (path.equals("/chu") && svc.key.owner()) {   // bảng của chủ app: tạo key, xem các loa đang dùng
-                write(out, 200, "text/html; charset=utf-8", Ui.KEYTOOL.replace("/*XLUC*/", "window.XLUC=" + new JSONObject().put("pub", Activation.PUB).put("url", Report.url()).put("gs", Ui.GS) + ";").getBytes("UTF-8"));
+                write(out, 200, "text/html; charset=utf-8", Ui.KEYTOOL.replace("/*XLUC*/", "window.XLUC=" + new JSONObject().put("pub", Activation.PUB).put("url", Report.url()).put("gs", Ui.GS).put("hop", new JSONObject().put("c", svc.key.code()).put("t", svc.inbox.token())) + ";").getBytes("UTF-8"));
             } else if (path.startsWith("/dial/")) {                // nút truyền trong app YouTube
                 YtCast y = svc.yt;
                 String host = heads.get("host");
@@ -373,7 +373,7 @@ public final class WebServer {
         while (it.hasNext()) {
             String k = it.next();
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
-                    || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("timeZone")
+                    || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("weatherGeo") || k.equals("voiceDone") || k.startsWith("msg") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.equals("keyReport") || k.equals("apAuto") || k.equals("apName") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
                     || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui"))) return false;
         }
@@ -631,6 +631,7 @@ public final class WebServer {
             case "update": {                                       // tự cập nhật (OTA)
                 final Updater u = svc.updater;
                 String act = in.optString("action");
+                if (act.equals("seen")) { u.newsSeen(); return ok(); }
                 if (act.equals("check")) u.check();
                 else if (act.equals("install")) {
                     if (!u.hasNewer()) u.check();
@@ -757,8 +758,16 @@ public final class WebServer {
             case "labseen": svc.streak.fresh(false); return ok();
             case "key": {                                          // key của loa
                 if (!in.optString("key").trim().isEmpty()) { svc.key.enter(in.optString("key")); svc.onConfigChanged(); }
+                else if (in.optString("action").equals("report")) svc.report.now(svc.key.code(), svc.updater.currentName(), svc.keyState(), svc.key.end());
                 else svc.lockCheck(true);
-                return svc.key.json();
+                return svc.key.json().put("sent", svc.report.sent).put("sentErr", svc.report.problem);
+            }
+            case "mail": {                                         // tin nhắn với người phát hành app
+                String act = in.optString("action");
+                if (act.equals("send")) svc.inbox.send(in.optString("text"), in.optString("to", "*"));
+                else if (act.equals("read")) svc.inbox.read();
+                else svc.inbox.look();
+                return svc.inbox.json();
             }
             case "ytcode": { YtCast y = svc.yt; if (y == null) throw new Exception("Hãy bật “Nút truyền của YouTube” trước"); return ok().put("code", y.tvCode()); }      // mã TV để nối bằng tay
             case "wifi": {                                         // tìm và kết nối WiFi
@@ -881,6 +890,9 @@ public final class WebServer {
                 return ok().put("items", svc.favs.json()).put("fav", svc.favs.has(svc.player.current()));
             }
             case "weather": {                                      // xem thử thời tiết (trang cài đặt)
+                if (in.optString("action").equals("page")) return svc.weather.page();
+                if (in.optString("action").equals("places")) return ok().put("list", Weather.places());
+                if (in.optString("action").equals("find")) return ok().put("list", Weather.find(in.optString("q").trim()));
                 String a = svc.weather.answer(in.optString("place").trim(), in.optInt("day", 0), false);
                 if (in.optBoolean("say")) svc.sayAsync(a);
                 return ok().put("text", a);

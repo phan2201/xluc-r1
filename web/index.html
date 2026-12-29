@@ -293,7 +293,13 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 .sheet .card{width:100%;max-width:520px;max-height:92vh;overflow:auto;margin:0;border-radius:24px 24px 0 0!important;padding:18px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:shin .22s}
 @keyframes shin{from{transform:translateY(40px)}to{transform:none}}body.nosc{overflow:hidden}
 .sheet .card::after{display:none!important}
-.shb{margin-top:18px}.btn.bad{color:var(--bad)}:root[data-theme=dark] .btn.bad{color:#ff8a8d}.btn.ghost.sel{background:var(--acc)!important;color:#fff;border-color:var(--acc)}
+.shb{margin-top:18px}
+.wxc{display:flex;align-items:center;gap:14px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.wxc i{font-style:normal;font-size:38px;line-height:1}.wxc b{font-size:28px;line-height:1.05;font-variant-numeric:tabular-nums}.wxc span{flex:1;min-width:0}.wxc small{display:block;color:var(--mute);font-size:13.5px;margin-top:2px}.wxc em{font-style:normal;text-align:right;font-size:13.5px;color:var(--mute);line-height:1.45;font-variant-numeric:tabular-nums}
+.wxh{display:flex;gap:4px;overflow-x:auto;margin:14px -4px 0;padding:0 4px 8px;scrollbar-width:thin}.wxh div{flex:none;width:54px;text-align:center;font-size:13px;color:var(--mute);line-height:1.5}.wxh i,.wxd i{font-style:normal;font-size:21px;display:block}.wxh b{display:block;color:var(--fg,inherit);font-size:15px}
+.wxd{display:grid;grid-template-columns:minmax(82px,1.3fr) 34px 1fr auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.wxd small{color:var(--mute)}.wxd b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wxp{max-height:46vh;overflow:auto;margin-top:10px}.wxp button{display:flex;justify-content:space-between;gap:12px;width:100%;padding:11px 10px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.wxp button small{color:var(--mute);text-align:right}.wxp button:hover,.wxp button:focus-visible{background:var(--in)}
+.tnl{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;margin:12px 0;padding:2px}.tnm{max-width:84%;padding:9px 13px;border-radius:16px;background:var(--in);align-self:flex-start;overflow-wrap:anywhere;line-height:1.45}.tnm.me{align-self:flex-end;background:var(--acc);color:#fff}.tnm small{display:block;opacity:.75;font-size:12px;margin-top:3px}
+.tnt{display:flex;gap:10px;align-items:center;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.tnt span{flex:1;min-width:0}.tnt small{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.btn.bad{color:var(--bad)}:root[data-theme=dark] .btn.bad{color:#ff8a8d}.btn.ghost.sel{background:var(--acc)!important;color:#fff;border-color:var(--acc)}
 input[type=time],input[type=date]{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);min-height:46px;box-sizing:border-box}
 :root[data-theme=dark] input[type=time],:root[data-theme=dark] input[type=date]{color-scheme:dark}
 .bigt{font-size:42px!important;font-weight:700;text-align:center;letter-spacing:.02em;height:84px}
@@ -665,6 +671,9 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 
 </div><div class="col">
   <div id="ringBar" class="card ringc hidden"><b>🔔 <span id="ringT">Đang kêu</span></b><div class="row"><button class="btn ghost" id="ringSn" onclick="ringSnooze()">Báo lại sau</button><button class="btn red" onclick="ringStop()">Tắt</button></div></div>
+  <div class="card hidden" id="updBar"><h3 style="margin:0"><span style="flex:1"><span id="updT"></span><small class="mute" id="updS" style="display:block;font-weight:400;margin-top:3px;white-space:pre-line"></small></span></h3><div class="row" style="margin-top:12px"><button class="btn" id="updB"></button><button class="btn ghost" id="updL"></button></div></div>
+  <div class="card hidden" id="mailBar"><h3 style="margin:0"><span style="flex:1"><span id="mailT"></span><small class="mute" style="display:block;font-weight:400;margin-top:3px">Nói “đọc tin nhắn” hoặc bấm để xem</small></span><button class="btn sm" onclick="go('set','p-tin')">Xem</button></h3></div>
+  <div class="card" id="wxCard"><button class="wxc" onclick="wxSheet()" aria-label="Xem thời tiết chi tiết"><i id="wxI">⛅</i><span><b id="wxT">Thời tiết</b><small id="wxN">Đang xem…</small></span><em id="wxE"></em></button></div>
   <div class="card hidden" id="labBar"><h3 style="margin:0"><span style="flex:1">Bạn vừa mở khóa Kho âm thanh<small class="mute" style="display:block;font-weight:400;margin-top:3px">Quà cho 15 ngày dùng loa liên tục: tự chọn tiếng khi gọi và khi tạm biệt</small></span></h3><div class="row" style="margin-top:12px"><button class="btn" onclick="labSeen(1)">Xem ngay</button><button class="btn ghost" onclick="labSeen(0)">Để sau</button></div></div>
   <div class="card hidden" id="keyBar"><h3 style="margin:0"><span style="flex:1"><span id="keyBarT"></span><small class="mute" id="keyBarS" style="display:block;font-weight:400;margin-top:3px"></small></span><button class="btn sm" id="keyBarB">Nhập key</button></h3></div>
   <div class="card" id="upCard"><h3><span style="flex:1">Sắp tới</span><button class="btn sm ghost" onclick="go('cal')">Mở lịch</button></h3><div id="upL"></div></div>
@@ -873,8 +882,10 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
       <label class="mode"><input type="radio" name="mode" value="claude"><span><b>Claude <span class="tag paid">trả phí</span></b><small>Trả lời tiếng Việt tốt nhất, có tìm kiếm web.</small></span></label>
     </div>
   </div>
+  <div class="card"><div class="sw" style="border:0;padding:0"><span>Làm xong thì nói một câu<small>Ví dụ “Mình đã mở bài Lạc trôi trên YouTube cho bạn rồi nhé”. Tắt thì loa làm luôn, không nói</small></span><label class="toggle"><input type="checkbox" id="voiceDone"><i></i></label></div></div>
   <div class="card" data-mode="xiaozhi">
     <h3>Xiaozhi</h3>
+    <div class="sw" style="border-top:0;padding-top:0"><span>Cho Xiaozhi điều khiển loa<small>Xiaozhi hiểu ý rồi tự mở nhạc, bật tắt thiết bị, tìm trên mạng, không cần nói đúng câu lệnh. Đổi xong thì từ lần gọi sau có tác dụng</small></span><label class="toggle"><input type="checkbox" id="xzTools"><i></i></label></div>
     <label class="f">Máy chủ (địa chỉ OTA) — chỉ đổi nếu dùng máy chủ tự dựng</label><input id="xzOtaUrl">
   </div>
   <div class="card" data-mode="openai">
@@ -1121,14 +1132,13 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
   <div class="card" id="grp-weather">
     <h3>Thời tiết &amp; giờ</h3>
     <label class="f">Nơi xem thời tiết (khi không nói tên nơi)</label>
-    <div class="row"><input id="weatherCity" placeholder="Hà Nội" autocomplete="off"><button class="btn ghost" onclick="wxTest()">Xem thử</button></div>
-    <div class="res" id="wxRes"></div>
+    <div class="row"><b id="wxCity" style="flex:1;font-size:19px">Hà Nội</b><button class="btn sm" onclick="wxPick()">Chọn tỉnh thành</button><button class="btn sm ghost" onclick="wxSheet()">Xem</button></div>
     <label class="f">Múi giờ (cho báo thức, hẹn giờ, giờ trong nhật ký)</label>
     <select id="timeZone"><option value="Asia/Ho_Chi_Minh">Việt Nam (GMT+7)</option><option value="Asia/Bangkok">Thái Lan, Lào, Campuchia (GMT+7)</option>
       <option value="Asia/Shanghai">Trung Quốc, Đài Loan (GMT+8)</option><option value="Asia/Seoul">Hàn Quốc (GMT+9)</option><option value="Asia/Tokyo">Nhật Bản (GMT+9)</option>
       <option value="Australia/Sydney">Úc – Sydney</option><option value="Europe/Berlin">Đức, Pháp, Séc… (giờ Trung Âu)</option><option value="Europe/London">Anh</option>
       <option value="America/New_York">Mỹ – bờ Đông</option><option value="America/Los_Angeles">Mỹ – bờ Tây</option></select>
-    <small class="mute" style="display:block;margin-top:8px">Nói: “thời tiết hôm nay”, “ngày mai có mưa không”, “thời tiết ở Đà Nẵng”. Dữ liệu từ Open-Meteo, miễn phí, không cần khóa.</small>
+    <small class="mute" style="display:block;margin-top:8px">Nói: “thời tiết hôm nay”, “ngày mai có mưa không”, “thứ bảy trời thế nào”, “thời tiết ở Đà Nẵng”. Muốn đổi nơi: “lưu thời tiết ở Đà Nẵng”. Dữ liệu từ Open-Meteo, miễn phí, không cần khóa.</small>
   </div>
   <div class="card" id="grp-news">
     <h3>Tin tức</h3>
@@ -1171,6 +1181,17 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
   </div>
   <div class="pg" id="p-key" data-title="Key của loa">
   <div class="card" id="grp-key"><div id="keyP"><div class="empty">Đang xem…</div></div></div>
+  </div>
+  <div class="pg" id="p-tin" data-title="Tin nhắn">
+  <div class="card"><h3><button class="btn sm ghost hidden" id="tnB" onclick="tnOpen('')" aria-label="Về danh sách">‹</button><span id="tnH" style="flex:1">Tin nhắn</span></h3>
+    <div id="tnP"></div><div id="tnL"><div class="empty">Đang xem…</div></div>
+    <form class="ask" id="tnF" onsubmit="tnSend();return false"><input id="tnX" maxlength="500" placeholder="Viết tin nhắn…" autocomplete="off"><button class="btn" id="tnGo">Gửi</button></form>
+  </div>
+  <div class="card">
+    <div class="sw" style="border-top:0;padding-top:0"><span>Nhận tin nhắn<small>Loa hỏi hộp thư 15 phút một lần, kèm mã máy. Tắt “Báo cho người phát hành” ở mục Key thì cũng ngừng hỏi</small></span><label class="toggle"><input type="checkbox" id="msgOn"><i></i></label></div>
+    <div class="sw"><span>Có tin mới thì đọc lên<small>Chỉ đọc từ 7 giờ sáng tới 10 giờ tối, lúc loa rảnh</small></span><label class="toggle"><input type="checkbox" id="msgSay"><i></i></label></div>
+    <small class="mute" style="display:block;margin-top:10px">Nói: <span class="chu hidden">“nhắn cho Tú là đã có key mới”, “nhắn cho tất cả là có bản mới”, “trả lời là mình xem ngay”. </span>“nhắn cho người phát hành: loa mở nhạc bị lỗi”, “đọc tin nhắn”. Tin nhắn lưu trong bảng tính Google của người phát hành app, đừng gửi mật khẩu hay khóa API qua đây.</small>
+  </div>
   </div>
   <div class="pg" id="p-free" data-title="Loa bản Free">
   <div class="card">
@@ -1218,10 +1239,10 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <details class="adv"><summary>Cách lấy khóa (khoảng 10 phút, miễn phí)</summary><ol class="nhvo">
       <li>Thêm hết đồ Tuya vào app <b>Smart Life</b> hoặc <b>Tuya Smart</b>. Phải có tài khoản, không dùng chế độ khách.</li>
       <li>Trên máy tính, mở <b>iot.tuya.com</b> và tạo tài khoản nhà phát triển. Chỗ hỏi loại tài khoản thì bấm bỏ qua (Skip this step).</li>
-      <li>Vào <b>Cloud</b> → <b>Create Cloud Project</b>. Ô Data Center chọn <b>Western America</b> (thường dùng cho tài khoản ở Việt Nam).</li>
+      <li>Vào <b>Cloud</b> → <b>Create Cloud Project</b>. Ô Data Center chọn <b>Singapore</b>, các ô khác điền gì cũng được.</li>
       <li>Mở dự án vừa tạo, thẻ <b>Service API</b>: phải thấy <b>IoT Core</b> và <b>Authorization</b>, thiếu thì bấm Go to Authorize để thêm.</li>
-      <li>Thẻ <b>Devices</b> → <b>Link App Account</b> → <b>Add App Account</b>, rồi dùng app Smart Life quét mã QR hiện ra (thẻ Tôi, nút quét ở góc trên).</li>
-      <li>Không thấy thiết bị nào hiện ra thì đổi Data Center của dự án rồi quét lại.</li>
+      <li>Thẻ <b>Devices</b> → <b>Link App Account</b> → <b>Add App Account</b> → <b>Tuya App Account Authorization</b>, rồi dùng app Smart Life quét mã QR hiện ra (thẻ Tôi, nút quét ở góc trên).</li>
+      <li>Báo “Data centers inconsistency” là chọn sai vùng. Gói miễn phí chỉ giữ được một vùng, nên phải sửa vùng của dự án đang có (dấu … → Edit), hoặc xóa dự án đó rồi tạo lại với <b>Western America</b>. Không cần mua gì.</li>
       <li>Thẻ <b>Overview</b>: chép <b>Access ID</b> và <b>Access Secret</b> vào hai ô dưới đây.</li></ol></details>
     <label class="f">Access ID</label><input id="dvTi" autocomplete="off" autocapitalize="off" spellcheck="false">
     <label class="f">Access Secret</label><input id="dvTs" type="password" autocomplete="off">
@@ -1229,7 +1250,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <small class="mute" style="display:block;margin-top:8px">Hai mã này chỉ dùng một lần để hỏi máy chủ Tuya, loa không lưu lại. Xóa thiết bị khỏi app rồi thêm lại thì khóa đổi, phải lấy lại. Đã có khóa sẵn thì chạm vào thiết bị để nhập tay.</small>
   </div>
   <div class="card"><details id="dvOth"><summary id="dvOT">Máy khác trong mạng</summary><div class="list" id="dvO" style="margin-top:8px"></div></details></div>
-  <div class="card info"><p style="margin:0">Loa nói chuyện thẳng với thiết bị <b>chung WiFi</b>, không cần Home Assistant. Bật tắt được: Yeelight, WiZ, LIFX, TP-Link Kasa, Tasmota, Shelly, WLED, Magic Home và Tuya / Smart Life (cần khóa). Đặt tên cho thiết bị rồi nói “bật đèn phòng khách”, “đèn bàn 30 phần trăm”, “tắt hết đèn”. Thiết bị Zigbee, Bluetooth chỉ hiện bộ trung tâm.</p></div>
+  <div class="card info"><p style="margin:0">Loa nói chuyện thẳng với thiết bị <b>chung WiFi</b>, không cần Home Assistant. Bật tắt được: Yeelight, WiZ, LIFX, TP-Link Kasa, Tasmota, Shelly, WLED, Magic Home và Tuya / Smart Life (cần khóa). Đặt tên cho thiết bị rồi nói “bật đèn phòng khách”, “đèn bàn 30 phần trăm”, “tắt hết đèn”. Nói thoáng cũng được: “bật cho tôi cái quạt đi”, có nhiều quạt thì loa hỏi lại. Hỏi trạng thái: “quạt đang bật hay tắt”, “thiết bị nào đang bật”, “kiểm tra thiết bị trong nhà”. Thiết bị Zigbee, Bluetooth chỉ hiện bộ trung tâm.</p></div>
   </div>
   <div class="pg" id="p-ha" data-title="Home Assistant">
   <div class="card" id="grp-ha">
@@ -1390,10 +1411,10 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
-'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','weatherCity','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
+'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
 'btnGrab','remindSound','remindVol','alarmBtn','alarmSnooze','alarmMax','alarmRamp','alarmLight','alarmBrief','noteTime','sleepMin','sleepVol','sleepDuck','sleepLight'];
-var BOOL={btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaYt:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+var BOOL={voiceDone:1,xzTools:1,msgOn:1,msgSay:1,btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaYt:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -1449,6 +1470,7 @@ var SETP=[
   ['p-look','M12 3s7 7.500 7 12a7 7 0 0 1-14 0c0-4.500 7-12 7-12zM9 15.500a3 3 0 0 0 3 3',function(){var k=STYS.filter(function(x){return x[0]===STY})[0];return STY&&k?k[1]:{violet:'Tím',blue:'Xanh dương',teal:'Xanh ngọc',green:'Xanh lá',orange:'Cam',pink:'Hồng'}[CFG.uiAccent]||''}],
   ['p-bg','M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01',function(){return CFG.bgImage&&CFG.bgImage!=='0'?'Ảnh của bạn':optText('bgTheme').replace(/ \(.*/,'')}]]],
  ['Hệ thống','#64748b',[
+  ['p-tin','M4 5.500h16v11H9.500L5 20v-3.500H4zM8 9.500h8M8 12.500h5',function(){return S.mail?'<i class="nb in">'+S.mail+' tin mới</i>':''}],
   ['p-key','M14.500 9.500a4.500 4.500 0 1 0-4.200 4.500L12 16h2v2h2v2h4v-3.500l-5.700-5.700a4.500 4.500 0 0 0 .2-1.300M8.500 8.500h.01',function(){return S.owner?'Loa của chủ app':S.key==='trial'?'Premium, còn '+S.keyLeft+' ngày':S.key==='off'?'Bản Free':'Premium'}],
   ['p-free','M4 7h16M4 12h10M4 17h7M17 14l2.500 2.500L23 12',function(){return S.sim?'Đang chạy thử, còn '+S.sim+' phút':''}],
   ['p-ota','M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15',function(){return SETNEW?'<i class="nb in">Có bản mới</i>':esc(S.version||'')}],
@@ -1456,7 +1478,7 @@ var SETP=[
   ['p-log','M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',function(){return S.errors?'<i class="nb in">'+S.errors+' lỗi</i>':''}]]]],SETNEW=false;
 function optText(id){var e=$(id),o=e&&e.options&&[].filter.call(e.options,function(x){return x.value===String(CFG[id])})[0];return o?o.textContent.replace(/ \(.*/,''):''}
 function setTitle(id){return $(id).getAttribute('data-title')}
-function setDraw(){if(tab!=='set')return;var h=SETP.map(function(g){return'<div class="setn">'+g[0]+'</div><div class="setg">'+g[2].filter(function(x){return(x[0]!=='p-key'||S.key)&&(x[0]!=='p-free'||S.owner)}).map(function(x){var t=x[2]();
+function setDraw(){if(tab!=='set')return;var h=SETP.map(function(g){return'<div class="setn">'+g[0]+'</div><div class="setg">'+g[2].filter(function(x){return(x[0]!=='p-key'&&x[0]!=='p-tin'||S.key)&&(x[0]!=='p-free'||S.owner)}).map(function(x){var t=x[2]();
     return'<button class="setr'+(SETCUR===x[0]?' on':'')+'" onclick="setOpen(\''+x[0]+'\')"><span class="seti" style="background:'+g[1]+'"><svg viewBox="0 0 24 24"><path d="'+x[1]+'"/></svg></span><b>'+esc(setTitle(x[0]))+'</b><small>'+(t.charAt(0)==='<'?t:esc(t))+'</small></button>'}).join('')+'</div>'}).join('');
   if(setDraw._h!==h){setDraw._h=h;$('setList').innerHTML=h}}
 function setOpen(id){var was=SETCUR;SETCUR=id;
@@ -1467,7 +1489,7 @@ function setOpen(id){var was=SETCUR;SETCUR=id;
   if(id==='p-led'&&!LC.fx.length)ledBuild();
   if(id==='p-dev'){devLoad();if(!stockLoad.done){stockLoad.done=true;stockLoad()}}
   if(id==='p-wake')api('wakelearn',{}).then(vpDraw);
-  if(id==='p-key')keyLoad('keyP');if(id==='p-free')ftLoad();if(id==='p-nha')dvLoad(1);if(id==='p-wifi')wfLoad();if(id==='p-log'){log();errs()}if(id==='p-snd'||id==='p-alarm'||id==='p-remind')sdLoad();if(id==='p-eq')eqLoad();if(id==='p-ai')clUse()}
+  if(id==='p-key')keyLoad('keyP');if(id==='p-tin'){tnDraw.o=0;tnLoad()}if(id==='p-free')ftLoad();if(id==='p-nha')dvLoad(1);if(id==='p-wifi')wfLoad();if(id==='p-log'){log();errs()}if(id==='p-snd'||id==='p-alarm'||id==='p-remind')sdLoad();if(id==='p-eq')eqLoad();if(id==='p-ai')clUse()}
 function setHide(){SETCUR=null;$('tab-set').classList.remove('open');setDraw();window.scrollTo(0,0)}
 function setClose(){if(!SETCUR)return;setHide();navDone()}
 function copyText(s,msg){
@@ -1740,7 +1762,7 @@ function keyLoad(id){api('key',{}).then(function(j){var e=$(id);if(!e||!j.ok)ret
   h+='<label class="f">Mã máy của loa này</label><div class="row"><b id="'+id+'C" style="flex:1;font-size:22px;letter-spacing:1px">'+esc(j.code||'Chờ loa có WiFi')+'</b><button class="btn sm ghost" onclick="copyText($(\''+id+'C\').textContent,\'Đã chép mã máy\')">Chép</button></div>';
   if(!j.valid&&!j.owner){h+='<small class="mute" style="display:block">Gửi mã này cho người phát hành app để lấy key'+(j.contact&&!/^https:/.test(j.contact)?': <b>'+esc(j.contact)+'</b>':'')+'. Key chỉ chạy trên đúng loa này.</small>'+(/^https:\/\//.test(j.contact)?'<a class="btn ghost" style="display:block;text-align:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener noreferrer" href="'+esc(j.contact)+'">Liên hệ lấy key</a>':'')+
     '<label class="f" for="'+id+'K">Dán key vào đây</label><textarea id="'+id+'K" rows="4" autocapitalize="characters" autocomplete="off" spellcheck="false"></textarea><button class="btn" style="width:100%;margin-top:10px" onclick="keyPut(\''+id+'\')">Mở khóa</button>'}
-  if(j.report)h+='<div class="sw" style="margin-top:14px"><span>Báo cho người phát hành<small>Mỗi ngày gửi một lần: mã máy, phiên bản, có key hay chưa, ngày hết Premium. Không gửi gì khác.</small></span><label class="toggle"><input type="checkbox" '+(CFG.keyReport==='false'?'':'checked')+' onchange="api(\'config\',{keyReport:String(this.checked)}).then(function(c){if(c.mode)CFG.keyReport=c.keyReport})"><i></i></label></div>';
+  if(j.report)h+='<div class="sw" style="margin-top:14px"><span>Báo cho người phát hành<small>Mỗi ngày gửi một lần: mã máy, phiên bản, có key hay chưa, ngày hết Premium. Còn bật thì loa cũng hỏi hộp thư tin nhắn. Không gửi gì khác.</small><small id="'+id+'R">'+keySent(j)+'</small></span><label class="toggle"><input type="checkbox" '+(CFG.keyReport==='false'?'':'checked')+' onchange="api(\'config\',{keyReport:String(this.checked)}).then(function(c){if(c.mode)CFG.keyReport=c.keyReport})"><i></i></label></div>'+(CFG.keyReport==='false'?'':'<button class="btn sm ghost" onclick="keyRep(this,\''+id+'\')">Báo ngay</button>');
   if(!j.valid&&!j.trial&&!j.owner)h+='<small class="mute" style="display:block;margin-top:12px"><b>Bản Free có:</b> trợ lý Xiaozhi, '+j.max+' bài nhạc mỗi ngày (hôm nay còn '+j.songs+'), radio VOV, 1 báo thức, giờ, thời tiết, xem lịch, Bluetooth, đèn một màu. Những gì bạn đã lưu vẫn còn, có key là dùng lại được.</small>';
   e.innerHTML=h})}
 /* ---- loa của chủ app: thử và kiểm tra bản Free ---- */
@@ -1753,6 +1775,8 @@ function ftDraw(j){if(!j||!j.list)return;S.sim=j.sim;simDraw();$('ftB').disabled
   clearTimeout(ftDraw.t);if(j.running&&pageOn('p-free'))ftDraw.t=setTimeout(function(){api('freetest',{}).then(ftDraw)},1200)}
 function simDraw(){$('simB').textContent=S.sim?'Về Premium ngay (còn '+S.sim+' phút)':'Bắt đầu chạy thử';$('simB').classList.toggle('ghost',!!S.sim)}
 function simGo(){var on=!S.sim;api('freetest',{action:on?'sim':'unsim'}).then(function(j){if(!j.list)return;ftDraw(j);toast(on?'Loa đang chạy như bản Free':'Đã về Premium');api('config',{}).then(function(c){if(c.mode)fill(c)});st()})}
+function keySent(j){return j.sentErr?'Lần báo gần nhất chưa tới: '+esc(j.sentErr):j.sent?'Đã báo lần gần nhất: '+tnTime(j.sent):'Từ lúc bật loa chưa báo, loa tự báo sau ít phút'}
+function keyRep(b,id){b.disabled=true;b.textContent='Đang báo…';api('key',{action:'report'}).then(function(j){b.disabled=false;b.textContent='Báo ngay';if(!j.used)return;toast('Người phát hành đã nhận được');var e=$(id+'R');if(e)e.textContent=keySent(j)})}
 function keyPut(id){var t=v(id+'K').trim();if(!t){toast('Dán key vào ô trước đã',true);return}api('key',{key:t}).then(function(j){if(!j.ok)return;if(id==='keyS')shClose();else keyLoad(id);toast('Đã mở khóa, loa dùng đủ tính năng');api('config',{}).then(function(c){if(c.mode)fill(c)});st()})}
 function ytCode(){shOpen('<h3 style="margin:0 0 8px">Nối YouTube bằng mã TV</h3><div id="ytC" class="empty">Đang xin mã…</div><ol class="nhvo"><li>Mở app <b>YouTube</b> trên điện thoại.</li><li>Vào <b>Cài đặt</b> → <b>Xem trên TV</b> → <b>Nhập mã</b>.</li><li>Gõ mã ở trên, bấm <b>Liên kết</b>. Từ lần sau chỉ cần bấm nút truyền là thấy loa.</li></ol><small class="mute" style="display:block">Nối kiểu này thì điện thoại nào có mã cũng điều khiển được, kể cả khi không chung WiFi. Mã chỉ dùng trong ít phút. Muốn hủy mọi liên kết: tắt rồi bật lại “Nút truyền của YouTube”.</small><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');
   api('ytcode').then(function(j){var e=$('ytC');if(!e)return;if(j.code){e.className='';e.style.cssText='font-size:30px;font-weight:700;letter-spacing:2px;text-align:center;margin:14px 0';e.textContent=j.code}else e.textContent='Chưa lấy được mã. '+(j.error||'')})}
@@ -2637,8 +2661,50 @@ function haTest(){$('haRes').className='res';$('haRes').textContent='Đang thử
   api('hatest',{text:v('haText')}).then(function(j){if(!j.ok)return;$('haRes').textContent='Giọng nói: '+j.voice+' · MQTT: '+j.mqtt+(j.answer?' · Trả lời: '+j.answer:'')})}
 
 /* ---------- thời tiết ---------- */
-function wxTest(){$('wxRes').className='res';$('wxRes').textContent='Đang xem thời tiết…';
-  api('weather',{place:v('weatherCity')}).then(function(j){$('wxRes').textContent=j.ok?j.text:''})}
+var WX={at:0},WXP=null;
+function wxIco(c,day){return c<0?'⛅':c===0?(day===0?'🌙':'☀️'):c<3?(day===0?'☁️':'⛅'):c===3?'☁️':c<50?'🌫️':c<60?'🌦️':c<70?'🌧️':c<80?'❄️':c<85?'🌧️':c<90?'🌨️':'⛈️'}
+function wxLoad(force){if(!CFG.mode||!force&&Date.now()-WX.at<9e5&&WX.city===CFG.weatherCity)return;WX.at=Date.now();WX.city=CFG.weatherCity;
+  fetch('/api/weather',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"page"}'}).then(function(r){return r.json()}).then(function(j){if(j.ok===false||!j.days)throw 0;WX.d=j;wxDraw()}).catch(function(){WX.d=null;WX.at=Date.now()-84e4;wxDraw()})}
+function wxDraw(){$('wxCity').textContent=CFG.weatherCity||'Hà Nội';var j=WX.d;if(!j||!j.now){$('wxI').textContent='⛅';$('wxT').textContent=CFG.weatherCity||'Hà Nội';$('wxN').textContent='Chưa xem được thời tiết, lát nữa loa thử lại';$('wxE').textContent='';return}
+  var d=j.days[0]||{};$('wxI').textContent=wxIco(j.now.code,j.now.day);$('wxT').textContent=j.now.t+'°';$('wxN').textContent=j.now.text+' · '+j.place;$('wxE').innerHTML=d.lo+'° – '+d.hi+'°<br>Mưa '+(d.p||0)+'%';if($('wxBox'))wxBox()}
+function wxDay(d,i){if(i===0)return'Hôm nay';if(i===1)return'Ngày mai';var t=new Date(d+'T12:00');return['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'][t.getDay()]}
+function wxSheet(){shOpen('<div id="wxBox"></div><div class="row shb"><button class="btn ghost" onclick="wxPick()">Đổi nơi</button><span style="flex:1"></span><button class="btn" onclick="shClose()">Đóng</button></div>');wxBox();wxLoad(!WX.d)}
+function wxBox(){var j=WX.d;if(!j||!j.now){$('wxBox').innerHTML='<div class="empty">Đang xem thời tiết…</div>';return}
+  $('wxBox').innerHTML='<h3 style="margin:0 0 10px">'+esc(j.place)+'</h3><div class="wxc" style="cursor:default"><i>'+wxIco(j.now.code,j.now.day)+'</i><span><b>'+j.now.t+'°</b><small>'+esc(j.now.text)+'</small></span><em>Cảm giác '+j.now.feel+'°<br>Độ ẩm '+j.now.hum+'%<br>Gió '+j.now.wind+' km/h</em></div>'+
+    '<div class="wxh">'+j.hours.map(function(h,i){return'<div>'+(i?h.h+' giờ':'Bây giờ')+'<i>'+wxIco(h.code,+h.h<6||+h.h>17?0:1)+'</i><b>'+h.t+'°</b>'+h.p+'%</div>'}).join('')+'</div><div style="margin-top:8px">'+
+    j.days.map(function(d,i){return'<div class="wxd"><span>'+wxDay(d.d,i)+'</span><i>'+wxIco(d.code,1)+'</i><small>Mưa '+(d.p||0)+'%</small><b>'+d.lo+'° – '+d.hi+'°</b></div>'}).join('')+'</div>'}
+function noDau(x){return x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')}
+function wxPick(){shOpen('<h3 style="margin:0 0 8px">Chọn nơi xem thời tiết</h3><input id="wxQ" placeholder="Gõ tên tỉnh, huyện, xã…" autocomplete="off" oninput="wxFind()"><div class="wxp" id="wxL"></div><div class="row shb"><span style="flex:1"></span><button class="btn ghost" onclick="shClose()">Đóng</button></div>');
+  if(WXP)wxFind();else api('weather',{action:'places'}).then(function(j){WXP=j.list||[];if($('wxL'))wxFind()})}
+function wxRow(x){return'<button data-n="'+esc(x.n)+'" data-g="'+esc(x.g)+'" onclick="wxSet(this.dataset.n,this.dataset.g)"><span>'+esc(x.n)+'</span><small>'+esc(x.m?(x.far?x.m:'nay thuộc '+x.m):'')+'</small></button>'}
+function wxFind(){var q=v('wxQ'),k=noDau(q),L=(WXP||[]).filter(function(x){return!k||noDau(x.n+' '+x.m).indexOf(k)>=0});$('wxL').innerHTML=L.map(wxRow).join('')||'<div class="empty">Đang tìm…</div>';clearTimeout(wxFind.t);
+  if(k.length>2)wxFind.t=setTimeout(function(){api('weather',{action:'find',q:q}).then(function(j){if(!$('wxL')||v('wxQ')!==q||!j.list)return;var M=j.list.map(function(x){x.far=1;return x});$('wxL').innerHTML=(L.map(wxRow).join('')+(M.length?'<div class="setn">Huyện, xã, nơi khác</div>'+M.map(wxRow).join(''):''))||'<div class="empty">Không thấy nơi này. Thử tên không dấu, hoặc tên huyện gần đó.</div>'})},500)}
+function wxSet(n,g){api('config',{weatherCity:n,weatherGeo:n+'|'+g}).then(function(c){if(!c.mode)return;CFG.weatherCity=c.weatherCity;CFG.weatherGeo=c.weatherGeo;shClose();toast('Đã lưu: '+n);WX.d=null;wxLoad(1);setDraw()})}
+/* ---------- có bản mới / vừa lên bản mới ---------- */
+function updBar(){var n=S.upd,w=S.newVer,skip='';try{skip=localStorage.getItem('updSkip')||''}catch(e){}var k=n?'n'+n.v+n.t.length:w&&skip!==w?'w'+w+(updBar.t||''):'';$('updBar').classList.toggle('hidden',!k);if(updBar.k===k||!k)return;updBar.k=k;
+  if(n){$('updT').textContent='Loa vừa lên bản '+n.v;$('updS').textContent=n.t||'Đã cập nhật xong.';$('updB').textContent='Đã xem';$('updB').onclick=function(){S.upd=null;updBar();api('update',{action:'seen'})};$('updL').textContent='Xem phiên bản';$('updL').onclick=function(){go('set','p-ota')};return}
+  $('updT').textContent='Có bản mới '+w;$('updS').textContent=updBar.t||'Đang xem có gì mới…';$('updB').textContent='Cập nhật ngay';$('updB').onclick=function(){go('set','p-ota');ota('install')};$('updL').textContent='Để sau';$('updL').onclick=function(){try{localStorage.setItem('updSkip',w)}catch(e){}updBar()};
+  if(updBar.f!==w){updBar.f=w;api('update',{},true).then(function(j){updBar.t=(j.notes||'Bản vá lỗi và cải tiến.')+(CFG.autoUpdate==='true'?'\nLoa cũng tự cập nhật khi rảnh.':'');updBar()})}}
+/* ---------- tin nhắn với người phát hành app ---------- */
+var TN={list:[],names:{}},TNC='';
+function mailBar(){var n=S.mail||0;$('mailBar').classList.toggle('hidden',!n);$('mailT').textContent=n+' tin nhắn mới'+(S.owner?' từ người dùng':' từ người phát hành app');if(n&&pageOn('p-tin')&&!tnLoad.b)tnLoad()}
+function tnLoad(){tnLoad.b=1;return api('mail',{}).then(function(j){tnLoad.b=0;if(!j.list)return;tnTake(j)})}
+function tnTake(j){TN=j;tnDraw();if(pageOn('p-tin')&&S.mail){S.mail=0;mailBar();api('mail',{action:'read'})}}
+function tnName(c){return c==='*'?'Tất cả các loa':TN.names[c]||c}
+function tnTime(t){var d=new Date(t),n=new Date();return(d.toDateString()===n.toDateString()?'':d.getDate()+'/'+(d.getMonth()+1)+' ')+hmTxt(d.getHours()*60+d.getMinutes())}
+function tnRow(m){var me=TN.owner?m.tu==='chu':m.tu===TN.me;return'<div class="tnm'+(me?' me':'')+'">'+esc(m.x)+'<small>'+(TN.owner&&m.den==='*'?'Gửi tất cả · ':'')+tnTime(m.l)+'</small></div>'}
+function tnDraw(){var P=TN.problem,L=TN.list,box=$('tnL'),keep=$('tnX')===document.activeElement;
+  $('tnP').innerHTML=!P?'':P==='gs'||P==='chu'?'<p style="margin:0 0 10px">'+(P==='gs'?'Cần dán lại mã trong Google Sheet để bật tin nhắn. Các bước nằm ở Bảng của chủ app.':'Mở Bảng của chủ app và nhập mật khẩu một lần để loa này nhận được tin.')+'</p><a class="btn" style="display:block;text-align:center;text-decoration:none" href="/chu">Mở Bảng của chủ app</a>':'<p class="mute" style="margin:0">'+esc(P)+'</p>';
+  if(TN.owner&&!TNC){var G={};L.forEach(function(m){var c=m.tu==='chu'?m.den:m.tu;G[c]=m});Object.keys(TN.names).forEach(function(c){if(!G[c])G[c]=null});
+    var K=Object.keys(G).sort(function(a,b){return(G[b]?G[b].l:0)-(G[a]?G[a].l:0)});box.className='';box.innerHTML='<button class="tnt" onclick="tnOpen(\'*\')"><span><b>Gửi cho tất cả các loa</b><small>Báo tin chung, ví dụ có tính năng mới</small></span></button>'+K.filter(function(c){return c!=='*'}).map(function(c){var m=G[c];return'<button class="tnt" data-c="'+esc(c)+'" onclick="tnOpen(this.dataset.c)"><span><b>'+esc(tnName(c))+'</b><small>'+(m?(m.tu==='chu'?'Bạn: ':'')+esc(m.x):'Chưa nhắn tin')+'</small></span><small>'+(m?tnTime(m.l):'')+'</small></button>'}).join('');
+    $('tnF').classList.add('hidden');$('tnH').textContent='Các loa';$('tnB').classList.add('hidden');return}
+  var V=TN.owner?L.filter(function(m){return TNC==='*'?m.den==='*':m.tu===TNC||m.den===TNC||m.den==='*'}):L;
+  $('tnH').textContent=TN.owner?tnName(TNC):'Nhắn với người phát hành app';$('tnB').classList.toggle('hidden',!TN.owner);$('tnF').classList.toggle('hidden',!!P&&P!=='');
+  var bot=box.scrollTop+box.clientHeight>=box.scrollHeight-30;box.className='tnl';box.innerHTML=V.map(tnRow).join('')||'<div class="empty">'+(TN.owner?'Chưa có tin nào.':'Cần hỗ trợ, báo lỗi hay hỏi key thì nhắn ở đây. Có trả lời, loa sẽ đọc lên cho bạn.')+'</div>';if(bot||!tnDraw.o)box.scrollTop=box.scrollHeight;tnDraw.o=1;if(keep)$('tnX').focus()}
+function tnOpen(c){TNC=c;tnDraw.o=0;tnDraw()}
+function tnSend(){var t=v('tnX'),b=$('tnGo');if(!t)return;b.disabled=true;b.textContent='Đang gửi…';api('mail',{action:'send',text:t,to:TNC||'*'}).then(function(j){b.disabled=false;b.textContent='Gửi';if(!j.list)return;$('tnX').value='';tnDraw.o=0;tnTake(j);toast('Đã gửi')})}
+(function(){var m=/^#tin=(.+)$/.exec(location.hash);if(m){TNC=decodeURIComponent(m[1]);history.replaceState(null,'','/');setTimeout(function(){go('set','p-tin')},700)}})();
+setInterval(function(){if(pageOn('p-tin'))tnLoad()},20000);
 
 /* ---------- cài đặt ---------- */
 function firstWake(){return((CFG.wakeWords||'loa ơi').split(',')[0]||'').trim()}
@@ -2671,7 +2737,7 @@ function wakeTest(){var w=v('wakeSound');api('config',{wakeSound:w}).then(functi
 function buildLed(){$('ledRows').innerHTML=LEDROWS.map(function(r){return'<label class="f">'+r[1]+'</label><div class="row"><input id="'+r[0]+
   '" list="ledList" autocomplete="off"><button class="btn ghost" onclick="ledTest(v(\''+r[0]+'\'))">Thử</button></div>'}).join('')}
 buildLed();
-function fill(j){CFG=j;sdOpts();F.forEach(function(k){if(!(k in j))return;
+function fill(j){CFG=j;wxDraw();sdOpts();F.forEach(function(k){if(!(k in j))return;
   if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}
   if(k==='claudeModel'){clFill(j[k]);return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
@@ -2806,7 +2872,7 @@ function st(){return fetch('/api/status').then(function(r){return r.json()}).the
   if(j.bt)$('btSt').textContent='Bluetooth: '+j.bt;$('ytSt').textContent=j.ytInfo||'';$('airSt').textContent=j.airInfo||'';$('dlnaSt').textContent=j.dlnaInfo||(j.dlna?'Đang bật':'Đang tắt');
   $('healthSt').textContent=j.health||'';
   $('errBadge').textContent=j.errors>99?'99+':(j.errors||'');$('errBadge').classList.toggle('hidden',!j.errors);
-  document.querySelectorAll('.chu').forEach(function(e){e.classList.toggle('hidden',!S.owner)});keyBar();labBar();$('dvSum').textContent=S.devs?S.devs+' thiết bị đang chung WiFi với loa':'Xem các thiết bị đang chung WiFi với loa';musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();styKey();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
+  document.querySelectorAll('.chu').forEach(function(e){e.classList.toggle('hidden',!S.owner)});keyBar();labBar();updBar();mailBar();if(tab==='home'&&!document.hidden)wxLoad();$('dvSum').textContent=S.devs?S.devs+' thiết bị đang chung WiFi với loa':'Xem các thiết bị đang chung WiFi với loa';musDraw();apDraw();drawState();syncChat();drawMusic();drawTimers();drawMini();styKey();slDraw();if(!$('setList').matches(':hover'))setDraw();introAuto()})
   .catch(function(){if(++failCount>1){$('conn').className='dot off';$('sub').textContent='Mất kết nối với loa — đang thử lại…'}})}
 fetch('/api/config').then(function(r){return r.json()}).then(fill);
 st();setInterval(st,1500);setInterval(function(){if(pageOn('p-log')&&$('autoLog').checked)log()},3000);

@@ -89,7 +89,11 @@ final class SleepMode {
         if (vol <= 0) mix.remove(id); else mix.put(id, vol);
         if (engine == null) { if (vol <= 0) return; engine = new Ambient.Mix(); }
         engine.set(id, vol);
-        if (vol > 0) run();
+        if (vol > 0) {
+            final Ambient.Mix m = engine;
+            Tapes.fetch(id, new Tapes.Ready() { @Override public void run(String x) { m.renew(x); } });
+            run();
+        }
     }
 
     private void remember() { if (!mix.isEmpty()) try { cfg.update(new JSONObject().put("sleepMix", Ambient.text(mix))); } catch (Exception ignored) { } }
@@ -163,6 +167,7 @@ final class SleepMode {
                 engine = null;
                 if (!again && !mode) restore();
             }
+            if (!again) Tapes.drop();
             if (again) try { Thread.sleep(500); synchronized (this) { for (Map.Entry<String, Integer> e : new LinkedHashMap<>(mix).entrySet()) put(e.getKey(), e.getValue()); } } catch (InterruptedException ignored) { }
         }
     }

@@ -10,3 +10,11 @@ Tiếng nhạc cụ: FluidR3 GM của Frank Wen (giấy phép MIT). Bản nhạc
     python3 xuat.py wav v1 ../../src/vn/r1/troly/Bgm.java         # MP3 + bảng mã kiểm tra trong app
 
 Đẩy thư mục `v1/` lên nhánh `nhac`. **Đổi nhạc thì dùng thư mục mới (`v2/`) và sửa `Bgm.BASE`**: loa bản cũ vẫn cần file cũ khớp mã kiểm tra.
+
+## Bản thu thiên nhiên (`tn1/`)
+
+`thu.py` trộn các bản thu CC0 theo công thức trong `nguon.py` thành file `.xad` cho `Tapes.java`; tác giả từng bản gốc ghi ở `tn1/README.md` trên nhánh `nhac`.
+
+    python3 thu.py <thư mục file gốc> tn1 ../../src/vn/r1/troly/Tapes.java
+
+Đổi tiếng thì dùng thư mục mới (`tn2/`) và sửa `Tapes.BASE`.

@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Âm thanh thư giãn tự tổng hợp ngay trên loa (mưa, sấm, gió, bếp củi, sóng biển…): không cần file, không cần mạng, không lặp vòng.
+ * Âm thanh thư giãn. Tiếng thiên nhiên dùng bản thu thật (Tapes) khi đã tải về; còn lại, và lúc chưa có mạng, thì tự tổng hợp ngay trên loa.
  * Thuần tính toán, kiểm thử được trên máy tính. Mỗi loại là một nguồn mono 32 kHz; Mix trộn các nguồn theo âm lượng riêng.
  */
 final class Ambient {
@@ -126,6 +126,9 @@ final class Ambient {
     static float sin(float x) { x -= (float) Math.floor(x); float q = x * 4096; int i = (int) q; return SIN[i] + (SIN[i + 1] - SIN[i]) * (q - i); }
 
     // ------------------------------------------------------------------ các nguồn
+    /** Nguồn tiếng: bản thu thật nếu đã có trên loa, không thì tự tổng hợp. */
+    static Src source(String id) { byte[] b = Tapes.get(id); return b == null ? make(id) : new Tapes.Tape(b, true); }
+
     static Src make(String id) {
         switch (id) {
             case "white": return new Src() { final Lp l = new Lp(9000); float next() { return l.f(rnd()) * .26f; } };
@@ -356,8 +359,14 @@ final class Ambient {
         /** 0 = tắt dần rồi bỏ nguồn. */
         synchronized void set(String id, int vol) {
             float[] g = gain.get(id);
-            if (g == null) { if (vol <= 0) return; src.put(id, make(id)); gain.put(id, g = new float[]{0, 0}); }
+            if (g == null) { if (vol <= 0) return; src.put(id, source(id)); gain.put(id, g = new float[]{0, 0}); }
             g[1] = (float) Math.pow(vol / 100.0, 1.5) * 1.5f;
+        }
+
+        /** Bản thu vừa tải xong: chuyển êm sang. */
+        void renew(String id) {
+            byte[] b = Tapes.get(id);
+            synchronized (this) { Src s = src.get(id); if (b != null && s != null && !(s instanceof Tapes.Tape) && !(s instanceof Tapes.Swap)) src.put(id, new Tapes.Swap(s, new Tapes.Tape(b, false))); }
         }
 
         synchronized boolean empty() { return src.isEmpty(); }

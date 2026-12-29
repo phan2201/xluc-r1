@@ -495,7 +495,7 @@ final class Control {
 
     // ------------------------------------------------------------------ câu nói
 
-    static final class Ask { List<Devices.Dev> to = new ArrayList<>(); Cmd cmd = new Cmd(); String what = ""; }
+    static final class Ask { List<Devices.Dev> to = new ArrayList<>(); Cmd cmd = new Cmd(); String what = ""; String ask = ""; }      // ask khác rỗng = có nhiều thiết bị khớp, phải hỏi lại
 
     private static final Pattern HEAD = Pattern.compile("^(?:(?:loa ơi|ơi loa|này|ê|alo|ok|hãy|làm ơn|bạn|nhờ|giúp tôi|giúp mình|cho tôi|cho mình|giúp) )*(bật|mở|tắt|chỉnh|đặt|để|cho|tăng|giảm|đổi|chuyển|làm)(?: |$)");
     private static final String FILL = "(?: (?:cái|của|sang|thành|qua|màu|ánh sáng|độ sáng|sáng|lên|xuống|còn|mức|ở|trong|đi|nhé|nha|với|giúp|giùm|hộ|tôi|mình|em|anh|một|chút|tí|ngay|cho|bớt|thêm|lại|chế độ))";
@@ -508,8 +508,127 @@ final class Control {
     private static String hit = "";
     private static String cut(String p, String w) { return (" " + p + " ").replaceFirst(" " + Pattern.quote(w) + " ", "  ").replaceAll("\\s+", " "); }
 
-    /** Câu nói → thiết bị và lệnh; null nếu câu không nhắm tới thiết bị nào loa điều khiển được. */
+    /** Câu nói → thiết bị và lệnh; null nếu câu không nhắm tới thiết bị nào loa điều khiển được. Nói đúng tên thì theo parseStrict, nói thoáng thì loose. */
     static synchronized Ask parse(String text, List<Devices.Dev> all) {
+        Ask a = parseStrict(text, all);
+        return a != null ? a : loose(text, all);
+    }
+
+    // ---- nói thoáng: "bật cho tôi cái quạt đi", "nóng quá mở quạt lên giùm", "tắt giúp mình cái đèn bàn với"
+    private static final Pattern VERB = Pattern.compile(" (bật|mở|khởi động|kích hoạt|chạy|tắt|ngắt|dừng) ");
+    private static final String CHAT = " (?:cái|cây|chiếc|con|bộ|của|ở|trong|ngoài|trên|dưới|phòng|nhà|giùm|dùm|giúp|hộ|cho|tôi|mình|em|anh|chị|tớ|con|bé|ông|bà|mẹ|bố|ba|má|với|đi|nhé|nha|nào|ạ|luôn|ngay|lên|xuống|lại|cái|một|chút|tí|coi|xem|nghe|được|không|là|thì|và|dậy|liền|bây|giờ|hết|thiết|bị|loa|ơi|này|kia|đó|vậy)(?= )";
+    /** Chữ khác nhau nhưng cùng một món. */
+    private static final String[][] SAME = {{"máy lạnh", "điều hòa", "điều hoà", "máy điều hòa"}, {"bóng đèn", "đèn", "bóng"}, {"ti vi", "tivi", "tv"}, {"ổ cắm", "ổ điện", "công tắc"}, {"quạt", "quạt máy", "quạt điện"}, {"bình nóng lạnh", "nóng lạnh", "máy nước nóng"}, {"máy bơm", "bơm nước", "bơm"}, {"nồi cơm", "nồi cơm điện"}};
+
+    static Ask loose(String text, List<Devices.Dev> all) {
+        String n = " " + Commands.digits(Commands.norm(text)) + " ";
+        if (all.isEmpty() || n.split(" ").length > 22) return null;
+        if (n.matches(".* (?:nhạc|bài|bài hát|radio|đài|video|tiếng|âm thanh|âm lượng|báo thức|hẹn giờ|nhắc|nếu|khi|lúc|sau|trước|đừng|chưa|phút|tiếng nữa|bluetooth|wifi|chế độ|màu|youtube) .*")) return null;
+        if (n.matches(".* (?:gì|sao|nào|à|hả|hay|chưa) $")) return null;
+        Matcher m = VERB.matcher(n);
+        int at = -1, end = 0; String verb = "";
+        while (m.find(at < 0 ? 0 : m.end() - 1)) { at = m.start(); end = m.end() - 1; verb = m.group(1); }     // "trời nóng quá mở quạt lên": lấy động từ cuối
+        if (at < 0) return null;
+        String before = n.substring(0, at + 1).trim(), obj = n.substring(end);
+        if (!before.isEmpty() && before.split(" ").length > 9) return null;
+        List<Devices.Dev> hit = match(obj, all);
+        if (hit.isEmpty()) return null;
+        Ask a = new Ask();
+        a.to.addAll(hit);
+        a.cmd.on = !verb.matches("tắt|ngắt|dừng");
+        a.what = hit.size() == 1 ? low(hit.get(0).title()) : "";
+        if (hit.size() > 1) a.ask = "Nhà mình có " + hit.size() + " cái: " + titles(hit) + ". Bạn muốn " + (a.cmd.on ? "bật" : "tắt") + " cái nào?";
+        return a;
+    }
+
+    /** Thiết bị khớp với phần nói về đồ vật: mọi chữ có nghĩa đều phải nằm trong tên (không dấu cũng được, chữ cùng nghĩa cũng được). */
+    static List<Devices.Dev> match(String obj, List<Devices.Dev> all) {
+        String o = " " + obj.trim() + " ";
+        for (String b = ""; !b.equals(o); ) { b = o; o = o.replaceFirst(CHAT, ""); }
+        List<Devices.Dev> out = new ArrayList<>();
+        o = o.trim();
+        if (o.isEmpty() || o.matches("đèn|bóng đèn|đèn loa")) return out;           // "đèn" trống không là đèn của loa
+        int best = 0;
+        for (Devices.Dev d : all) {
+            String t = " " + Commands.digits(Commands.norm((d.label.isEmpty() ? d.get("name") : d.label))) + " " + (d.get("kind").equals("light") ? "đèn " : d.get("kind").equals("plug") ? "ổ cắm " : d.get("kind").equals("climate") ? (d.get("cat").matches("fs|fskg") ? "quạt " : d.get("cat").equals("kt") ? "điều hòa " : "") : "");
+            String r = o, u = t;
+            for (String[] g : SAME) for (int i = 1; i < g.length; i++) { r = swap(r, g[i], g[0]); u = swap(u, g[i], g[0]); }
+            int k = 0;
+            if ((" " + r + " ").equals(u) || u.contains(" " + r + " ")) k = 3;
+            else if (every(r, u)) k = 2;
+            else if (every(Commands.plain(r), " " + Commands.plain(u) + " ") && Commands.plain(r).length() > 3) k = 1;
+            if (k == 0) continue;
+            if (k > best) { best = k; out.clear(); }
+            if (k == best) out.add(d);
+        }
+        return out;
+    }
+    private static String swap(String s, String a, String b) { return (" " + s + " ").replace(" " + a + " ", " " + b + " ").trim(); }
+    private static boolean every(String want, String have) { have = " " + have.trim() + " "; for (String w : want.trim().split(" ")) if (!have.contains(" " + w + " ")) return false; return true; }
+    static String titles(List<Devices.Dev> l) { StringBuilder b = new StringBuilder(); for (int i = 0; i < l.size(); i++) b.append(i == 0 ? "" : i == l.size() - 1 ? " và " : ", ").append(low(l.get(i).title())); return b.toString(); }
+
+    /** Trả lời câu "Bạn muốn bật cái nào?": tên, "cái thứ hai", "cả hai", "tất cả"; null nếu không phải câu trả lời. */
+    static List<Devices.Dev> choose(String text, List<Devices.Dev> of) {
+        String n = " " + Commands.digits(Commands.norm(text)) + " ";
+        if (n.split(" ").length > 10) return null;
+        if (n.matches(".* (?:tất cả|cả hai|cả 2|cả ba|cả 3|hết|toàn bộ|cả) .*")) return of;
+        Matcher m = Pattern.compile(" (?:thứ|số|cái) (nhất|hai|nhì|ba|tư|\\d) ").matcher(n);
+        if (m.find()) {
+            String g = m.group(1);
+            int i = g.matches("\\d") ? Integer.parseInt(g) : g.equals("nhất") ? 1 : g.matches("hai|nhì") ? 2 : g.equals("ba") ? 3 : 4;
+            return i >= 1 && i <= of.size() ? of.subList(i - 1, i) : null;
+        }
+        List<Devices.Dev> l = match(n.replaceAll(" (?:bật|mở|tắt)(?= )", ""), of);
+        return l.isEmpty() || l.size() == of.size() ? null : l;
+    }
+
+    // ---- hỏi trạng thái: "quạt đang bật hay tắt", "tắt đèn phòng khách chưa", "thiết bị nào đang bật", "kiểm tra thiết bị trong nhà"
+    static final class Query { List<Devices.Dev> of = new ArrayList<>(); boolean all; Boolean only; }
+    private static final Pattern Q_ALL = Pattern.compile("^(?:(?:hãy|loa ơi|bạn|giúp tôi|giúp mình|cho tôi|cho mình|cho) )*(?:(?:kiểm tra|xem|coi|đọc|báo|liệt kê|cho biết|check)(?: (?:lại|giúp|thử|xem|coi|tôi|mình|biết))* )?(?:tình trạng |trạng thái )?(?:các |những |tất cả |mọi |toàn bộ )*(?:thiết bị|đồ điện|đồ)(?: (?:các|thông minh|điện|trong nhà|ở nhà|nhà mình|nhà))*"
+            + "(?: (?:thế nào|ra sao|sao rồi|đang bật hay tắt|bật hay tắt|đi|nhé|nha|giúp tôi|giúp mình|xem|hiện tại|bây giờ))*$");
+    private static final Pattern Q_WHICH = Pattern.compile("(?:^| )(?:(?:thiết bị|cái|đồ|món|đèn|những gì|gì|đồ điện)(?: gì| nào)?(?: trong nhà)?(?: (?:còn|vẫn|đang|còn đang|vẫn đang|chưa))* (bật|mở|sáng|chạy|tắt)(?: (?:không|vậy|thế|nhỉ|những gì|gì|cái gì))*$|(?:đang|còn) (bật|mở|tắt) (?:những |các )?(?:gì|cái gì|thiết bị nào|đồ gì|cái nào)(?: .*)?$)");
+    private static final Pattern Q_ONE = Pattern.compile("^(.+?)(?: (?:đã|đang|có|còn|có đang|vẫn|còn đang))* (?:(?:bật|mở|sáng|chạy|hoạt động)(?: hay(?: là)?(?: đang)? tắt| rồi hay chưa| chưa| không| rồi à| rồi hả)|tắt(?: hay(?: là)?(?: đang)? (?:bật|mở)| rồi hay chưa| chưa| không| rồi à| rồi hả)|(?:thế nào|ra sao|sao rồi))(?: (?:rồi|vậy|thế|nhỉ|ạ))*$");
+    private static final Pattern Q_DONE = Pattern.compile("^(?:(?:bạn|loa|đã|có) )*(?:bật|mở|tắt)(?: hết)? (.+?)(?: rồi)? chưa(?: (?:vậy|thế|nhỉ|ạ))*$");
+
+    static Query query(String text, List<Devices.Dev> all) {
+        String n = Commands.digits(Commands.norm(text)).replaceFirst("^(?:(?:loa ơi|ơi loa|này|ê|alo|ok) )+", "");
+        if (n.isEmpty() || n.split(" ").length > 18) return null;
+        Query q = new Query();
+        if (Q_ALL.matcher(n).matches() && n.matches("(?:.* )?(?:kiểm tra|xem|coi|đọc|báo|liệt kê|cho biết|check|tình trạng|trạng thái|thế nào|ra sao|sao rồi|bật hay tắt).*")) { q.all = true; q.of.addAll(all); return q; }
+        if (n.contains("nhạc") || n.contains("bài hát") || n.contains("bluetooth") || n.contains("báo thức")) return null;
+        Matcher m = Q_WHICH.matcher(n);
+        if (m.find() && n.matches("(?:.* )?(?:nào|gì|không|những).*")) {
+            boolean light = n.contains("đèn");
+            for (Devices.Dev d : all) if (!light || d.get("kind").equals("light")) q.of.add(d);
+            q.all = true; q.only = !"tắt".equals(m.group(1) != null ? m.group(1) : m.group(2));
+            return q.of.isEmpty() && light ? null : q;
+        }
+        String o = n.replaceFirst("^(?:(?:kiểm tra|xem|coi|cho tôi biết|cho mình biết|cho biết|check|hỏi)(?: (?:giúp|thử|lại|xem|coi|tôi|mình|giùm))* )", "");
+        m = Q_DONE.matcher(o);
+        if (!m.matches()) { m = Q_ONE.matcher(o); if (!m.matches()) return null; }
+        String obj = m.group(1).replaceAll("(?:^| )(?:đang|đã|có|còn|vẫn)(?= |$)", " ").trim();
+        if (obj.matches("(?:hết |tất cả |các )*(?:đèn|bóng đèn)")) { for (Devices.Dev d : all) if (d.get("kind").equals("light")) q.of.add(d); q.all = true; q.only = true; return q.of.isEmpty() ? null : q; }
+        q.of.addAll(match(obj, all));
+        return q.of.isEmpty() ? null : q;
+    }
+
+    /** Đọc trạng thái (đã hỏi lại xong). */
+    static String tell(Query q) {
+        List<Devices.Dev> on = new ArrayList<>(), off = new ArrayList<>(), no = new ArrayList<>();
+        for (Devices.Dev d : q.of) { St x = d.st; if (!d.err.isEmpty() || x == null || x.on == null) no.add(d); else (x.on ? on : off).add(d); }
+        if (!q.all) {
+            StringBuilder b = new StringBuilder();
+            for (Devices.Dev d : q.of) b.append(cap(low(d.title()))).append(no.contains(d) ? " không trả lời, có thể đang mất điện hoặc mất mạng" : " đang " + d.st.text().replaceFirst("bật (\\d+)%", "bật, sáng $1 phần trăm").replaceFirst("bật (\\d+)/(\\d+)", "bật $1 trên $2 nút")).append(". ");
+            return b.toString().trim();
+        }
+        if (q.of.isEmpty()) return "Loa chưa điều khiển được thiết bị nào trong nhà. Bạn mở trang của loa, vào Cài đặt, Thiết bị trong nhà để thêm nhé.";
+        String lost = no.isEmpty() ? "" : no.size() + " cái không trả lời: " + titles(no) + ".";
+        if (q.only != null) { List<Devices.Dev> l = q.only ? on : off; return (l.isEmpty() ? q.only ? "Không có cái nào đang bật." : "Không có cái nào đang tắt." : "Đang " + (q.only ? "bật " : "tắt ") + l.size() + " cái: " + titles(l) + ".") + (lost.isEmpty() ? "" : " " + lost); }
+        return ("Trong nhà có " + q.of.size() + " thiết bị. " + (on.isEmpty() ? "" : "Đang bật: " + titles(on) + ". ") + (off.isEmpty() ? "" : "Đang tắt: " + titles(off) + ". ") + lost).trim();
+    }
+
+    /** Câu nói đúng tên thiết bị. */
+    static synchronized Ask parseStrict(String text, List<Devices.Dev> all) {
         String n = Commands.digits(Commands.norm(text));
         Matcher m = HEAD.matcher(n);
         if (all.isEmpty() || n.split(" ").length > 18 || !m.find()) return null;
@@ -586,7 +705,7 @@ final class Control {
         String who = a.to.size() > 1 ? ok + " " + (a.to.get(0).get("kind").equals("light") ? "đèn" : "thiết bị") : a.what, r;
         if (c.rgb >= 0 || c.temp > 0) r = "Đã đổi màu " + who + (c.bright > 0 ? ", sáng " + c.bright + " phần trăm" : "");
         else if (c.bright > 0) r = cap(who) + " sáng " + c.bright + " phần trăm";
-        else r = (Boolean.FALSE.equals(c.on) ? "Đã tắt " : "Đã bật ") + who;
+        else r = (Boolean.FALSE.equals(c.on) ? "Mình đã tắt " : "Mình đã bật ") + who + " rồi nhé";
         return r + (ok < a.to.size() ? ", còn " + (a.to.size() - ok) + " cái không trả lời." : ".");
     }
     static String cap(String s) { return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(new Locale("vi")) + s.substring(1); }

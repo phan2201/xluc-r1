@@ -199,7 +199,7 @@ public final class OpenAiChat {
                     try { q = new JSONObject(fn.optString("arguments", "{}")).optString("query", ""); } catch (Exception ignored) { }
                     if (q.isEmpty()) q = text;
                     L.i("Tìm trên mạng: " + q);
-                    String res = WebSearch.asText(WebSearch.search(q, 5));
+                    String res = WebSearch.asText(WebSearch.searchAny(q, 5));
                     msgs.put(new JSONObject().put("role", "tool").put("tool_call_id", c.optString("id")).put("content", res));
                 }
                 continue;

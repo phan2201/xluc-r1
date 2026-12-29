@@ -171,6 +171,21 @@ final class Updater {
         }
     }
 
+    /** Tên bản mới đang chờ cài ("" = không có), để trang điều khiển báo cho người dùng. */
+    String newer() { Info i = latest; return i != null && i.versionCode > currentCode() ? i.versionName : ""; }
+    /** Loa vừa lên bản mới: {v, t} = tên bản và có gì mới, tới khi người dùng bấm đã xem; null = không có. */
+    JSONObject news() {
+        String v = sp.getString("newsV", "");
+        if (v.isEmpty() || !v.equals(currentName())) return null;
+        String t = sp.getString("newsT", "");
+        Info i = latest;
+        if (t.isEmpty() && i != null && i.versionCode == currentCode()) t = i.notes;
+        try { return new JSONObject().put("v", v).put("t", t); } catch (Exception e) { return null; }
+    }
+    void newsSeen() { sp.edit().remove("newsV").remove("newsT").apply(); }
+    /** Nói về mỗi bản mới đúng một lần. */
+    boolean tellOnce(int code) { if (sp.getInt("told", 0) >= code) return false; sp.edit().putInt("told", code).commit(); return true; }
+
     boolean hasNewer() { Info i = latest; return i != null && i.versionCode > currentCode(); }
 
     /** Tải, kiểm tra và cài bản mới nhất. Cài thành công thì app bị Android tắt và mở lại ở bản mới. */
@@ -182,6 +197,7 @@ final class Updater {
             if (i.versionCode <= currentCode()) throw new Exception("Đang dùng bản mới nhất (" + currentName() + ")");
             File f = download(i);
             verify(f, i);
+            sp.edit().putString("expectNotes", i.notes).commit();
             apply(f, i.versionCode, i.versionName);
         } catch (Exception e) {
             status = "lỗi cập nhật: " + e.getMessage();
@@ -260,6 +276,7 @@ final class Updater {
         if (currentCode() >= want) {
             status = "đã cập nhật lên bản " + currentName();
             L.i("Đã tự cập nhật lên bản " + currentName());
+            sp.edit().putString("newsV", currentName()).putString("newsT", sp.getString("expectNotes", "")).remove("expectNotes").commit();
             sp.edit().putInt("probeCode", currentCode()).putLong("probeAt", System.currentTimeMillis()).putInt("probeStarts", 0).commit();
         }
         else { status = "lần cập nhật trước (bản " + name + ") không thành công"; L.i("Lần tự cập nhật lên bản " + name + " không thành công"); }

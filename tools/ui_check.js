@@ -31,6 +31,10 @@ try {
       if (r[0] !== k || (k && r[1] < 5) || r[2] > 390 || r[3]) fail('kiểu ' + k + ' hiện sai: ' + r);
     }
     console.log(kieu.length + ' kiểu giao diện');
+    for (const [n, f] of [['thời tiết', () => { go('home'); wxSheet() }], ['chọn tỉnh', () => { wxPick() }], ['tìm tỉnh', () => { $('wxQ').value = 'binh'; wxFind() }], ['lưu tỉnh', () => document.querySelector('#wxL button').click()],
+      ['tin nhắn', () => go('set', 'p-tin')], ['gửi tin', () => { $('tnX').value = 'thử'; tnSend() }], ['báo ngay', () => go('set', 'p-key')], ['đã xem bản mới', () => { go('home'); $('updB').click() }]]) await run(n, f);
+    const tx = await p.evaluate(() => [CFG.weatherCity, $('wxN').textContent, TN.list.length, $('updBar').classList.contains('hidden')]); await p.waitForTimeout(300);
+    if (tx[0] !== 'Bình Dương' || !/·/.test(tx[1]) || tx[2] < 4 || !tx[3]) fail('thời tiết / tin nhắn / bản mới hiện sai: ' + tx);
     await run('lịch', () => go('cal')); await p.waitForTimeout(500);
     const cal = await p.evaluate(() => [document.querySelectorAll('#calG .cd').length, document.getElementById('dayT').textContent.length]);
     if (cal[0] < 28 || !cal[1]) fail('lịch không hiện ngày nào: ' + cal);

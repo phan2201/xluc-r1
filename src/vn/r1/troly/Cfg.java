@@ -83,6 +83,11 @@ public final class Cfg {
         {"playRepeat", "0"},            // lặp lại: 0 tắt, 1 cả danh sách, 2 một bài
         {"playSpeed", "1"},             // tốc độ phát 0.5 – 2 (cần ExoPlayer)
         {"weatherCity", "Hà Nội"},      // nơi xem thời tiết khi không nói tên nơi
+        {"weatherGeo", ""},             // tọa độ nơi đã chọn trên trang: "tên|vĩ độ|kinh độ" (chỉ dùng khi tên khớp weatherCity)
+        {"voiceDone", "true"},          // làm xong việc thì nói một câu ("mình đã mở bài… cho bạn rồi nhé")
+        {"xzTools", "true"},            // cho trợ lý Xiaozhi tự gọi việc trên loa: mở nhạc, thiết bị trong nhà, tìm trên mạng (Tools)
+        {"msgOn", "true"},              // hỏi hộp thư của người phát hành app (Inbox)
+        {"msgSay", "true"},             // có tin nhắn thì đọc lên
         {"timeZone", "Asia/Ho_Chi_Minh"},   // múi giờ cho hẹn giờ / báo thức (loa R1 có thể để giờ Trung Quốc)
         {"endSound", "chime"},          // âm báo hết hội thoại: random | chime | beep | wake | off | lib | mã trong Tones
         {"eqOn", "false"},              // bộ chỉnh âm

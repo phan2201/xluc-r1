@@ -16,11 +16,22 @@ final class Report {
     static JSONObject body(String code, String version, String state, long end) throws Exception { return new JSONObject().put("c", code).put("v", version).put("k", state).put("e", end); }
 
     private long next = Net.up() + FIRST;
+    volatile long sent = 0;                                            // lần báo được gần nhất (giờ của loa)
+    volatile String problem = "";
+    /** Bản của thong-ke.gs đang chạy ở nơi nhận: −1 = chưa biết. Từ bản 3 có tin nhắn. */
+    static volatile int ban = -1;
+    /** Báo ngay (người dùng bấm); ném lỗi nếu không tới nơi. */
+    void now(String code, String version, String state, long end) throws Exception {
+        if (url().isEmpty() || code.isEmpty()) throw new Exception("App này chưa có nơi nhận");
+        try { send(code, version, state, end); sent = System.currentTimeMillis(); problem = ""; next = Net.up() + EVERY; }
+        catch (Exception e) { problem = why(e); throw new Exception(problem); }
+    }
+    static String why(Exception e) { String m = String.valueOf(e.getMessage()); return m.contains("bảng tính") || m.startsWith("máy chủ") ? m : "loa chưa ra được Internet"; }
     /** Gọi mỗi phút. */
     void tick(final boolean allowed, final String code, final String version, final String state, final long end) {
         if (url().isEmpty() || !allowed || code.isEmpty() || Net.up() < next || !Net.online()) return;
         next = Net.up() + RETRY;
-        new Thread(new Runnable() { @Override public void run() { try { send(code, version, state, end); next = Net.up() + EVERY; } catch (Exception e) { L.i("Báo đang dùng app: " + e.getMessage()); } } }, "report").start();
+        new Thread(new Runnable() { @Override public void run() { try { now(code, version, state, end); L.i("Đã báo người phát hành loa đang dùng app"); } catch (Exception e) { L.i("Báo đang dùng app: " + e.getMessage()); } } }, "report").start();
     }
     static void send(String code, String version, String state, long end) throws Exception {
         HttpURLConnection c = Net.open(url(), "POST");
@@ -53,7 +64,9 @@ final class Report {
         Net.Resp r = Net.send(c, null, 15000, 30000);
         String t = r.text().trim();
         if (r.code != 200 || !t.startsWith("{")) return null;
-        org.json.JSONArray a = new JSONObject(t).optJSONArray("khoa");
+        JSONObject j = new JSONObject(t);
+        ban = j.optInt("ban", 0);
+        org.json.JSONArray a = j.optJSONArray("khoa");
         if (a == null) return null;
         String me = Activation.tag(code);
         for (int i = 0; i < a.length(); i++) if (me.equals(a.optString(i))) return true;
