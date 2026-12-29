@@ -311,6 +311,7 @@ public final class WebServer {
             OutputStream out = s.getOutputStream();
             if (method.equals("OPTIONS")) { write(out, 204, "text/plain", new byte[0]); }
             else if (path.equals("/") || path.equals("/index.html")) {
+                svc.updater.peek();
                 write(out, 200, "text/html; charset=utf-8", Ui.HTML.getBytes("UTF-8"));
             } else if (path.equals("/chu") && svc.key.owner()) {   // bảng của chủ app: tạo key, xem các loa đang dùng
                 write(out, 200, "text/html; charset=utf-8", Ui.KEYTOOL.replace("/*XLUC*/", "window.XLUC=" + new JSONObject().put("pub", Activation.PUB).put("url", Report.url()).put("gs", Ui.GS).put("hop", new JSONObject().put("c", svc.key.code()).put("t", svc.inbox.token())) + ";").getBytes("UTF-8"));
@@ -534,7 +535,10 @@ public final class WebServer {
                 String u = in.optString("url").trim();
                 if (u.isEmpty()) u = svc.cfg.s("radioUrl");
                 if (u.isEmpty()) throw new Exception("Hãy nhập tên bài hát hoặc dán link vào ô trước khi bấm Phát");
-                return ok().put("title", svc.player.playInput(u));
+                boolean idle = svc.quietNow();
+                String title = svc.player.playInput(u);
+                if (idle) svc.greet(u.startsWith("radio:"));
+                return ok().put("title", title);
             }
             case "bgm":                                            // nhạc nền trên loa
                 if ("stop".equals(in.optString("action"))) { svc.bgm.stop(); return ok().put("bgm", ""); }
@@ -563,7 +567,9 @@ public final class WebServer {
                 java.util.List<Music.Item> list = new java.util.ArrayList<>();
                 for (int i = 0; i < a.length(); i++) list.add(Music.Item.from(a.getJSONObject(i)));
                 if (in.optBoolean("add")) return ok().put("position", svc.player.enqueue(list.get(0)));
+                boolean idle = svc.quietNow();
                 svc.player.playList(list, in.optInt("index", 0));
+                if (idle) svc.greet(false);
                 return ok().put("title", list.get(Math.max(0, Math.min(in.optInt("index", 0), list.size() - 1))).title);
             }
             case "queue": {
@@ -676,7 +682,7 @@ public final class WebServer {
                     svc.bgm.stop();
                     java.util.Map<String, Integer> m = Ambient.mix(in.optString("mix"));
                     int min = in.has("min") ? in.optInt("min") : -1;
-                    if (act.equals("start")) svc.sleep.start(m, min); else { if (m.isEmpty()) throw new Exception("Chưa chọn âm thanh nào"); svc.sleep.play(m, min); }
+                    if (act.equals("start")) { svc.sleep.start(m, min); if (svc.cfg.b("voiceDone")) svc.sayAsync(svc.goodNight()); } else { if (m.isEmpty()) throw new Exception("Chưa chọn âm thanh nào"); svc.sleep.play(m, min); }
                 } else if (act.equals("set")) svc.sleep.set(in.optString("id"), in.optInt("vol"));
                 else if (act.equals("timer")) svc.sleep.timer(in.optInt("min"));
                 else if (act.equals("stop")) svc.sleep.stop(2);
@@ -804,7 +810,9 @@ public final class WebServer {
                     case "play": {
                         java.util.List<Music.Item> l = svc.playlists.get(plName);
                         if (l == null) throw new Exception("Không có danh sách này");
+                        boolean idle = svc.quietNow();
                         svc.player.playList(l, in.optInt("index", 0));
+                        if (idle) svc.greet(false);
                         break;
                     }
                     case "delete": svc.playlists.remove(plName); break;
@@ -885,7 +893,9 @@ public final class WebServer {
                 } else if (act.equals("play")) {
                     java.util.List<Music.Item> l = svc.favs.list();
                     if (l.isEmpty()) throw new Exception("Danh sách yêu thích còn trống");
+                    boolean idle = svc.quietNow();
                     svc.player.playList(l, in.optInt("index", 0));
+                    if (idle) svc.greet(false);
                 }
                 return ok().put("items", svc.favs.json()).put("fav", svc.favs.has(svc.player.current()));
             }

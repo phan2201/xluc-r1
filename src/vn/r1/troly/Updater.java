@@ -182,6 +182,17 @@ final class Updater {
         if (t.isEmpty() && i != null && i.versionCode == currentCode()) t = i.notes;
         try { return new JSONObject().put("v", v).put("t", t); } catch (Exception e) { return null; }
     }
+    /** Vừa lên bản mới, chưa nói cho người trong nhà biết. */
+    boolean newsUntold() { return !sp.getString("newsV", "").isEmpty() && sp.getString("newsV", "").equals(currentName()) && !currentName().equals(sp.getString("newsSaid", "")); }
+    void newsTold() { sp.edit().putString("newsSaid", currentName()).commit(); }
+    private volatile long peeked = 0;
+    /** Mở trang điều khiển: đã lâu chưa hỏi thì hỏi lại xem có bản mới không (chạy nền, 30 phút một lần). */
+    void peek() {
+        long now = Net.up();
+        if (working || !Net.online() || "off".equals(System.getProperty("r1.peek")) || peeked != 0 && now - peeked < 30 * 60000L) return;
+        peeked = now;
+        new Thread(new Runnable() { @Override public void run() { try { check(); } catch (Throwable e) { L.i("Xem bản mới: " + e.getMessage()); } } }, "ota-peek").start();
+    }
     void newsSeen() { sp.edit().remove("newsV").remove("newsT").apply(); }
     /** Nói về mỗi bản mới đúng một lần. */
     boolean tellOnce(int code) { if (sp.getInt("told", 0) >= code) return false; sp.edit().putInt("told", code).commit(); return true; }

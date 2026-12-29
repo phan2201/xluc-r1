@@ -11,6 +11,14 @@ final class Done {
     private static final String[] CALM = {"Chúc bạn thư giãn thật thoải mái!", "Bạn nghỉ ngơi nhé!", "Chúc bạn có giây phút bình yên!"};
     static synchronized String wish(String kind) { String[] w = kind.equals("radio") ? RADIO : kind.equals("calm") ? CALM : MUSIC; return w[(turn++ & 0x7fffffff) % w.length]; }
 
+    /** Đang trong giờ ngủ: thay câu chúc bằng giờ tự tắt + chúc ngủ ngon. left = ", tự tắt sau 1 tiếng" hoặc "". */
+    static String night(String m, String left) {
+        int i = m.lastIndexOf("nhé. ");
+        String a = i < 0 ? m : m.substring(0, i + 4);
+        if (i < 0) { i = m.lastIndexOf(". "); if (i > 0) a = m.substring(0, i + 1); }           // "...bắt đầu là bài X. Chúc bạn…"
+        return a + (left.isEmpty() ? "" : " Loa" + left.substring(1) + ".") + " Chúc bạn ngủ ngon!";
+    }
+
     static String source(Music.Item it) { return it.q.startsWith("yt:") || it.q.startsWith("piped:") ? " trên YouTube" : it.q.startsWith("nct:") ? " trên NhacCuaTui" : ""; }
 
     /** Tên bài để đọc: tên video YouTube dài và đầy chữ thừa, nên lấy đúng chữ người dùng nói nếu có trong tên bài. */

@@ -73,6 +73,7 @@ public class AppIT {
         System.setProperty("r1.ttsHosts", base + "/tts?q=");
         System.setProperty("r1.piped", base + "/piped");
         System.setProperty("r1.radioApi", base + "/radio");
+        System.setProperty("r1.peek", "off");
         System.setProperty("r1.report", "");                       // không gửi mã giả lên bảng thật
         System.setProperty("r1.engine", "mp");                   // Robolectric giả lập MediaPlayer; ExoPlayer thử trên máy ảo Android 5.1
         System.setProperty("r1.ytOff", "1");                     // không gọi YouTube thật (đã có RealNetIT)
@@ -1013,7 +1014,8 @@ public class AppIT {
             assertTrue(r.toString(), r.getBoolean("ok"));                         // YouTube lỗi -> NhacCuaTui (404) -> Piped
             assertEquals("Lạc Trôi", r.getString("title"));
             assertTrue(L.dump(), L.dump().contains("Thư viện YouTube lỗi trên loa"));
-            assertEquals("sẵn sàng", get("/api/status").getString("state"));     // trang điều khiển vẫn trả lời
+            waitFor("loa nói xong câu chúc rồi sẵn sàng, trang điều khiển vẫn trả lời", () -> "sẵn sàng".equals(get("/api/status").getString("state")), 8000);
+            assertTrue(svc.player.isPlaying());
             post("/api/stop", "{}");
         } finally {
             System.clearProperty("r1.ytError");
@@ -1347,9 +1349,12 @@ public class AppIT {
         assertTrue(askA("tôi dậy rồi").contains("Đã tắt chế độ ngủ"));
         waitFor("trả âm lượng cũ", () -> svc.getVolume() == v0, 6000);
         // trang web
+        assertTrue(svc.quietNow());
         assertEquals(24, post("/api/sleep", "{\"action\":\"catalog\"}").getJSONArray("sounds").length());
         JSONObject j = post("/api/sleep", "{\"action\":\"start\",\"mix\":\"fire:75,wind:35\",\"min\":0}");
         assertTrue(j.toString(), j.getBoolean("mode") && j.getLong("left") == 0 && j.getJSONObject("mix").getInt("fire") == 75);
+        waitFor("bấm trên trang cũng chúc ngủ ngon", () -> { for (RecordedRequest q : seen) if (java.net.URLDecoder.decode(q.getPath(), "UTF-8").contains("Mình bật bếp củi")) return true; return false; }, 8000);
+        assertTrue(svc.goodNight(), svc.goodNight().endsWith(", phát tới sáng."));
         assertFalse(post("/api/sleep", "{\"action\":\"set\",\"id\":\"khong-co\",\"vol\":50}").getBoolean("ok"));
         assertEquals(1, post("/api/sleep", "{\"action\":\"set\",\"id\":\"wind\",\"vol\":0}").getJSONObject("mix").length());
         assertFalse(post("/api/sleep", "{\"action\":\"stop\"}").getBoolean("mode"));
@@ -1911,6 +1916,12 @@ public class AppIT {
         post("/api/ask", "{\"text\":\"mở đài VOV một\"}");
         waitFor("báo đã mở đài", () -> get("/api/status").getString("lastA").startsWith("Mình đã mở đài VOV1 cho bạn rồi nhé."), 8000);
         assertEquals("Mình tắt đài rồi nhé.", post("/api/ask", "{\"text\":\"tắt đài đi\"}").getString("answer"));
+        post("/api/ask", "{\"text\":\"bật chế độ ngủ 20 phút và mở bài lạc trôi\"}");
+        waitFor("ngủ kèm nhạc", () -> get("/api/status").getString("lastA").endsWith("cho bạn rồi nhé. Loa tự tắt sau 20 phút. Chúc bạn ngủ ngon!"), 15000);
+        assertTrue(svc.player.isPlaying() && svc.sleep.mode() && !svc.sleep.on());
+        svc.sleep.expire();
+        waitFor("hết giờ thì tắt nhạc", () -> !svc.player.isPlaying(), 5000);
+        assertTrue(svc.sleep.mode()); svc.sleep.stop(0);
         svc.cfg.update(new JSONObject().put("voiceDone", "false")); post("/api/ask", "{\"text\":\"mở bài lạc trôi\"}"); waitFor("phát", () -> svc.player.isPlaying(), 8000);
         sleep(300); assertEquals("tắt công tắc thì chỉ nói như cũ", "Đang tìm bài lạc trôi.", get("/api/status").getString("lastA")); svc.player.stop();
 

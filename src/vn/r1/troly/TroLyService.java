@@ -153,6 +153,9 @@ public class TroLyService extends Service {
             @Override public boolean busy() { return isBusy() || ringing; }
             @Override public int volume() { return getVolume(); }
             @Override public void setVolume(int pct) { TroLyService.this.setVolume(pct); }
+            @Override public boolean music() { return player.isPlaying(); }
+            @Override public void fadeMusic(float g) { player.fade(g); }
+            @Override public void ended() { player.stop(); bgm.stop(); }
         });
         bgm = new Bgm(new java.io.File(getFilesDir(), "bgm"), new Bgm.Env() {
             @Override public boolean busy() { return isBusy() || ringing; }
@@ -1087,7 +1090,7 @@ public class TroLyService extends Service {
                 player.stop(); bgm.stop();
                 if (sleep.on() && !onlyMusic) { sleep.hush(1.5); Commands.ambientOn = false; }      // đang ngủ: im tiếng, đèn vẫn tắt
                 return stopTalk(text) ? "Mình tắt " + (Commands.norm(text).matches(".*(?:đài|radio).*") ? "đài" : "nhạc") + " rồi nhé." : "Đã dừng.";
-            case AMBIENT: return sleepCommand(text);
+            case AMBIENT: return sleepCommand(text, async);
             case CAL: return calendarCommand(text);
             case TIMER: return timerCommand(text);
             case SEARCH: {
@@ -1244,6 +1247,15 @@ public class TroLyService extends Service {
                 return true;
             }
         });
+    }
+
+    /** Vừa tự lên bản mới: nói một câu lúc loa rảnh ban ngày. */
+    private void newsTick() {
+        if (!updater.newsUntold()) return;
+        int h = java.util.Calendar.getInstance(tz()).get(java.util.Calendar.HOUR_OF_DAY);
+        if (h < 8 || h >= 21 || isBusy() || ringing || player.isPlaying() || sleep.on() || sleep.mode()) return;
+        updater.newsTold();
+        sayAsync("Loa đã lên bản mới " + updater.currentName().replace(".", " chấm ") + ". Bạn mở trang của loa để xem có gì mới nhé.");
     }
 
     private void keyTick() {
@@ -1670,11 +1682,13 @@ public class TroLyService extends Service {
                     if (say.length() > 0) ring2(say.toString(), true);
                 }
                 Commands.ambientOn = sleep.on();
+                sleep.second();
                 if (tick % 2 == 0 && dlna != null) dlna.tick();
                 if (tick % 10 == 0) { saveResume(); markListening(); }
                 if (tick % 30 == 1 && !ringing) nightCheck();
                 if (tick % 60 == 9) sleep.tick();
                 if (tick % 10 == 7) btnReader.applyGrab();
+                if (tick % 60 == 50) newsTick();
                 if (tick % 60 == 30) { streakTick(System.currentTimeMillis()); keyTick(); }
                 if (tick == 600) updater.markHealthy();
                 if (tick % 30 == 5) btAutoOff();             // chạy ổn 10 phút sau khi cập nhật
@@ -1870,7 +1884,26 @@ public class TroLyService extends Service {
 
     // ------------------------------------------------------------------ chế độ ngủ, lịch: lệnh nói
 
-    String sleepCommand(String text) {
+    /** "Chúc bạn ngủ ngon. Mình bật mưa rơi, tự tắt sau 1 tiếng. Báo thức 6 giờ sáng mai." */
+    String goodNight() {
+        Timers.Entry a = timers.nextAlarm();
+        java.util.Set<String> on = sleep.now().keySet();
+        return "Chúc bạn ngủ ngon." + (on.isEmpty() ? "" : " Mình bật " + SleepMode.names(on) + sleep.leftText() + ".")
+                + (a != null && a.at - System.currentTimeMillis() < 16 * 3600000L ? " Báo thức " + Timers.speakTime(a.at, System.currentTimeMillis(), tz()) + "." : "");
+    }
+
+    /** Loa đang im (chưa có nhạc): mở nhạc trên trang thì nói một câu; đang nghe mà đổi bài thì thôi. */
+    boolean quietNow() { return !player.isPlaying() && !player.isPaused(); }
+    void greet(boolean radio) {
+        Music.Item it = player.current();
+        if (it == null || !cfg.b("voiceDone")) return;
+        sayAsync(tonight(radio ? Done.radio(it) : Done.song(it, null)));
+    }
+    private String tonight(String m) { return sleep.night() ? Done.night(m, musicLeft()) : m; }
+    /** Trong giờ ngủ, nhạc sẽ tự tắt lúc nào. */
+    private String musicLeft() { sleep.second(); return sleep.leftText(); }
+
+    String sleepCommand(String text, boolean async) {
         SleepMode.Say s = SleepMode.parse(text, Commands.ambientOn);
         if (s == null) return null;
         String r;
@@ -1883,8 +1916,17 @@ public class TroLyService extends Service {
                 bgm.stop();
                 player.stop();
                 sleep.start(m, s.minutes);
-                Timers.Entry a = timers.nextAlarm();
-                r = "Chúc bạn ngủ ngon. Mình bật " + SleepMode.names(sleep.now().keySet()) + left + "." + (a != null && a.at - System.currentTimeMillis() < 16 * 3600000L ? " Báo thức " + Timers.speakTime(a.at, System.currentTimeMillis(), tz()) + "." : "");
+                r = goodNight();
+                break;
+            }
+            case "music": {                                          // chế độ ngủ + mở nhạc: mở xong mới nói, kèm giờ tự tắt
+                bgm.stop();
+                player.stop();
+                sleep.startQuiet(s.minutes);
+                opening = false;
+                String x = localCommand(s.also, async);
+                r = opening ? async ? "" : x : x == null || x.isEmpty() || player.current() == null && Commands.parse(s.also).type.name().matches("FAV|PLIST") ? x
+                        : Done.night(x, sleep.leftText());
                 break;
             }
             case "exit":
@@ -2022,6 +2064,7 @@ public class TroLyService extends Service {
                     Music.Item it = player.current();
                     if (!talk || it == null) return;
                     String m = how.equals("radio") ? Done.radio(it) : how.equals("lyric") ? Done.found(it) : how.equals("music") ? Done.music(it) : Done.song(it, asked);
+                    m = tonight(m);
                     if (tn == turn) sayAnswer(m); else sayAsync(m);
                 } catch (Activation.NeedKey e) { over[0] = true; L.i(e.getMessage()); sayAsync(e.getMessage());
                 } catch (Throwable e) {
@@ -2052,7 +2095,7 @@ public class TroLyService extends Service {
                 if (ly) player.open(music.byLyrics(q)); else player.playInput(ra ? "radio: " + q : q);
                 xiaozhi.endAfter = true;                              // nói xong câu báo thì thôi, để nhạc phát
                 Music.Item it = player.current();
-                return it == null ? "Đã mở." : ra ? "Đã mở đài " + it.title + ". Hãy báo một câu ngắn và chúc nghe đài vui vẻ." : "Đã mở bài \"" + Done.title(it, null) + "\"" + Done.source(it) + ". Hãy báo một câu ngắn là đã mở bài này và chúc nghe nhạc vui vẻ.";
+                return it == null ? "Đã mở." : ra ? "Đã mở đài " + it.title + ". Hãy báo một câu ngắn và chúc nghe đài vui vẻ." : "Đã mở bài \"" + Done.title(it, null) + "\"" + Done.source(it) + ". " + (sleep.night() ? "Đang giờ ngủ, nhạc sẽ" + (musicLeft().isEmpty() ? " phát tiếp" : musicLeft().substring(1)) + ". Hãy báo một câu ngắn và chúc ngủ ngon." : "Hãy báo một câu ngắn là đã mở bài này và chúc nghe nhạc vui vẻ.");
             }
             case "self.music.control": {
                 String op = a.optString("action");

@@ -819,10 +819,10 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <input id="sleepDuck" type="range" min="0" max="50" step="2" style="width:100%" oninput="slOpt()">
     <label class="f">Đèn trên loa</label>
     <select id="sleepLight"><option value="fade">Ánh nến mờ dần 15 phút rồi tắt</option><option value="off">Tắt ngay</option><option value="keep">Giữ như đang chọn</option></select>
-    <label class="f">Khi vào bằng giọng nói, tự tắt âm thanh sau</label>
+    <label class="f">Khi vào bằng giọng nói, tự tắt âm thanh và nhạc sau</label>
     <select id="sleepMin"><option value="15">15 phút</option><option value="30">30 phút</option><option value="45">45 phút</option><option value="60">1 giờ</option><option value="90">1 giờ 30 phút</option><option value="120">2 giờ</option><option value="180">3 giờ</option><option value="0">Phát tới sáng</option></select>
   </details>
-  <div class="card info"><p style="margin:0"><b>Nói với loa</b><br>“Loa ơi, đi ngủ” · “bật tiếng mưa và tiếng sấm” · “tắt tiếng sấm” · “tiếng mưa nhỏ lại” · “chỉ để tiếng sóng biển” · “chế độ ngủ 30 phút” · “tắt hết âm thanh” · “tắt chế độ ngủ”</p></div>
+  <div class="card info"><p style="margin:0"><b>Nói với loa</b><br>“Loa ơi, đi ngủ” · “bật tiếng mưa và tiếng sấm” · “tắt tiếng sấm” · “tiếng mưa nhỏ lại” · “chỉ để tiếng sóng biển” · “chế độ ngủ 30 phút” · “bật chế độ ngủ và mở nhạc nhẹ” · “tắt hết âm thanh” · “tắt chế độ ngủ”</p></div>
 </div></div></section>
 
 <!-- ================= LỊCH ================= -->
@@ -882,7 +882,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
       <label class="mode"><input type="radio" name="mode" value="claude"><span><b>Claude <span class="tag paid">trả phí</span></b><small>Trả lời tiếng Việt tốt nhất, có tìm kiếm web.</small></span></label>
     </div>
   </div>
-  <div class="card"><div class="sw" style="border:0;padding:0"><span>Làm xong thì nói một câu<small>Ví dụ “Mình đã mở bài Lạc trôi trên YouTube cho bạn rồi nhé”. Tắt thì loa làm luôn, không nói</small></span><label class="toggle"><input type="checkbox" id="voiceDone"><i></i></label></div></div>
+  <div class="card"><div class="sw" style="border:0;padding:0"><span>Làm xong thì nói một câu<small>Ví dụ “Mình đã mở bài Lạc trôi trên YouTube cho bạn rồi nhé”. Mở nhạc hay chế độ ngủ trên trang này loa cũng nói. Tắt thì loa làm luôn, không nói</small></span><label class="toggle"><input type="checkbox" id="voiceDone"><i></i></label></div></div>
   <div class="card" data-mode="xiaozhi">
     <h3>Xiaozhi</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Cho Xiaozhi điều khiển loa<small>Xiaozhi hiểu ý rồi tự mở nhạc, bật tắt thiết bị, tìm trên mạng, không cần nói đúng câu lệnh. Đổi xong thì từ lần gọi sau có tác dụng</small></span><label class="toggle"><input type="checkbox" id="xzTools"><i></i></label></div>
@@ -1473,7 +1473,7 @@ var SETP=[
   ['p-tin','M4 5.500h16v11H9.500L5 20v-3.500H4zM8 9.500h8M8 12.500h5',function(){return S.mail?'<i class="nb in">'+S.mail+' tin mới</i>':''}],
   ['p-key','M14.500 9.500a4.500 4.500 0 1 0-4.200 4.500L12 16h2v2h2v2h4v-3.500l-5.700-5.700a4.500 4.500 0 0 0 .2-1.300M8.500 8.500h.01',function(){return S.owner?'Loa của chủ app':S.key==='trial'?'Premium, còn '+S.keyLeft+' ngày':S.key==='off'?'Bản Free':'Premium'}],
   ['p-free','M4 7h16M4 12h10M4 17h7M17 14l2.500 2.500L23 12',function(){return S.sim?'Đang chạy thử, còn '+S.sim+' phút':''}],
-  ['p-ota','M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15',function(){return SETNEW?'<i class="nb in">Có bản mới</i>':esc(S.version||'')}],
+  ['p-ota','M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15',function(){return SETNEW||S.newVer?'<i class="nb in">Có bản mới</i>':esc(S.version||'')}],
   ['p-dev','M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 17a3 3 0 1 0 0-6a3 3 0 0 0 0 6M12 7h.01',function(){return''}],
   ['p-log','M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',function(){return S.errors?'<i class="nb in">'+S.errors+' lỗi</i>':''}]]]],SETNEW=false;
 function optText(id){var e=$(id),o=e&&e.options&&[].filter.call(e.options,function(x){return x.value===String(CFG[id])})[0];return o?o.textContent.replace(/ \(.*/,''):''}

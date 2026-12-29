@@ -15,14 +15,22 @@ import org.json.JSONObject;
  * gần hết giờ thì nhỏ dần rồi tắt. "mode" = chế độ ngủ thật (đèn mờ dần, giảm âm lượng); không có mode = chỉ bật vài tiếng cho dễ chịu.
  */
 final class SleepMode {
-    interface Env { boolean busy(); int volume(); void setVolume(int pct); }
+    interface Env {
+        boolean busy(); int volume(); void setVolume(int pct);
+        /** Nhạc của loa đang phát. */
+        boolean music();
+        /** Độ to của nhạc 0..1 (nhỏ dần lúc gần hết giờ ngủ). */
+        void fadeMusic(float g);
+        /** Hết giờ ngủ: tắt nhạc. */
+        void ended();
+    }
 
     private final Cfg cfg;
     private final Env env;
     private final Map<String, Integer> mix = new LinkedHashMap<>();
     private Ambient.Mix engine;
     private Thread thread;
-    private volatile boolean mode, closing;
+    private volatile boolean mode, closing, endless, fading;
     private volatile long endAt = 0, startedAt = 0, closeAt = 0, closeLen = 1;
     private int volBefore = -1, volSet = -1;
 
@@ -53,16 +61,54 @@ final class SleepMode {
 
     private int defMinutes() { return Math.max(0, Math.min(720, cfg.i("sleepMin"))); }
 
+    /** Mỗi giây: nhạc mở trong giờ ngủ cũng tự tắt theo giờ, 2 phút cuối nhỏ dần. */
+    void second() {
+        boolean over = false;
+        float g = 1;
+        synchronized (this) {
+            boolean music = mode && env.music();
+            if (music && endAt == 0 && !endless && night()) timer(defMinutes());          // tiếng mưa đã tắt, giờ mở nhạc: tính giờ lại
+            long left = endAt - System.currentTimeMillis();
+            if (mode && endAt > 0 && left <= 0 && thread == null) { endAt = 0; over = true; }
+            else if (music && endAt > 0) g = left <= 0 ? 0 : (float) master(false, 1, left, 0, false);
+        }
+        if (over) { over(); return; }
+        if (g < 1 || fading) { fading = g < 1; env.fadeMusic(g); }
+    }
+
+    /** Cho bài thử: coi như vừa hết giờ. */
+    synchronized void expire() { endAt = System.currentTimeMillis() - 1; }
+
+    private void over() { L.i("Giờ ngủ: hết giờ, tắt nhạc"); env.ended(); fading = false; env.fadeMusic(1); }
+
+    /** Còn là giờ ngủ: sáng dậy quên thoát chế độ ngủ mà mở nhạc thì cứ phát bình thường. */
+    boolean night() { return mode && (endAt > 0 || since() < 5 * 3600000L); }
+
+    /** Câu nói thêm về giờ tự tắt: ", tự tắt sau 1 tiếng". */
+    String leftText() { int m = minutesLeft(); return m > 0 ? ", tự tắt sau " + Timers.speakDur(m * 60000L) : endless ? ", phát tới sáng" : ""; }
+
+    /** Bật chế độ ngủ để nghe nhạc: không phát tiếng thiên nhiên. */
+    synchronized void startQuiet(int minutes) {
+        stop(1);
+        begin();
+        timer(minutes < 0 ? defMinutes() : minutes);
+        L.i("Chế độ đi ngủ kèm nhạc" + leftText());
+    }
+
     /** Bật chế độ ngủ. sounds rỗng = bộ trộn lần trước. minutes: 0 = tới sáng, -1 = theo cài đặt. */
     synchronized void start(Map<String, Integer> sounds, int minutes) {
+        begin();
+        Map<String, Integer> m = sounds == null || sounds.isEmpty() ? Ambient.mix(cfg.s("sleepMix")) : sounds;
+        play(m, minutes);
+        L.i("Chế độ đi ngủ: " + Ambient.text(mix) + (endAt > 0 ? ", tự tắt sau " + (endAt - System.currentTimeMillis() + 30000) / 60000 + " phút" : ", tới sáng"));
+    }
+
+    private void begin() {
         mode = true;
         light = false;
         startedAt = System.currentTimeMillis();
         int cap = cfg.i("sleepVol");
         if (cap > 0 && volBefore < 0) { int v = env.volume(); if (v > cap) { volBefore = v; volSet = cap; env.setVolume(cap); } }
-        Map<String, Integer> m = sounds == null || sounds.isEmpty() ? Ambient.mix(cfg.s("sleepMix")) : sounds;
-        play(m, minutes);
-        L.i("Chế độ đi ngủ: " + Ambient.text(mix) + (endAt > 0 ? ", tự tắt sau " + (endAt - System.currentTimeMillis() + 30000) / 60000 + " phút" : ", tới sáng"));
     }
 
     /** Thay cả bộ trộn. */
@@ -82,7 +128,7 @@ final class SleepMode {
         if (mix.isEmpty() && !mode) stop(); else remember();
     }
 
-    synchronized void timer(int minutes) { endAt = minutes <= 0 ? 0 : System.currentTimeMillis() + minutes * 60000L; }
+    synchronized void timer(int minutes) { endless = minutes <= 0; endAt = minutes <= 0 ? 0 : System.currentTimeMillis() + minutes * 60000L; }
 
     private void put(String id, int vol) {
         vol = Math.min(100, vol);
@@ -148,7 +194,7 @@ final class SleepMode {
             while (true) {
                 long now = System.currentTimeMillis();
                 if (closing && now >= closeAt) break;
-                if (endAt > 0 && now >= endAt && !closing) { L.i("Âm thanh ngủ: hết giờ, đã tắt"); hush(.1); continue; }
+                if (endAt > 0 && now >= endAt && !closing) { L.i("Âm thanh ngủ: hết giờ, đã tắt"); if (mode) over(); hush(.1); continue; }
                 double to = master(env.busy(), Math.max(0, Math.min(60, cfg.i("sleepDuck"))) / 100.0, endAt > 0 ? endAt - now : 0, (closeAt - now) * 3000 / closeLen, closing);
                 g += (to - g) * (to < g ? .35 : .06);                    // nhường nhanh (~0,2 giây), to lại từ từ (~1 giây)
                 t.setVolume((float) g);
@@ -191,14 +237,23 @@ final class SleepMode {
     /** Kết quả: op = on | off | only | up | down | mode | exit | stop | list; ids = các tiếng; minutes = -1 nếu không nói. */
     static final class Say {
         final String op; final java.util.List<String> ids; final int minutes;
+        String also = "";                                       // op = music: câu mở nhạc đi kèm ("mở bài lạc trôi")
         Say(String op, java.util.List<String> ids, int minutes) { this.op = op; this.ids = ids; this.minutes = minutes; }
-        @Override public String toString() { return op + (ids.isEmpty() ? "" : " " + android_join(ids)) + (minutes >= 0 ? " " + minutes + "p" : ""); }
+        @Override public String toString() { return op + (also.isEmpty() ? "" : " [" + also + "]") + (ids.isEmpty() ? "" : " " + android_join(ids)) + (minutes >= 0 ? " " + minutes + "p" : ""); }
         private static String android_join(java.util.List<String> l) { StringBuilder b = new StringBuilder(); for (String s : l) b.append(b.length() > 0 ? "+" : "").append(s); return b.toString(); }
     }
 
     private static final String PO = "(?:(?:hãy|làm ơn|bạn|loa|em|cho tôi|cho mình|cho em|cho anh|cho chị|giúp tôi|giúp mình|giúp|tôi muốn|mình muốn|muốn) )*";
     private static final String EN = "(?: (?:đi|nhé|nha|nào|với|giùm|giúp tôi|giúp mình|luôn|thôi|cái|chút|một chút|tí|một tí|lại|lên|hộ|ngay|bây giờ))*";
     private static final Pattern MODE = Pattern.compile("^" + PO + "(?:(?:bật|mở|vào|chuyển sang|chuyển qua|kích hoạt|bắt đầu) )?(?:chế độ (?:đi )?ngủ|chế độ ban đêm đi ngủ|giờ đi ngủ|(?:tôi |mình |em |con )?đi ngủ(?: đây| thôi)?|ngủ thôi|(?:chúc )?ngủ ngon(?: nhé loa| loa)?)" + EN + "$");
+    private static final Pattern NIGHT_MUSIC = Pattern.compile("^(.*?(?:chế độ (?:đi )?ngủ|đi ngủ))( " + Timers.DUR.pattern() + ")?(?: rồi| và| với| kèm| cùng| xong| thì)* ((?:bật|mở|phát|nghe|cho nghe) (?:thêm )?(?:nhạc|bài|bài hát|đài|radio|kênh|vov|danh sách|ca khúc|playlist)(?: .+)?)$");
+    private static final Pattern MUSIC_NIGHT = Pattern.compile("^" + PO + "((?:bật|mở|phát|nghe|cho nghe) .+?)(?: rồi| và| với| kèm| cùng| xong)+(?: bật| mở| vào| chuyển sang)? chế độ (?:đi )?ngủ" + EN + "$");
+    /** Câu này mở nhạc / đài được. */
+    private static boolean opens(String s) {
+        if (s.contains(" ngủ") && s.contains("chế độ")) return false;
+        Commands.Cmd c = Commands.parse(s);
+        return c != null && (c.type == Commands.Type.MUSIC || c.type == Commands.Type.PLAY || c.type == Commands.Type.RADIO || c.type == Commands.Type.LYRIC || c.type == Commands.Type.FAV && c.value == 2 || c.type == Commands.Type.PLIST && c.value == 2);
+    }
     private static final Pattern EXIT = Pattern.compile("^" + PO + "(?:(?:tắt|thoát|dừng|ngừng|hủy|huỷ|kết thúc|ra khỏi|thoát khỏi) )(?:chế độ )(?:đi )?ngủ" + EN + "$|^(?:tôi |mình |em )?(?:dậy|thức dậy|ngủ dậy) rồi" + EN + "$");
     private static final Pattern STOP = Pattern.compile("^" + PO + "(?:tắt|dừng|ngừng|bỏ) (?:hết |tất cả |toàn bộ )*(?:các |mọi )?(?:âm thanh|hiệu ứng|hiệu ứng âm thanh|âm thanh ngủ|âm thanh thư giãn|tiếng nền|tiếng ồn)(?: (?:đang phát|thư giãn|đi ngủ|ngủ))*" + EN + "$");
     private static final Pattern LIST = Pattern.compile("^" + PO + "(?:có|đọc|liệt kê|kể) (?:những |các )?(?:âm thanh|tiếng|hiệu ứng)(?: âm thanh)?(?: (?:ngủ|thư giãn|đi ngủ))?(?: (?:nào|gì))*" + EN + "$");
@@ -208,12 +263,21 @@ final class SleepMode {
         String n = Timers.prep(norm);
         if (n.isEmpty() || n.split(" ").length > 18) return null;
         String q = " " + n + " ";
-        if (q.contains(" là gì ") || q.contains(" tại sao ") || q.contains(" vì sao ") || q.contains(" bài hát ") || q.contains(" bài ") || q.contains(" video ")) return null;
+        if (q.contains(" là gì ") || q.contains(" tại sao ") || q.contains(" vì sao ")) return null;
+        boolean both = NIGHT_MUSIC.matcher(n).matches() || MUSIC_NIGHT.matcher(n).matches();
+        if (!both && (q.contains(" bài hát ") || q.contains(" bài ") || q.contains(" video "))) return null;
         int min = -1;
         Matcher d = Pattern.compile(" (?:trong|sau|khoảng|hẹn giờ|tắt sau|rồi tắt sau) (" + Timers.DUR.pattern() + ")(?: nữa)?(?: thì tắt| rồi tắt)?(?= |$)").matcher(n);
         if (d.find()) { long ms = Timers.duration(d.group(1)); if (ms > 0) { min = (int) Math.max(1, ms / 60000); n = (n.substring(0, d.start()) + n.substring(d.end())).trim(); } }
         else if (q.contains(" tới sáng ") || q.contains(" đến sáng ") || q.contains(" cả đêm ") || q.contains(" suốt đêm ")) { min = 0; n = n.replaceAll(" (?:tới sáng|đến sáng|cả đêm|suốt đêm)", "").trim(); }
         if (min < 0) { Matcher b = Pattern.compile("^(.*chế độ (?:đi )?ngủ) (" + Timers.DUR.pattern() + ")$").matcher(n); if (b.matches()) { long ms = Timers.duration(b.group(2)); if (ms > 0) { min = (int) Math.max(1, ms / 60000); n = b.group(1); } } }
+        if (both) {                                                     // "bật chế độ ngủ và mở nhạc nhẹ", "mở bài lạc trôi rồi bật chế độ ngủ"
+            Matcher a = NIGHT_MUSIC.matcher(n), b = MUSIC_NIGHT.matcher(n);
+            String also = a.matches() && MODE.matcher(a.group(1)).matches() && words(a.group(a.groupCount()), true) == null ? a.group(a.groupCount()) : b.matches() ? b.group(1) : null;
+            if (also != null && min < 0 && a.matches() && a.group(2) != null) { long ms = Timers.duration(a.group(2).trim()); if (ms > 0) min = (int) Math.max(1, ms / 60000); }
+            if (also != null && opens(also)) { Say s = new Say("music", new java.util.ArrayList<String>(), min); s.also = also; return s; }
+            if (q.contains(" bài hát ") || q.contains(" bài ") || q.contains(" video ")) return null;
+        }
         if (min > 0 && !q.contains(" chế độ ") && q.contains(" đi ngủ ") && !q.contains(" tiếng ")) return null;        // "đi ngủ sau 30 phút": hẹn giờ tắt nhạc (Timers)
         java.util.List<String> ids = new java.util.ArrayList<>();
         if (EXIT.matcher(n).matches()) return new Say("exit", ids, -1);

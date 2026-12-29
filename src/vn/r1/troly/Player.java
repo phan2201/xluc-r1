@@ -52,6 +52,10 @@ public final class Player {
     /** Loa tự mở nhạc: ngắt máy đang truyền tới. */
     private void dropCast() { Cast c = air(); if (c != null) c.drop(); }
     boolean ducked() { return ducked; }
+    private volatile float fade = 1f;
+    private float loud() { return (ducked ? 0.15f : 1f) * fade; }
+    /** Nhỏ dần khi gần hết giờ ngủ (1 = bình thường). */
+    synchronized void fade(float g) { fade = Math.max(0f, Math.min(1f, g)); if (playing) engine.setVolume(loud()); }
     /** Máy khác bắt đầu truyền tới: dừng nhạc của loa, xin quyền phát. */
     synchronized void yieldTo() { boolean d = ducked; gen++; stopPlayer(); queue = new ArrayList<>(); idx = 0; title = ""; history.clear(); ducked = d; requestFocus(); }
 
@@ -80,7 +84,7 @@ public final class Player {
             String t;
             synchronized (Player.this) {
                 if (token != gen) return;
-                engine.setVolume(ducked ? 0.15f : 1f);
+                engine.setVolume(loud());
                 if (speed != 1f) engine.setSpeed(speed);
                 requestFocus();
                 playing = true;
@@ -314,7 +318,7 @@ public final class Player {
 
     public synchronized void duck(boolean on) {
         ducked = on;
-        if (playing) engine.setVolume(on ? 0.15f : 1f);
+        if (playing) engine.setVolume(loud());
     }
 
     public boolean isPlaying() { Cast c = air(); return c != null ? c.playing() : playing; }

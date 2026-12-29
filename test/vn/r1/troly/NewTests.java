@@ -98,6 +98,17 @@ final class NewTests {
         Music.Item it = new Music.Item("CHÚNG TA CỦA HIỆN TẠI - SƠN TÙNG M-TP | OFFICIAL MUSIC VIDEO", "yt:abcdefghijk", null);
         eq("báo đã mở bài", true, Done.song(it, "chúng ta của hiện tại").startsWith("Mình đã mở bài chúng ta của hiện tại trên YouTube cho bạn rồi nhé. "));
         eq("tên bài đọc gọn", "chúng ta của hiện tại, sơn tùng m tp", Done.title(it, null));
+        eq("ngủ kèm nhạc", "music [mở nhạc nhẹ nhàng]", Tests.sl("bật chế độ ngủ và mở nhạc nhẹ nhàng"));
+        eq("ngủ kèm bài hát, có giờ", "music [mở bài lạc trôi] 30p", Tests.sl("loa ơi bật chế độ đi ngủ 30 phút rồi mở bài lạc trôi"));
+        eq("ngủ kèm nhạc trống", "music [bật nhạc]", Tests.sl("bật chế độ đi ngủ và bật nhạc"));
+        eq("nhạc trước, ngủ sau", "music [mở nhạc trịnh]", Tests.sl("mở nhạc trịnh rồi bật chế độ ngủ"));
+        eq("ngủ kèm đài", "music [mở đài vov1]", Tests.sl("đi ngủ và mở đài vov1"));
+        eq("ngủ với tiếng mưa như cũ", "mode rain", Tests.sl("bật chế độ ngủ với tiếng mưa"));
+        eq("chỉ ngủ", "mode", Tests.sl("bật chế độ đi ngủ"));
+        eq("bài hát thường", null, Tests.sl("mở bài đi ngủ"));
+        eq("nhạc ngủ", null, Tests.sl("mở nhạc cho bé đi ngủ"));
+        eq("chúc trong giờ ngủ", "Mình đã mở bài Lạc trôi cho bạn rồi nhé. Loa tự tắt sau 1 tiếng. Chúc bạn ngủ ngon!", Done.night("Mình đã mở bài Lạc trôi cho bạn rồi nhé. Nghe nhạc cho yêu đời nhé!", ", tự tắt sau 1 tiếng"));
+        eq("chúc trong giờ ngủ, nhạc", "Mình đã mở nhạc cho bạn rồi nhé, bắt đầu là bài A. Chúc bạn ngủ ngon!", Done.night("Mình đã mở nhạc cho bạn rồi nhé, bắt đầu là bài A. Mời bạn thưởng thức!", ""));
         eq("báo mở đài", true, Done.radio(new Music.Item("Radio VOV1", "radio: vov1", "x")).startsWith("Mình đã mở đài VOV1 cho bạn rồi nhé. "));
 
         // ---- công cụ cho Xiaozhi

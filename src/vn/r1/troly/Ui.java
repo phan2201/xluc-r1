@@ -829,10 +829,10 @@ final class Ui {
         + "    <input id=\"sleepDuck\" type=\"range\" min=\"0\" max=\"50\" step=\"2\" style=\"width:100%\" oninput=\"slOpt()\">\n"
         + "    <label class=\"f\">Đèn trên loa</label>\n"
         + "    <select id=\"sleepLight\"><option value=\"fade\">Ánh nến mờ dần 15 phút rồi tắt</option><option value=\"off\">Tắt ngay</option><option value=\"keep\">Giữ như đang chọn</option></select>\n"
-        + "    <label class=\"f\">Khi vào bằng giọng nói, tự tắt âm thanh sau</label>\n"
+        + "    <label class=\"f\">Khi vào bằng giọng nói, tự tắt âm thanh và nhạc sau</label>\n"
         + "    <select id=\"sleepMin\"><option value=\"15\">15 phút</option><option value=\"30\">30 phút</option><option value=\"45\">45 phút</option><option value=\"60\">1 giờ</option><option value=\"90\">1 giờ 30 phút</option><option value=\"120\">2 giờ</option><option value=\"180\">3 giờ</option><option value=\"0\">Phát tới sáng</option></select>\n"
         + "  </details>\n"
-        + "  <div class=\"card info\"><p style=\"margin:0\"><b>Nói với loa</b><br>“Loa ơi, đi ngủ” · “bật tiếng mưa và tiếng sấm” · “tắt tiếng sấm” · “tiếng mưa nhỏ lại” · “chỉ để tiếng sóng biển” · “chế độ ngủ 30 phút” · “tắt hết âm thanh” · “tắt chế độ ngủ”</p></div>\n"
+        + "  <div class=\"card info\"><p style=\"margin:0\"><b>Nói với loa</b><br>“Loa ơi, đi ngủ” · “bật tiếng mưa và tiếng sấm” · “tắt tiếng sấm” · “tiếng mưa nhỏ lại” · “chỉ để tiếng sóng biển” · “chế độ ngủ 30 phút” · “bật chế độ ngủ và mở nhạc nhẹ” · “tắt hết âm thanh” · “tắt chế độ ngủ”</p></div>\n"
         + "</div></div></section>\n"
         + "\n"
         + "<!-- ================= LỊCH ================= -->\n"
@@ -892,7 +892,7 @@ final class Ui {
         + "      <label class=\"mode\"><input type=\"radio\" name=\"mode\" value=\"claude\"><span><b>Claude <span class=\"tag paid\">trả phí</span></b><small>Trả lời tiếng Việt tốt nhất, có tìm kiếm web.</small></span></label>\n"
         + "    </div>\n"
         + "  </div>\n"
-        + "  <div class=\"card\"><div class=\"sw\" style=\"border:0;padding:0\"><span>Làm xong thì nói một câu<small>Ví dụ “Mình đã mở bài Lạc trôi trên YouTube cho bạn rồi nhé”. Tắt thì loa làm luôn, không nói</small></span><label class=\"toggle\"><input type=\"checkbox\" id=\"voiceDone\"><i></i></label></div></div>\n"
+        + "  <div class=\"card\"><div class=\"sw\" style=\"border:0;padding:0\"><span>Làm xong thì nói một câu<small>Ví dụ “Mình đã mở bài Lạc trôi trên YouTube cho bạn rồi nhé”. Mở nhạc hay chế độ ngủ trên trang này loa cũng nói. Tắt thì loa làm luôn, không nói</small></span><label class=\"toggle\"><input type=\"checkbox\" id=\"voiceDone\"><i></i></label></div></div>\n"
         + "  <div class=\"card\" data-mode=\"xiaozhi\">\n"
         + "    <h3>Xiaozhi</h3>\n"
         + "    <div class=\"sw\" style=\"border-top:0;padding-top:0\"><span>Cho Xiaozhi điều khiển loa<small>Xiaozhi hiểu ý rồi tự mở nhạc, bật tắt thiết bị, tìm trên mạng, không cần nói đúng câu lệnh. Đổi xong thì từ lần gọi sau có tác dụng</small></span><label class=\"toggle\"><input type=\"checkbox\" id=\"xzTools\"><i></i></label></div>\n"
@@ -953,9 +953,9 @@ final class Ui {
         + "  <div class=\"pg\" id=\"p-snd\" data-title=\"Âm báo &amp; giọng đọc\">\n"
         + "  <div class=\"card\" id=\"grp-snd\">\n"
         + "    <h3>Khi gọi và khi tạm biệt</h3>\n"
-        + "    <label class=\"f\">Tiếng khi gọi trợ lý (“loa ơi”, bấm nút, bấm mic)</label>\n"
-        + "    <div class=\"row\" style=\"flex-wrap:nowrap\"><select id=\"wakeSound\" style=\"flex:1;min-width:0\"></select><button class=\"btn ghost\" onclick=\"wakeTest()\">Nghe thử</button></div>\n";
+        + "    <label class=\"f\">Tiếng khi gọi trợ lý (“loa ơi”, bấm nút, bấm mic)</label>\n";
     private static final String P6 = ""
+        + "    <div class=\"row\" style=\"flex-wrap:nowrap\"><select id=\"wakeSound\" style=\"flex:1;min-width:0\"></select><button class=\"btn ghost\" onclick=\"wakeTest()\">Nghe thử</button></div>\n"
         + "    <div id=\"rdW\" class=\"hidden\" style=\"margin-top:8px\"></div>\n"
         + "    <label class=\"f\">Tiếng khi tạm biệt (hết cuộc trò chuyện)</label>\n"
         + "    <div class=\"row\" style=\"flex-wrap:nowrap\"><select id=\"endSound\" style=\"flex:1;min-width:0\"></select><button class=\"btn ghost\" onclick=\"endTest()\">Nghe thử</button></div>\n"
@@ -1090,9 +1090,9 @@ final class Ui {
         + "      <div class=\"row\"><input id=\"scanCodes\" value=\"200-212,250-256,300-312,500-506\"><select id=\"scanMs\" style=\"width:auto\"><option value=\"2000\">2 giây / mã</option><option value=\"3000\" selected>3 giây / mã</option><option value=\"5000\">5 giây / mã</option></select></div>\n"
         + "      <div class=\"row\" style=\"margin-top:8px\"><button class=\"btn\" id=\"scanBtn\" onclick=\"ledScan()\">Bắt đầu dò</button><b id=\"scanNow\" class=\"mute\"></b></div>\n"
         + "      <datalist id=\"ledList\"><option value=\"500\">Đỏ</option><option value=\"501\">Xanh lá</option><option value=\"502\">Xanh dương</option>\n"
-        + "        <option value=\"252\">Cam</option><option value=\"253\">Tím / hồng</option><option value=\"255\">Xanh ngọc</option><option value=\"202\">Trắng nhịp thở</option>\n"
-        + "        <option value=\"503\">Viền sáng</option><option value=\"504\">Tắt đèn đế</option><option value=\"505\">Tắt viền</option>\n";
+        + "        <option value=\"252\">Cam</option><option value=\"253\">Tím / hồng</option><option value=\"255\">Xanh ngọc</option><option value=\"202\">Trắng nhịp thở</option>\n";
     private static final String P7 = ""
+        + "        <option value=\"503\">Viền sáng</option><option value=\"504\">Tắt đèn đế</option><option value=\"505\">Tắt viền</option>\n"
         + "        <option value=\"204\">Kiểu trả lời</option><option value=\"309\">Kiểu phát nhạc</option><option value=\"505,309,503\">Nhịp thở</option><option value=\"309,210\">Báo lỗi</option></datalist>\n"
         + "      <label class=\"f\">Màu khi đang nghe / nghĩ / nói</label>\n"
         + "      <div id=\"ledRows\"></div>\n"
@@ -1263,11 +1263,11 @@ final class Ui {
         + "  </div>\n"
         + "  <div class=\"card\"><details id=\"dvOth\"><summary id=\"dvOT\">Máy khác trong mạng</summary><div class=\"list\" id=\"dvO\" style=\"margin-top:8px\"></div></details></div>\n"
         + "  <div class=\"card info\"><p style=\"margin:0\">Loa nói chuyện thẳng với thiết bị <b>chung WiFi</b>, không cần Home Assistant. Bật tắt được: Yeelight, WiZ, LIFX, TP-Link Kasa, Tasmota, Shelly, WLED, Magic Home và Tuya / Smart Life (cần khóa). Đặt tên cho thiết bị rồi nói “bật đèn phòng khách”, “đèn bàn 30 phần trăm”, “tắt hết đèn”. Nói thoáng cũng được: “bật cho tôi cái quạt đi”, có nhiều quạt thì loa hỏi lại. Hỏi trạng thái: “quạt đang bật hay tắt”, “thiết bị nào đang bật”, “kiểm tra thiết bị trong nhà”. Thiết bị Zigbee, Bluetooth chỉ hiện bộ trung tâm.</p></div>\n"
-        + "  </div>\n"
+        + "  </div>\n";
+    private static final String P8 = ""
         + "  <div class=\"pg\" id=\"p-ha\" data-title=\"Home Assistant\">\n"
         + "  <div class=\"card\" id=\"grp-ha\">\n"
-        + "    <h3>Home Assistant</h3>\n";
-    private static final String P8 = ""
+        + "    <h3>Home Assistant</h3>\n"
         + "    <small class=\"mute\">Điều khiển thiết bị trong nhà bằng giọng nói: “bật đèn phòng khách”, “tắt quạt”. Cần địa chỉ và mã truy cập dài hạn (Hồ sơ → Bảo mật → Mã truy cập dài hạn).</small>\n"
         + "    <label class=\"f\">Địa chỉ Home Assistant</label><input id=\"haUrl\" placeholder=\"http://192.168.1.10:8123\" autocomplete=\"off\">\n"
         + "    <label class=\"f\">Mã truy cập dài hạn</label><input id=\"haToken\" type=\"password\" autocomplete=\"off\">\n"
@@ -1437,9 +1437,9 @@ final class Ui {
         + "function api(n,b,get){\n"
         + "  return fetch('/api/'+n,get?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})})\n"
         + "    .then(function(r){return r.json()})\n"
-        + "    .then(function(j){if(j.ok===false&&j.need)keySheet(j.error);else if(j.ok===false&&j.error)toast(j.error,true);return j})\n"
-        + "    .catch(function(){toast('Không kết nối được với loa',true);return{ok:false}})}\n";
+        + "    .then(function(j){if(j.ok===false&&j.need)keySheet(j.error);else if(j.ok===false&&j.error)toast(j.error,true);return j})\n";
     private static final String P9 = ""
+        + "    .catch(function(){toast('Không kết nối được với loa',true);return{ok:false}})}\n"
         + "/* nút \"quay lại\" của điện thoại: đóng trang cài đặt / bảng nhập đang mở thay vì thoát trang */\n"
         + "var NAV=[],NAVSKIP=0;\n"
         + "function navOpen(fn){NAV.push(fn);try{history.pushState({n:NAV.length},'')}catch(e){}}\n"
@@ -1487,7 +1487,7 @@ final class Ui {
         + "  ['p-tin','M4 5.500h16v11H9.500L5 20v-3.500H4zM8 9.500h8M8 12.500h5',function(){return S.mail?'<i class=\"nb in\">'+S.mail+' tin mới</i>':''}],\n"
         + "  ['p-key','M14.500 9.500a4.500 4.500 0 1 0-4.200 4.500L12 16h2v2h2v2h4v-3.500l-5.700-5.700a4.500 4.500 0 0 0 .2-1.300M8.500 8.500h.01',function(){return S.owner?'Loa của chủ app':S.key==='trial'?'Premium, còn '+S.keyLeft+' ngày':S.key==='off'?'Bản Free':'Premium'}],\n"
         + "  ['p-free','M4 7h16M4 12h10M4 17h7M17 14l2.500 2.500L23 12',function(){return S.sim?'Đang chạy thử, còn '+S.sim+' phút':''}],\n"
-        + "  ['p-ota','M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15',function(){return SETNEW?'<i class=\"nb in\">Có bản mới</i>':esc(S.version||'')}],\n"
+        + "  ['p-ota','M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15',function(){return SETNEW||S.newVer?'<i class=\"nb in\">Có bản mới</i>':esc(S.version||'')}],\n"
         + "  ['p-dev','M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 17a3 3 0 1 0 0-6a3 3 0 0 0 0 6M12 7h.01',function(){return''}],\n"
         + "  ['p-log','M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',function(){return S.errors?'<i class=\"nb in\">'+S.errors+' lỗi</i>':''}]]]],SETNEW=false;\n"
         + "function optText(id){var e=$(id),o=e&&e.options&&[].filter.call(e.options,function(x){return x.value===String(CFG[id])})[0];return o?o.textContent.replace(/ \\(.*/,''):''}\n"
@@ -1621,10 +1621,10 @@ final class Ui {
         + "var PH='<div class=\"ph\">'+ICON_NOTE+'</div>';\n"
         + "function drawMusic(){\n"
         + "  var t=S.musicUrl||'', on=S.music, a=$('art'), isR=t.indexOf('Radio ')===0, th=S.musicThumb||'';\n"
-        + "  a.className='art'+(t?(isR?' radio':''):' idle');\n"
-        + "  var ic=th?'<img referrerpolicy=\"no-referrer\" src=\"'+esc(th)+'\" alt=\"\">':(isR?ICON_RADIO:ICON_NOTE);if(a._ic!==ic){a.innerHTML=ic;a._ic=ic}\n"
-        + "  $('pbg').style.backgroundImage=th?'url(\"'+th.replace(/\"/g,'')+'\")':'none';\n";
+        + "  a.className='art'+(t?(isR?' radio':''):' idle');\n";
     private static final String P10 = ""
+        + "  var ic=th?'<img referrerpolicy=\"no-referrer\" src=\"'+esc(th)+'\" alt=\"\">':(isR?ICON_RADIO:ICON_NOTE);if(a._ic!==ic){a.innerHTML=ic;a._ic=ic}\n"
+        + "  $('pbg').style.backgroundImage=th?'url(\"'+th.replace(/\"/g,'')+'\")':'none';\n"
         + "  $('npTitle').textContent=t||'Chưa phát gì';$('npArtist').textContent=S.musicArtist||'';\n"
         + "  $('npSub').innerHTML=t?(on?'<span class=\"eq\"><i></i><i></i><i></i></span>Đang phát':S.paused?'Tạm dừng':'Đang mở…')+(S.queue?' · còn '+S.queue+' bài':''):'Tìm bài hát hoặc chọn một đài bên dưới';\n"
         + "  $('tPos').textContent=fmt(S.pos);$('tDur').textContent=S.dur?fmt(S.dur):(isR&&on?'Trực tiếp':'0:00');\n"
@@ -1763,10 +1763,10 @@ final class Ui {
         + "var DVP='<svg viewBox=\"0 0 24 24\"><path d=\"M12 3.500v8M6.800 7a7.500 7.500 0 1 0 10.400 0\"/></svg>',DVC=[['#ff0000','Đỏ'],['#ff6400','Cam'],['#ffc800','Vàng'],['#00ff28','Xanh lá'],['#00ffc8','Xanh ngọc'],['#0028ff','Xanh dương'],['#9600ff','Tím'],['#ff3c96','Hồng']],DVW=[[2700,'#ffc98a','Trắng ấm'],[4000,'#ffe9d2','Trắng tự nhiên'],[6500,'#eaf3ff','Trắng lạnh']];\n"
         + "/* ---------- key của loa ---------- */\n"
         + "function labBar(){if(S.labNew&&CFG.uiLab&&!lab()){CFG.uiLab='true';sdOpts()}$('labBar').classList.toggle('hidden',!S.labNew)}\n"
-        + "function labSeen(open){S.labNew=false;labBar();api('labseen',{});if(open)go('set','grp-lib')}\n"
-        + "function tierDraw(){var k=S.key||'',e=$('tier'),t=k?k==='off'?'Free':'Premium':'';e.hidden=!t;e.textContent=t;e.className='tier '+(k==='off'?'free':'pre');document.title='XLUC R1'+(t?' '+t:'')}\n"
-        + "function tierGo(){keySheet()}\n";
+        + "function labSeen(open){S.labNew=false;labBar();api('labseen',{});if(open)go('set','grp-lib')}\n";
     private static final String P11 = ""
+        + "function tierDraw(){var k=S.key||'',e=$('tier'),t=k?k==='off'?'Free':'Premium':'';e.hidden=!t;e.textContent=t;e.className='tier '+(k==='off'?'free':'pre');document.title='XLUC R1'+(t?' '+t:'')}\n"
+        + "function tierGo(){keySheet()}\n"
         + "function keyBar(){tierDraw();var k=S.key||'',show=k==='off'||k==='trial';$('keyBar').classList.toggle('hidden',!show);if(!show)return;\n"
         + "  $('keyBarB').textContent=S.sim?'Về Premium':S.locked?'Liên hệ':'Nhập key';$('keyBarB').onclick=function(){S.sim?simGo():keySheet()};if(S.sim){$('keyBarT').textContent='Đang chạy thử bản Free';$('keyBarS').textContent='Tự về Premium sau '+S.sim+' phút';return}if(S.locked){$('keyBarT').textContent='Premium đã bị khóa';$('keyBarS').textContent='Người phát hành app đã khóa, loa đang dùng bản Free';return}\n"
         + "  $('keyBarT').textContent=k==='trial'?'Bản Premium còn '+S.keyLeft+' ngày':'Đang dùng bản Free';$('keyBarS').textContent=k==='trial'?'Đang mở đủ mọi tính năng':'Nhập key để mở đủ tính năng'}\n"
@@ -1845,10 +1845,10 @@ final class Ui {
         + " HOL={'1-1':'Tết Dương lịch','2-14':'Lễ tình nhân','2-27':'Thầy thuốc Việt Nam','3-8':'Quốc tế Phụ nữ','4-30':'Giải phóng miền Nam','5-1':'Quốc tế Lao động','6-1':'Quốc tế Thiếu nhi','6-28':'Ngày Gia đình','7-27':'Thương binh Liệt sĩ','9-2':'Quốc khánh','10-20':'Phụ nữ Việt Nam','10-31':'Halloween','11-20':'Nhà giáo Việt Nam','12-22':'Quân đội Nhân dân','12-24':'Đêm Giáng sinh','12-25':'Giáng sinh'},\n"
         + " LHOL={'1-1':'Mùng 1 Tết','1-2':'Mùng 2 Tết','1-3':'Mùng 3 Tết','1-15':'Rằm tháng Giêng','3-10':'Giỗ Tổ Hùng Vương','4-15':'Phật Đản','5-5':'Tết Đoan Ngọ','7-15':'Vu Lan','8-15':'Tết Trung thu','12-23':'Ông Công Ông Táo'},OFF=/Dương lịch|miền Nam|Lao động|Quốc khánh|Mùng|Giỗ Tổ/;\n"
         + "function hol(d){var k=d[0],a=[];var x=HOL[Math.floor(k/100)%100+'-'+k%100],y=!d[3]&&LHOL[d[2]+'-'+d[1]];if(x)a.push(x);if(y)a.push(y);return a}\n"
-        + "function calLoad(){if(!CAL.y){var d=new Date();CAL.y=d.getFullYear();CAL.m=d.getMonth()+1}\n"
-        + "  return api('notes',{action:'month',y:CAL.y,m:CAL.m}).then(function(j){if(!j.days)return;CAL.today=j.today;CAL.days=j.days;CAL.notes={};j.notes.forEach(function(n){CAL.notes[n.id]=n});\n"
-        + "    if(!CAL.sel)CAL.sel=j.today;calDraw()})}\n";
+        + "function calLoad(){if(!CAL.y){var d=new Date();CAL.y=d.getFullYear();CAL.m=d.getMonth()+1}\n";
     private static final String P12 = ""
+        + "  return api('notes',{action:'month',y:CAL.y,m:CAL.m}).then(function(j){if(!j.days)return;CAL.today=j.today;CAL.days=j.days;CAL.notes={};j.notes.forEach(function(n){CAL.notes[n.id]=n});\n"
+        + "    if(!CAL.sel)CAL.sel=j.today;calDraw()})}\n"
         + "function calGo(n){if(n===0){CAL.y=Math.floor(CAL.today/1e4);CAL.m=Math.floor(CAL.today/100)%100;CAL.sel=CAL.today}\n"
         + "  else{CAL.m+=n;if(CAL.m<1){CAL.m=12;CAL.y--}if(CAL.m>12){CAL.m=1;CAL.y++}var k=CAL.y*100+CAL.m;CAL.sel=Math.floor(CAL.today/100)===k?CAL.today:k*100+1}calLoad()}\n"
         + "function calDraw(){$('calT').textContent='Tháng '+CAL.m+', '+CAL.y;var cur=CAL.y*100+CAL.m,ds=CAL.days;\n"
@@ -1964,9 +1964,9 @@ final class Ui {
         + "function sdClear(){if(!confirm('Xóa cả '+SD.length+' tiếng trong kho?'))return;api('sounds',{action:'clear'}).then(function(j){sdGot(j);if(j.ok!==false){$('sdSt').textContent='Kho đang trống, loa dùng tiếng có sẵn.';toast('Đã xóa hết')}})}\n"
         + "function sdUp(inp){var f=[].slice.call(inp.files),n=0,bad=0;inp.value='';if(!f.length)return;var w=0,b=0;\n"
         + "  (function next(){if(!f.length){$('sdSt').textContent=(n?'Đã thêm '+n+' tiếng'+(w||b?', tự gán: '+[w?w+' tiếng gọi':'',b?b+' tiếng tạm biệt':''].filter(Boolean).join(', ')+'.':'. Bấm Gọi hoặc Tạm biệt để dùng.'):'Chưa thêm được tiếng nào.')+(bad?' '+bad+' file không đọc được.':'');sdLoad();return}\n"
-        + "    var x=f.shift();$('sdSt').textContent='Đang gửi '+x.name+'…';if(x.size>40<<20){bad++;toast(x.name+': quá lớn (tối đa 40 MB)',true);next();return}\n"
-        + "    fetch('/api/soundupload?name='+encodeURIComponent(x.name),{method:'POST',body:x}).then(function(r){return r.json()}).then(function(j){if(j.ok){n+=j.added||0;w+=j.wake||0;b+=j.bye||0;sdGot(j)}else{bad++;toast(j.error,true)}next()}).catch(function(){bad++;toast('Không gửi được '+x.name,true);next()})})()}\n";
+        + "    var x=f.shift();$('sdSt').textContent='Đang gửi '+x.name+'…';if(x.size>40<<20){bad++;toast(x.name+': quá lớn (tối đa 40 MB)',true);next();return}\n";
     private static final String P13 = ""
+        + "    fetch('/api/soundupload?name='+encodeURIComponent(x.name),{method:'POST',body:x}).then(function(r){return r.json()}).then(function(j){if(j.ok){n+=j.added||0;w+=j.wake||0;b+=j.bye||0;sdGot(j)}else{bad++;toast(j.error,true)}next()}).catch(function(){bad++;toast('Không gửi được '+x.name,true);next()})})()}\n"
         + "function endTest(){var w=v('endSound');api('config',{endSound:w}).then(function(j){if(j.ok===false)return;CFG.endSound=w;api('sounds',{action:'end'}).then(function(r){if(r.ok)toast('Đang phát trên loa')})})}\n"
         + "function tmAdd(){var t=v('tmText');if(!t){$('tmText').focus();return}\n"
         + "  api('timers',{action:'add',text:t}).then(function(j){if(j.ok){toast(j.message||'Đã thêm');$('tmText').value='';st()}})}\n"
@@ -2093,9 +2093,9 @@ final class Ui {
         + "  return'<div class=\"loa\"><svg viewBox=\"0 0 390 180\" aria-hidden=\"true\">'+r+'<rect x=\"112\" y=\"64\" width=\"166\" height=\"52\" rx=\"26\" fill=\"#d9a441\"/><text x=\"195\" y=\"99\" text-anchor=\"middle\" font-family=\"Josefin Sans,sans-serif\" font-weight=\"700\" font-size=\"26\" fill=\"#4a0f0b\">XLUC R1</text></svg></div>'+\n"
         + "  '<div class=\"dial\"><b>'+ft('dai')+'</b><div class=\"ruler\"><i></i></div><div class=\"sts\">'+VST.map(function(n,i){return'<button class=\"t-press\" onclick=\"radio(VST['+i+'])\">'+n.replace('VOV Giao','Giao')+'</button>'}).join('')+'</div></div>'+\n"
         + "  '<div class=\"kn\"><button class=\"t-press\" onclick=\"daiPower()\"><span class=\"num pw\"><i><svg width=\"8\" height=\"40\" viewBox=\"0 0 8 40\"><rect x=\"2\" y=\"1\" width=\"4\" height=\"17\" rx=\"2\" fill=\"#4a0f0b\"/></svg></i></span>'+ft('power')+'</button><button class=\"nut t-press\" onclick=\"listen()\" aria-label=\"Bấm để nói\">'+fi('mic',54,1.8)+'</button><button class=\"t-press\" onclick=\"faceLamp()\"><span class=\"num\"><i class=\"bul\">'+fi('lamp',26)+'</i></span>'+ft('lamp')+'</button></div>'+\n"
-        + "  '<div aria-live=\"polite\"><p class=\"st\">'+ft('state')+'</p><p class=\"hi\">'+ft('hint')+'</p></div><div class=\"lk\">'+[1,2,3,5].map(function(n){return'<button class=\"t-press\" onclick=\"'+FQ[n][2]+'\">'+FQ[n][1]+'</button>'}).join('')+'</div>'},\n"
-        + " draw:function(e,V){var i=vovNow(),n=e.querySelector('.ruler i');n.style.opacity=i<0?0:1;if(i>=0)n.style.left=[11,36,61,86][i]+'%';[].forEach.call(e.querySelectorAll('.sts button'),function(b,x){b.classList.toggle('on',x===i)});e.querySelector('.pw').style.transform='rotate('+(S.music?50:-60)+'deg)';e.querySelector('.bul').style.background=V.lit?'#fff0b0':'#a08a5c'}},\n";
+        + "  '<div aria-live=\"polite\"><p class=\"st\">'+ft('state')+'</p><p class=\"hi\">'+ft('hint')+'</p></div><div class=\"lk\">'+[1,2,3,5].map(function(n){return'<button class=\"t-press\" onclick=\"'+FQ[n][2]+'\">'+FQ[n][1]+'</button>'}).join('')+'</div>'},\n";
     private static final String P14 = ""
+        + " draw:function(e,V){var i=vovNow(),n=e.querySelector('.ruler i');n.style.opacity=i<0?0:1;if(i>=0)n.style.left=[11,36,61,86][i]+'%';[].forEach.call(e.querySelectorAll('.sts button'),function(b,x){b.classList.toggle('on',x===i)});e.querySelector('.pw').style.transform='rotate('+(S.music?50:-60)+'deg)';e.querySelector('.bul').style.background=V.lit?'#fff0b0':'#a08a5c'}},\n"
         + "lich:{html:function(){return'<div class=\"to\"><div class=\"lo\"></div><p class=\"thang\">'+lc('thang')+'</p><p class=\"so\"></p><p class=\"thu\">'+lc('thu')+'</p><p class=\"le\">'+lc('le')+'</p><div class=\"am\"><b>'+lc('ngaya')+'</b><div>'+lc('thanga')+'<br>'+lc('nama')+'</div></div><div class=\"xe\"><button onclick=\"lichGo(-1)\">Hôm trước</button><button onclick=\"lichGo(1)\">Xé tờ này</button></div></div><div class=\"viec\"></div>'+\n"
         + "  '<div class=\"noi\"><button class=\"t-press\" onclick=\"listen()\" aria-label=\"Bấm để nói\">'+fi('mic',38)+'</button><div aria-live=\"polite\"><p class=\"st\">'+ft('state')+'</p><p class=\"hi\">'+ft('hint')+'</p></div></div><div class=\"g3\">'+[0,1,2,3,4,5].map(function(n){return'<button class=\"t-press\" onclick=\"'+FQ[n][2]+'\">'+(n===4?ft('lamp'):FQ[n][1])+'</button>'}).join('')+'</div>'},\n"
         + " draw:function(e){lichDraw(e)}},\n"
@@ -2186,11 +2186,11 @@ final class Ui {
         + "  $('glassSt').textContent='Trình duyệt này không làm mờ nền được nên vẫn dùng giao diện thường. Hãy cập nhật Chrome hoặc Safari.';\n"
         + "$('glassSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var g=b.getAttribute('data-g');\n"
         + "  glassApply(g);api('config',{uiGlass:g}).then(function(j){if(j.ok!==false){CFG.uiGlass=g;toast(g==='off'?'Đã tắt kính mờ':'Đã đổi kính mờ')}})});\n"
-        + "\n"
+        + "\n";
+    private static final String P15 = ""
         + "/* ---------- đèn LED: bản dịch JavaScript của LedArt.java (sửa một bên thì sửa cả bên kia, Tests so khớp) ---------- */\n"
         + "/*LED-ART-BEGIN*/\n"
-        + "var LA=(function(){var B=15,R=24,TAU=2*Math.PI,W=[1,1,1],fl=Math.floor,mn=Math.min,mx=Math.max,ab=Math.abs,ex=Math.exp,pw=Math.pow;\n";
-    private static final String P15 = ""
+        + "var LA=(function(){var B=15,R=24,TAU=2*Math.PI,W=[1,1,1],fl=Math.floor,mn=Math.min,mx=Math.max,ab=Math.abs,ex=Math.exp,pw=Math.pow;\n"
         + "function fr(x){return x-fl(x)}function cl(x){return x<0?0:x>1?1:x}function sn(x){return Math.sin(TAU*x)}function hs(n){return fr(Math.sin(n*12.9898+4.1414)*43758.5453)}\n"
         + "function ring(a,b){var d=ab(fr(a)-fr(b));return d>.5?1-d:d}\n"
         + "function noise(x,s){var i=fl(x),f=x-i;f=f*f*(3-2*f);return hs(i+s*57)*(1-f)+hs(i+1+s*57)*f}\n"
@@ -2330,10 +2330,10 @@ final class Ui {
         + "  $('stockBtn').disabled=true;$('stockSt').textContent=lock?'Đang khóa…':'Đang mở khóa…';api('otherapps',{action:'stock',off:lock}).then(function(j){if(j.ok===false){stockLoad();return}stockState(j);toast(lock?'Đã khóa trợ lý gốc':'Đã mở khóa: rút điện loa cắm lại để nó chạy')})}\n"
         + "function stockDraw(j){if(!j.ok)return;var o=j.others||[];\n"
         + "  $('stockBox').innerHTML=o.length?o.map(function(a){return'<div class=\"it\"><div class=\"m\"><b>'+esc(a.pkg)+'</b><small>'+(a.off?'Đang tắt':'Đang bật')+'</small></div><button class=\"btn sm ghost\" data-p=\"'+esc(a.pkg)+'\" data-o=\"'+(a.off?0:1)+'\" onclick=\"stockSet(this)\">'+(a.off?'Bật lại':'Tắt')+'</button></div>'}).join(''):'<div class=\"empty\">Không có app nào khác cài thêm</div>'}\n"
-        + "function stockList(){$('stockBox').innerHTML='<div class=\"empty\">Đang xem…</div>';api('otherapps').then(function(j){if(j.ok===false){$('stockBox').innerHTML='';return}stockDraw(j)})}\n"
-        + "function stockSet(b){var off=b.dataset.o==='1';if(off&&!confirm('Tắt app '+b.dataset.p+' trên loa? Bật lại được bất cứ lúc nào ở đây.'))return;b.disabled=true;\n"
-        + "  api('otherapps',{action:'set',pkg:b.dataset.p,off:off}).then(function(j){b.disabled=false;stockDraw(j);if(j.ok)toast(off?'Đã tắt app':'Đã bật lại app')})}\n";
+        + "function stockList(){$('stockBox').innerHTML='<div class=\"empty\">Đang xem…</div>';api('otherapps').then(function(j){if(j.ok===false){$('stockBox').innerHTML='';return}stockDraw(j)})}\n";
     private static final String P16 = ""
+        + "function stockSet(b){var off=b.dataset.o==='1';if(off&&!confirm('Tắt app '+b.dataset.p+' trên loa? Bật lại được bất cứ lúc nào ở đây.'))return;b.disabled=true;\n"
+        + "  api('otherapps',{action:'set',pkg:b.dataset.p,off:off}).then(function(j){b.disabled=false;stockDraw(j);if(j.ok)toast(off?'Đã tắt app':'Đã bật lại app')})}\n"
         + "function alarmTest(){var w=v('alarmSound');api('config',{alarmSound:w}).then(function(j){if(j.ok===false)return;CFG.alarmSound=w;\n"
         + "  api('alarmtest').then(function(r){if(r.ok)toast(w==='custom'&&!r.custom?'Chưa có file tải lên: loa phát tiếng mặc định':'Đang phát âm báo thức trên loa')})})}\n"
         + "function alarmUp(inp){var f=inp.files[0];if(!f)return;if(f.size>15<<20){toast('File quá lớn (tối đa 15 MB)',true);return}$('alarmSndSt').textContent='Đang tải lên '+f.name+'…';\n"
@@ -2432,10 +2432,10 @@ final class Ui {
         + "function burst(x,y,arr,n,r,size,css){if(CALM)n=Math.min(n,4);for(var i=0;i<n;i++){var a=Math.random()*6.283,d=r*(.4+Math.random()*.6),dx=Math.cos(a)*d,dy=Math.sin(a)*d-r*.35,z=size*(.7+Math.random()*.6);\n"
         + "  var e=sp(pick(arr),x-z/2,y-z/2,'font-size:'+z.toFixed(0)+'px;'+(css||''));go2(e,[{transform:'translate(0,0) scale(.3)',opacity:1},{transform:'translate('+dx+'px,'+dy+'px) scale(1) rotate('+(Math.random()*240-120)+'deg)',opacity:1,offset:.45},{transform:'translate('+dx*1.25+'px,'+(dy+r*1.3)+'px) scale(.8) rotate('+(Math.random()*500-250)+'deg)',opacity:0}],1100+Math.random()*700,'cubic-bezier(.2,.7,.4,1)')}}\n"
         + "function sparks(x,y,n,r){var c=pick(['#fde047','#f87171','#60a5fa','#34d399','#f472b6','#fff']);if(CALM)n=8;for(var i=0;i<n;i++){var a=i/n*6.283,d=r*(.75+Math.random()*.3),e=sp('',x-3,y-3,'width:6px;height:6px;border-radius:50%;background:'+c+';box-shadow:0 0 8px '+c);\n"
-        + "  go2(e,[{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*d+'px,'+Math.sin(a)*d+'px)',opacity:1,offset:.6},{transform:'translate('+Math.cos(a)*d*1.08+'px,'+(Math.sin(a)*d+r*.4)+'px) scale(.2)',opacity:0}],1300,'cubic-bezier(.1,.8,.3,1)')}}\n"
-        + "function shake(e,k,ms){if(e.animate&&!CALM)e.animate(k,{duration:ms||700,easing:'ease-in-out'})}\n"
-        + "var SWING=[{transform:'rotate(0)'},{transform:'rotate(26deg)'},{transform:'rotate(-22deg)'},{transform:'rotate(16deg)'},{transform:'rotate(-10deg)'},{transform:'rotate(0)'}],\n";
+        + "  go2(e,[{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*d+'px,'+Math.sin(a)*d+'px)',opacity:1,offset:.6},{transform:'translate('+Math.cos(a)*d*1.08+'px,'+(Math.sin(a)*d+r*.4)+'px) scale(.2)',opacity:0}],1300,'cubic-bezier(.1,.8,.3,1)')}}\n";
     private static final String P17 = ""
+        + "function shake(e,k,ms){if(e.animate&&!CALM)e.animate(k,{duration:ms||700,easing:'ease-in-out'})}\n"
+        + "var SWING=[{transform:'rotate(0)'},{transform:'rotate(26deg)'},{transform:'rotate(-22deg)'},{transform:'rotate(16deg)'},{transform:'rotate(-10deg)'},{transform:'rotate(0)'}],\n"
         + " HOP=[{transform:'translateY(0) scale(1,1)'},{transform:'translateY(0) scale(1.15,.82)'},{transform:'translateY(-70px) scale(.94,1.08)'},{transform:'translateY(0) scale(1.12,.86)'},{transform:'none'}],\n"
         + " WOB=[{transform:'rotate(0)'},{transform:'rotate(-9deg)'},{transform:'rotate(9deg)'},{transform:'rotate(-7deg)'},{transform:'rotate(5deg) scale(1.12)'},{transform:'none'}];\n"
         + "function wish(t){var e=sp('',0,0);e.className='wish';e.style.cssText='';e.textContent=t;go2(e,[{transform:'translateY(24px) scale(.8)',opacity:0},{transform:'none',opacity:1,offset:.09},{transform:'none',opacity:1,offset:.88},{transform:'translateY(-20px)',opacity:0}],3800)}\n"
@@ -2558,11 +2558,11 @@ final class Ui {
         + "var TAP={village:['🍃,🌼','pluck'],beach:['💦,🐚','wave'],ocean:['○,🐟','pop'],forest:['🍃,✨','chirp'],sakura:['🌸,✿','wind'],rain:['💧','drip'],aurora:['❄,✨','wind'],love:['❤️,💗','sweet'],halloween:['🦇','click'],space:['✨,⭐','comet'],city:['✨,💛','beep'],farm:['🌼,🌾','pluck'],desert:['🟡,💨','wind'],dino:['🌿,🦴','low'],fairy:['✨,⭐','magic'],candy:['🍬,🍭','pop'],band:['🎵,🎶','pluck'],football:['🎉','whistle'],game:['⭐,💥','coin'],fair:['🎉,🎈','carousel']};\n"
         + "function hit(e,x,y,p){var r=e.getBoundingClientRect();return r.width&&x>=r.left-p&&x<=r.right+p&&y>=r.top-p&&y<=r.bottom+p}\n"
         + "document.addEventListener('click',function(ev){var root=document.documentElement,on=root.classList.contains('play');\n"
-        + "  if(!root.classList.contains('hasthm')||document.body.classList.contains('hasbg'))return;\n"
+        + "  if(!root.classList.contains('hasthm')||document.body.classList.contains('hasbg'))return;\n";
+    private static final String P18 = ""
         + "  if(ev.target.closest('#musP,button,a,input,select,textarea,label,summary,[onclick],.it,.tabs,.npbar,.top,#playX,.b'))return;\n"
         + "  if(!on&&window.getSelection&&String(getSelection()))return;\n"
-        + "  var x=ev.clientX,y=ev.clientY,l=$('thm').querySelectorAll('.dec'),i,id=$('thm')._id;\n";
-    private static final String P18 = ""
+        + "  var x=ev.clientX,y=ev.clientY,l=$('thm').querySelectorAll('.dec'),i,id=$('thm')._id;\n"
         + "  for(i=l.length-1;i>=0;i--)if(hit(l[i],x,y,on?8:0)){(ACT[l[i].textContent]||function(){})(l[i],x,y);return}\n"
         + "  l=$('thm').querySelectorAll('.gar i');                              // dây đèn: mỗi bóng một nốt, gõ thành giai điệu được\n"
         + "  for(i=0;i<l.length;i++)if(hit(l[i],x,y,on?11:5)){bell([523,587,659,698,784,880,988,1047,1175,1319,1397,1568,1760,1976][i],0,.4);l[i].style.background=l[i].style.color=pick(['#ef4444','#facc15','#22c55e','#3b82f6','#f472b6','#fff']);l[i].style.boxShadow='0 0 18px 5px';sparks(x,y,8,34);return}\n"
@@ -2703,9 +2703,9 @@ final class Ui {
         + "function wxFind(){var q=v('wxQ'),k=noDau(q),L=(WXP||[]).filter(function(x){return!k||noDau(x.n+' '+x.m).indexOf(k)>=0});$('wxL').innerHTML=L.map(wxRow).join('')||'<div class=\"empty\">Đang tìm…</div>';clearTimeout(wxFind.t);\n"
         + "  if(k.length>2)wxFind.t=setTimeout(function(){api('weather',{action:'find',q:q}).then(function(j){if(!$('wxL')||v('wxQ')!==q||!j.list)return;var M=j.list.map(function(x){x.far=1;return x});$('wxL').innerHTML=(L.map(wxRow).join('')+(M.length?'<div class=\"setn\">Huyện, xã, nơi khác</div>'+M.map(wxRow).join(''):''))||'<div class=\"empty\">Không thấy nơi này. Thử tên không dấu, hoặc tên huyện gần đó.</div>'})},500)}\n"
         + "function wxSet(n,g){api('config',{weatherCity:n,weatherGeo:n+'|'+g}).then(function(c){if(!c.mode)return;CFG.weatherCity=c.weatherCity;CFG.weatherGeo=c.weatherGeo;shClose();toast('Đã lưu: '+n);WX.d=null;wxLoad(1);setDraw()})}\n"
-        + "/* ---------- có bản mới / vừa lên bản mới ---------- */\n"
-        + "function updBar(){var n=S.upd,w=S.newVer,skip='';try{skip=localStorage.getItem('updSkip')||''}catch(e){}var k=n?'n'+n.v+n.t.length:w&&skip!==w?'w'+w+(updBar.t||''):'';$('updBar').classList.toggle('hidden',!k);if(updBar.k===k||!k)return;updBar.k=k;\n";
+        + "/* ---------- có bản mới / vừa lên bản mới ---------- */\n";
     private static final String P19 = ""
+        + "function updBar(){var n=S.upd,w=S.newVer,skip='';try{skip=localStorage.getItem('updSkip')||''}catch(e){}var k=n?'n'+n.v+n.t.length:w&&skip!==w?'w'+w+(updBar.t||''):'';$('updBar').classList.toggle('hidden',!k);if(updBar.k===k||!k)return;updBar.k=k;\n"
         + "  if(n){$('updT').textContent='Loa vừa lên bản '+n.v;$('updS').textContent=n.t||'Đã cập nhật xong.';$('updB').textContent='Đã xem';$('updB').onclick=function(){S.upd=null;updBar();api('update',{action:'seen'})};$('updL').textContent='Xem phiên bản';$('updL').onclick=function(){go('set','p-ota')};return}\n"
         + "  $('updT').textContent='Có bản mới '+w;$('updS').textContent=updBar.t||'Đang xem có gì mới…';$('updB').textContent='Cập nhật ngay';$('updB').onclick=function(){go('set','p-ota');ota('install')};$('updL').textContent='Để sau';$('updL').onclick=function(){try{localStorage.setItem('updSkip',w)}catch(e){}updBar()};\n"
         + "  if(updBar.f!==w){updBar.f=w;api('update',{},true).then(function(j){updBar.t=(j.notes||'Bản vá lỗi và cải tiến.')+(CFG.autoUpdate==='true'?'\\nLoa cũng tự cập nhật khi rảnh.':'');updBar()})}}\n"
@@ -2842,10 +2842,10 @@ final class Ui {
         + "  if(j.working){clearTimeout(drawOta._t);drawOta._t=setTimeout(function(){api('update',{},true).then(drawOta)},1500)}}\n"
         + "function ota(a){$('otaSt').textContent=a==='check'?'Đang kiểm tra…':'Bắt đầu cập nhật…';\n"
         + "  return api('update',{action:a}).then(function(j){drawOta(j);if(j.ok!==false&&a==='install')toast('Đang tải và cài bản mới — loa sẽ tự khởi động lại')})}\n"
-        + "function rollback(){if(!confirm('Cài lại bản trước? Loa sẽ khởi động lại.'))return;\n"
-        + "  api('update',{action:'rollback'}).then(function(j){if(j.ok!==false){drawOta(j);toast('Đang quay về bản trước — loa sẽ tự khởi động lại')}})}\n"
-        + "function otaMethod(){$('otaMethod').textContent='Đang thử…';api('update',{action:'method'}).then(function(j){if(j.ok!==false)$('otaMethod').textContent='Cách cài trên loa này: '+j.method})}\n";
+        + "function rollback(){if(!confirm('Cài lại bản trước? Loa sẽ khởi động lại.'))return;\n";
     private static final String P20 = ""
+        + "  api('update',{action:'rollback'}).then(function(j){if(j.ok!==false){drawOta(j);toast('Đang quay về bản trước — loa sẽ tự khởi động lại')}})}\n"
+        + "function otaMethod(){$('otaMethod').textContent='Đang thử…';api('update',{action:'method'}).then(function(j){if(j.ok!==false)$('otaMethod').textContent='Cách cài trên loa này: '+j.method})}\n"
         + "function save(){return api('config',collect()).then(function(j){if(j.ok!==false){fill(j);toast('Đã lưu cài đặt ✓');st()}})}\n"
         + "function preset(u){$('oaUrl').value=u;$('oaModel').value='';$('oaKey').value='';\n"
         + "  document.querySelector('input[name=mode][value=openai]').checked=true;drawModes();setDirty(true);\n"

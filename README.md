@@ -1,9 +1,15 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.32.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.33.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.33 — chúc ngủ ngon, nhạc tự tắt, báo bản mới
+
+- **Mở nhạc, đài hay chế độ ngủ thì loa nói một câu**, kể cả khi bấm trên trang (trước đây chỉ nói khi được nhờ bằng giọng nói). Đang nghe mà đổi bài thì loa không nói. Tắt ở Cài đặt → Trợ lý AI.
+- **Vừa ngủ vừa nghe nhạc**: “bật chế độ ngủ 30 phút và mở nhạc nhẹ”, “mở bài lạc trôi rồi bật chế độ ngủ”. Loa báo đã mở bài gì, bao lâu nữa tự tắt rồi chúc ngủ ngon. Nhạc nhỏ dần trong 2 phút cuối rồi tắt.
+- **Báo bản mới**: vừa lên bản mới thì loa nói một câu vào ban ngày lúc rảnh; mở trang là loa hỏi lại xem có bản mới không (30 phút một lần); mục Phiên bản có nhãn “Có bản mới”.
 
 ### Bản 2.32 — quản lý cả loa chủ app từ web
 
