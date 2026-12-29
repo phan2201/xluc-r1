@@ -9,7 +9,7 @@ import org.json.JSONObject;
  * locks(): tải danh sách loa bị khóa Premium về tự so, không gửi mã máy đi, nên chạy cả khi đã tắt báo.
  */
 final class Report {
-    static final String URL = "https://script.google.com/macros/s/AKfycbxXB_Dp-2sBaQ8CW24zskPSe2eFjwXT35vw7Ifkdvk3jglVCkMWe3rLXySPeqxQp-3o/exec";
+    static final String URL = "https://script.google.com/macros/s/AKfycbyo0KGPgWu8DLLllmTyTa9ZlkE-hJ-ot_jumFgZMM5mq7JGeAasMwSPNMZgCUUbSk--/exec";
     static String url() { return System.getProperty("r1.report", URL); }
     static final long FIRST = 5 * 60000L, EVERY = 24 * 3600000L, RETRY = 3600000L;
 

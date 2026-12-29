@@ -142,6 +142,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
 - 2.31 (web quản lý): `tools/quan-ly.html` nằm trong `thong-ke.gs` (`TRANG`, `gen_ui.py` ghép; `python3 tools/gen_ui.py <file>` xuất bản đủ để dán), mở bằng `Report.URL?web=1`, gọi `goi()` qua `google.script.run`. **Mọi hàm khác trong `.gs` phải có `_` ở cuối tên**, không thì ai mở trang cũng gọi được không cần mật khẩu.
   `BAN` = 4. Tin “KEY: …” từ chủ app → `Activation.gift` tự nhận key (vẫn kiểm tra chữ ký). Không làm lệnh điều khiển từ xa loa của người khác.
 - 2.32: loa chủ app do **bạn của người dùng giữ**, người dùng quản lý từ web. `Activation.owner()` = đúng mã `OWNER` và không bị khóa: khóa là mất luôn quyền chủ. `Inbox.boss` = đã đăng ký nhận thư của mọi loa (nơi nhận trả về `ten`); chưa đăng ký thì loa chủ nhắn như loa thường. Web có nút bỏ đăng ký (`thoi`). `BAN` = 5.
+- **Chờ phát ở bản kế** (đã có trong main, chưa phát hành): `Report.URL` đổi sang bảng tính mới của người dùng (29/12/2026, `BAN` 5). Loa từ 2.32 trở xuống vẫn báo về bảng cũ (`BAN` 2, nằm ở tài khoản khác, người dùng không vào được).
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.
