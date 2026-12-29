@@ -1,9 +1,9 @@
 {
- "versionCode": 64,
- "versionName": "2.29",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/1566e175a0d307ea64324b6a8969973820a1d043/XLUC-R1-2.29.apk",
- "sha256": "f793af544a89fc0a5994311c22c9bfd1980c623723feb9abb2d4d31b0fe597bc",
- "size": 10653775,
- "notes": "Cải thiện phần Premium: trang của loa ghi rõ khi Premium bị người phát hành khóa. Lần báo mỗi ngày có thêm ngày hết Premium. Gồm cả 8 kiểu giao diện của bản 2.28.",
- "source": "dae0201d6f7cc6fb99e11e73e7b4f6736a9c6f3c"
+ "versionCode": 65,
+ "versionName": "2.30",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/e28d3a5984a543b0eed102b189bfd1619c25387d/XLUC-R1-2.30.apk",
+ "sha256": "79806a3fa38a2756485c05fa1b81b9dd88ed4251cda4cfdadb03fd790d31005d",
+ "size": 10694735,
+ "notes": "Loa nói một câu khi mở nhạc, mở đài hay bật thiết bị xong. Tiếng mưa, sấm, sóng, suối là bản thu thật. Tìm bài hát theo lời. Nói thoáng với thiết bị trong nhà, hỏi được đang bật hay tắt. Chọn tỉnh thành xem thời tiết 7 ngày. Nhắn tin với người phát hành.",
+ "source": "e8c59547cd4526236f58c693105b335f88bcd6ed"
 }
