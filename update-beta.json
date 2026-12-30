@@ -1,9 +1,9 @@
 {
- "versionCode": 70,
- "versionName": "2.35",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/ecbb8415f3d1ccf5007a3e38710042856e769b6c/XLUC-R1-2.35.apk",
- "sha256": "c7f99d8cac136ee33f1b1cd220c8b450d986c757092ee8a7003e9e4363fafe94",
+ "versionCode": 71,
+ "versionName": "2.36",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/daabb82030c3ecb3807a5a2fe454d9c7846d8ddb/XLUC-R1-2.36.apk",
+ "sha256": "15d36e236981f0c59ea6409511555d1935ca450b04caa148f9674fca3234dfb6",
  "size": 10715215,
- "notes": "Nhận lệnh mở nhạc xong là loa tắt mic, nói xong câu báo mới nghe lại, nên không còn chồng chéo lệnh. Trang và đèn hiện đúng “đang tìm bài”, “đang nói”. Đang tìm bài mà bấm nút thì loa thôi tìm.",
- "source": "1168c9e1f06f7f0b1c91112b6619a58f883af2a7"
+ "notes": "Sửa tận gốc lỗi loa vẫn nghe và trả lời chồng lên nhau sau khi nhận lệnh mở nhạc: nhận lệnh xong là đóng hẳn phiên trò chuyện, không tự nối lại.",
+ "source": "7e3836bce6c431a494d54945b408f50b675b3c3e"
 }
