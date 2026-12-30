@@ -1,9 +1,9 @@
 {
- "versionCode": 71,
- "versionName": "2.36",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/daabb82030c3ecb3807a5a2fe454d9c7846d8ddb/XLUC-R1-2.36.apk",
- "sha256": "15d36e236981f0c59ea6409511555d1935ca450b04caa148f9674fca3234dfb6",
- "size": 10715215,
- "notes": "Sửa tận gốc lỗi loa vẫn nghe và trả lời chồng lên nhau sau khi nhận lệnh mở nhạc: nhận lệnh xong là đóng hẳn phiên trò chuyện, không tự nối lại.",
- "source": "7e3836bce6c431a494d54945b408f50b675b3c3e"
+ "versionCode": 72,
+ "versionName": "2.37",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f87291a05f406bd5b38c81c4a4ed4f5e61018cff/XLUC-R1-2.37.apk",
+ "sha256": "7e3017fe8bffc28c4f7e1e247957e660c2c719fc209872ba378c500614671ef7",
+ "size": 10723407,
+ "notes": "Mỗi lúc chỉ một giọng nói, giọng Google không chen vào lúc trợ lý đang trò chuyện. Hạn chế giọng Google: mở nhạc, bật tắt thiết bị thì trợ lý báo bằng giọng của nó; chỉnh âm lượng, chuyển bài thì loa làm luôn, không đọc.",
+ "source": "7f6e5b207e1b5740ad2ec7e99686abd29de40ca0"
 }
