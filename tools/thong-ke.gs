@@ -13,9 +13,10 @@
  * Tên hàm có dấu _ ở cuối là để trang web không gọi thẳng được: chỉ doGet, doPost và goi() là cửa vào, đều tự kiểm tra mật khẩu.
  */
 const MAT_KHAU = 'DOI-MAT-KHAU-NAY';
+const MAT_KHAU_2 = '';                                 // mật khẩu cho người quản lý cùng, khác mật khẩu trên, từ 6 chữ. Trống = không dùng. Người này làm được mọi việc nhưng không thấy loa chủ app và các loa bạn ẩn
 const TOI_DA = 5000;                                  // số loa tối đa, chặn người phá gửi mã giả
-const COT = ['Mã máy', 'Tên', 'Lần đầu', 'Lần cuối', 'Phiên bản', 'Key', 'Hạn key (ngày, 0 = mãi)', 'Hết Premium', 'Khóa Premium', 'Hộp thư', 'Ghi chú', 'Key đã cấp'];
-const BAN = 5;                                         // bản của file này, bảng của chủ app dựa vào đây để biết có cần dán lại không
+const COT = ['Mã máy', 'Tên', 'Lần đầu', 'Lần cuối', 'Phiên bản', 'Key', 'Hạn key (ngày, 0 = mãi)', 'Hết Premium', 'Khóa Premium', 'Hộp thư', 'Ghi chú', 'Key đã cấp', 'Ẩn với người quản lý cùng'];
+const BAN = 6;                                         // bản của file này, bảng của chủ app dựa vào đây để biết có cần dán lại không
 
 function bang_() {
   const s = SpreadsheetApp.getActive();
@@ -50,6 +51,7 @@ function doPost(e) {
     dau = !r[2]; moi = dau || !r[3] || ngay_(new Date(r[3])) !== ngay_(now);
     if (dau) r[2] = now;
     r[3] = now; r[4] = String(o.v || '').replace(/[^0-9.]/g, '').slice(0, 12); r[5] = /^(trial|on|off|owner)$/.test(o.k) ? o.k : '';
+    if (r[5] === 'owner' && !r[12]) r[12] = 'x';          // loa chủ app: mặc định chỉ chủ chính thấy, kể cả sau này bị khóa
     if (o.e !== undefined) r[7] = Number(o.e) > 0 ? new Date(Number(o.e)) : '';
   }, false, function () { if (moi) dem_(dau); });
   return tra_({ ok: true });
@@ -66,8 +68,19 @@ function goi(t) {
 function chuApp_(o) {
   const kho = CacheService.getScriptCache(), sai = Number(kho.get('sai')) || 0;
   if (sai >= 30) return { ok: false, loi: 'cho' };
-  if (MAT_KHAU === 'DOI-MAT-KHAU-NAY' || o.w !== MAT_KHAU) { kho.put('sai', String(sai + 1), 600); Utilities.sleep(1000); return { ok: false, loi: MAT_KHAU === 'DOI-MAT-KHAU-NAY' ? 'chuadat' : 'sai' }; }
+  const phu = MAT_KHAU !== 'DOI-MAT-KHAU-NAY' && MAT_KHAU_2.length >= 6 && MAT_KHAU_2 !== MAT_KHAU && o.w === MAT_KHAU_2;
+  if (!phu && (MAT_KHAU === 'DOI-MAT-KHAU-NAY' || o.w !== MAT_KHAU)) { kho.put('sai', String(sai + 1), 600); Utilities.sleep(1000); return { ok: false, loi: MAT_KHAU === 'DOI-MAT-KHAU-NAY' ? 'chuadat' : 'sai' }; }
   const nhieu = function (x) { return (Array.isArray(x.c) ? x.c : [x.c]).slice(0, 500); };
+  const an = {};                                       // người quản lý cùng: các loa không được thấy, không được đụng tới
+  if (phu) {
+    const cu = PropertiesService.getScriptProperties().getProperty('CHU');
+    if (cu) an[cu] = 1;
+    bang_().getDataRange().getValues().slice(1).forEach(function (r) { if (anLoa_(r)) an[r[0]] = 1; else if (r[12] === '-') delete an[r[0]]; });
+    delete o.hop; delete o.thoi; delete o.an;          // việc riêng của chủ chính
+    ['add', 'name', 'doc'].forEach(function (k) { if (o[k] && an[o[k].c]) delete o[k]; });
+    ['lock', 'del', 'tin'].forEach(function (k) { if (o[k]) o[k].c = nhieu(o[k]).filter(function (c) { return !an[c]; }); });
+  }
+  if (o.an) nhieu(o.an).forEach(function (c) { ghi_(c, function (r) { r[12] = o.an.on ? 'x' : '-'; }, true); });
   if (o.add) ghi_(o.add.c, function (r) { r[1] = o.add.n || r[1]; r[6] = Number(o.add.e) || 0; r[7] = r[6] > 0 ? new Date(Date.now() + r[6] * 864e5) : ''; if (/^[0-9A-Z-]{90,160}$/.test(o.add.k || '')) r[11] = o.add.k; }, true);
   if (o.name) ghi_(o.name.c, function (r) { r[1] = o.name.n || ''; if (o.name.g !== undefined) r[10] = o.name.g || ''; }, true);
   if (o.lock) nhieu(o.lock).forEach(function (c) { ghi_(c, function (r) { r[8] = o.lock.on ? 'x' : ''; }, true); });
@@ -77,18 +90,21 @@ function chuApp_(o) {
   let loi = '';
   if (o.tin) nhieu(o.tin).forEach(function (c) { loi = (c === '*' || MA.test(c || '') ? gui_('chu', c, sach_(o.tin.x)) : 'den') || loi; });
   if (o.doc && MA.test(o.doc.c || '')) PropertiesService.getScriptProperties().setProperty('D|' + o.doc.c, String(Number(o.doc.i) || 0));      // đã đọc tới tin số mấy của loa đó
-  const v = bang_().getDataRange().getValues().slice(1);
-  const k = { ok: true, ban: BAN, list: v.map(function (r) { return { c: r[0], n: r[1], f: +r[2] || 0, l: +r[3] || 0, v: String(r[4]), k: r[5], h: r[6] === '' ? -1 : Number(r[6]), e: +r[7] || 0, x: r[8] === 'x', g: String(r[10] || ''), q: String(r[11] || ''), t: !!r[9] }; }) };
+  const v = bang_().getDataRange().getValues().slice(1).filter(function (r) { return !an[r[0]]; });
+  const k = { ok: true, ban: BAN, phu: phu, hai: !phu && MAT_KHAU_2.length >= 6 && MAT_KHAU_2 !== MAT_KHAU, list: v.map(function (r) { return { c: r[0], n: r[1], f: +r[2] || 0, l: +r[3] || 0, v: String(r[4]), k: r[5], h: r[6] === '' ? -1 : Number(r[6]), e: +r[7] || 0, x: r[8] === 'x', g: String(r[10] || ''), q: String(r[11] || ''), t: !!r[9], a: !phu && anLoa_(r) }; }) };
   if (loi) k.loi = loi;
   if (o.web) {
-    k.tin = bangTin_().getDataRange().getValues().slice(1).slice(-400).map(tin_);
+    k.tin = bangTin_().getDataRange().getValues().slice(1).filter(function (r) { return !an[r[2]] && !an[r[3]]; }).slice(-400).map(tin_);
     const p = PropertiesService.getScriptProperties().getProperties();
-    k.doc = {}; k.chu = p.CHU || '';
-    Object.keys(p).forEach(function (x) { if (x.slice(0, 2) === 'D|') k.doc[x.slice(2)] = Number(p[x]); });
-    k.ngay = bangNgay_().getDataRange().getValues().slice(1).slice(-60).map(function (r) { return [r[0] instanceof Date ? ngay_(r[0]) : String(r[0]), Number(r[1]), Number(r[2])]; });
+    k.doc = {}; k.chu = phu ? '' : p.CHU || '';
+    Object.keys(p).forEach(function (x) { if (x.slice(0, 2) === 'D|' && !an[x.slice(2)]) k.doc[x.slice(2)] = Number(p[x]); });
+    k.ngay = phu ? [] : bangNgay_().getDataRange().getValues().slice(1).slice(-60).map(function (r) { return [r[0] instanceof Date ? ngay_(r[0]) : String(r[0]), Number(r[1]), Number(r[2])]; });
   }
   return k;
 }
+
+/** Loa này có ẩn với người quản lý cùng không. */
+function anLoa_(r) { return r[12] === 'x' || r[5] === 'owner' && r[12] !== '-'; }
 
 /* ---- mỗi ngày bao nhiêu loa báo về, bao nhiêu loa mới ---- */
 function ngay_(d) { return Utilities.formatDate(d, 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd'); }

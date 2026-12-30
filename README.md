@@ -9,7 +9,8 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 
 - Loa có hai giọng: giọng Google (loa tự đọc) và giọng của trợ lý Xiaozhi. Giờ hai giọng không chồng lên nhau: đang trò chuyện mà loa cần đọc thông báo thì đợi trò chuyện xong.
 - Loa đang đọc bằng giọng Google thì không gửi tiếng mic đi, nên trợ lý không trả lời nhầm giọng của chính loa hay lời người nói lúc đó.
-- Trợ lý nhờ loa mở nhạc thì chỉ trợ lý báo, loa không đọc thêm lần nữa.
+- **Hạn chế giọng Google** ở chế độ Xiaozhi: loa mở nhạc, đài, tiếng ngủ hay bật tắt thiết bị xong thì để trợ lý báo bằng giọng của nó. Âm lượng, chuyển bài, tắt nhạc, đèn thì loa làm luôn, không đọc.
+  Giờ, thời tiết, tin tức, báo thức, nhắc việc, tin nhắn và thông báo vẫn do loa đọc cho chính xác. Tắt ở Cài đặt → Trợ lý AI. Trợ lý không biết loa đã làm (bảo “không mở được”) thì lần sau loa tự báo như cũ.
 
 ### Bản 2.36 — sửa tận gốc lỗi vẫn nghe sau khi nhận lệnh mở nhạc
 

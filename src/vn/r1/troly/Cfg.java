@@ -85,6 +85,7 @@ public final class Cfg {
         {"playSpeed", "1"},             // tốc độ phát 0.5 – 2 (cần ExoPlayer)
         {"weatherCity", "Hà Nội"},      // nơi xem thời tiết khi không nói tên nơi
         {"weatherGeo", ""},             // tọa độ nơi đã chọn trên trang: "tên|vĩ độ|kinh độ" (chỉ dùng khi tên khớp weatherCity)
+        {"oneVoice", "true"},           // chế độ Xiaozhi: để trợ lý báo thay giọng Google khi được
         {"voiceDone", "true"},          // làm xong việc thì nói một câu ("mình đã mở bài… cho bạn rồi nhé")
         {"xzTools", "true"},            // cho trợ lý Xiaozhi tự gọi việc trên loa: mở nhạc, thiết bị trong nhà, tìm trên mạng (Tools)
         {"msgOn", "true"},              // hỏi hộp thư của người phát hành app (Inbox)

@@ -2137,6 +2137,37 @@ public class TroLyService extends Service {
     /** "tắt nhạc", "dừng bài hát": nói một câu xác nhận; "im", "thôi", "dừng" thì im luôn. */
     boolean stopTalk(String text) { return cfg.b("voiceDone") && Commands.norm(text).matches("(?:.* )?(?:nhạc|bài|bài hát|đài|radio|âm thanh|video)(?: .*)?"); }
 
+    /** Việc mở nhạc / tiếng ngủ mà trợ lý báo thay được; việc phải đọc nội dung (giờ, thời tiết, báo thức…) thì loa tự nói cho chính xác. */
+    boolean canNarrate(Commands.Cmd c, String text) {
+        switch (c.type) {
+            case PLAY: case LYRIC: case MUSIC: case RADIO: return true;
+            case FAV: return c.value == 2 && key.on();
+            case PLIST: return (c.value == 2 || c.value == 4) && key.on();
+            case AMBIENT: { SleepMode.Say s = SleepMode.parse(text, Commands.ambientOn); return key.on() && s != null && s.op.matches("mode|on|only|music"); }
+            default: return false;
+        }
+    }
+
+    /** Làm ngay mà không đọc bằng giọng Google; trả về câu để trợ lý dựa vào đó mà báo. */
+    String quietly(String text, Commands.Cmd c) throws Exception {
+        switch (c.type) {
+            case PLAY: return tool("self.music.play", new JSONObject().put("query", c.query));
+            case LYRIC: return tool("self.music.play_by_lyrics", new JSONObject().put("lyrics", c.query));
+            case RADIO: return tool("self.radio.play", new JSONObject().put("station", c.query));
+            case MUSIC: {
+                String u = cfg.s("radioUrl");
+                if (u.isEmpty()) u = c.value == 1 ? "radio: VOV1" : "nhạc trẻ hay nhất";
+                return u.startsWith("radio:") ? tool("self.radio.play", new JSONObject().put("station", u.substring(6).trim())) : tool("self.music.play", new JSONObject().put("query", u));
+            }
+            default: {
+                String r;
+                hushed = true;
+                try { r = localCommand(text, false); } finally { hushed = false; }
+                return (r == null || r.isEmpty() ? "Đã làm xong." : r) + " Hãy báo lại một câu ngắn.";
+            }
+        }
+    }
+
     /** Việc trợ lý Xiaozhi gọi (Tools). Trả về câu để trợ lý dựa vào đó mà nói. */
     String tool(String name, JSONObject a) throws Exception {
         switch (name) {

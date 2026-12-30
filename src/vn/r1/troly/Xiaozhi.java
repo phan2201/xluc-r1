@@ -76,6 +76,41 @@ public final class Xiaozhi {
     private final java.util.concurrent.atomic.AtomicInteger toolsOn = new java.util.concurrent.atomic.AtomicInteger();
     private volatile long toolAt;
     static final int TOOL_WAIT_MS = 6000;
+    /**
+     * Việc loa đã tự làm ngay khi nghe lệnh (mở nhạc, bật quạt…), để trợ lý báo lại bằng giọng của nó thay cho giọng Google.
+     * Trợ lý gọi công cụ cho cùng việc đó thì nhận kết quả này, loa không làm lần hai.
+     */
+    private static final class Act {
+        final boolean music;
+        volatile String result;
+        volatile Exception err;
+        volatile boolean claimed;
+        volatile long doneAt;
+        final CountDownLatch done = new CountDownLatch(1);
+        Act(boolean music) { this.music = music; }
+        boolean fits(String tool) { return tool.equals("self.speaker.command") || (music ? tool.startsWith("self.music.play") || tool.equals("self.radio.play") : tool.equals("self.home.control")); }
+        void end(String r, Exception e) { result = r; err = e; doneAt = System.currentTimeMillis(); done.countDown(); }
+        String get() throws Exception { if (!done.await(60, TimeUnit.SECONDS)) return "Đang mở, sắp xong."; if (err != null) throw err; return result; }
+    }
+    private volatile Act act;
+    private volatile boolean toolsListed;                       // máy chủ đã hỏi danh sách công cụ: trợ lý biết loa làm được gì
+    private volatile boolean refused;                           // trợ lý từng bảo "không mở được" dù loa đã mở: thôi nhờ nó báo
+    private static final java.util.regex.Pattern REFUSE = java.util.regex.Pattern.compile("(?iu)không (?:thể|mở được|phát được|bật được|hỗ trợ|có khả năng)|chưa (?:thể|hỗ trợ)|xin lỗi");
+    /** Trợ lý báo thay được cho giọng Google không. */
+    private boolean canTell() { return cfg.b("oneVoice") && cfg.b("xzTools") && toolsListed && !refused && !typed; }
+
+    private void begin(final String t, final Commands.Cmd cmd) {
+        final Act a = new Act(true);
+        act = a;
+        endAfter = true;                                        // trợ lý báo xong thì thôi nghe, để nhạc phát
+        L.i("Loa tự làm, để trợ lý báo");
+        toolRun.execute(new Runnable() { @Override public void run() {
+            try { a.end(svc.quietly(t, cmd), null); return; }
+            catch (Throwable e) { L.i("Không làm được: " + e.getMessage()); a.end(null, e instanceof Exception ? (Exception) e : new Exception(e.toString())); }
+            try { Thread.sleep(4000); } catch (InterruptedException ignored) { }
+            if (!a.claimed) svc.sayAsync(a.err instanceof Activation.NeedKey ? a.err.getMessage() : "Không mở được bài này. " + String.valueOf(a.err.getMessage()).replaceAll("https?://\\S+", ""));
+        } });
+    }
     private boolean working(long now) { return toolsOn.get() > 0 || toolAt > 0 && now - toolAt < TOOL_WAIT_MS; }
     private int noAnswer;
     static final int NO_GAP_MS = 8000;                          // 8 giây liền không ngừng lấy một nhịp: tiếng ồn, không phải người nói
@@ -459,6 +494,7 @@ public final class Xiaozhi {
         taken = false;
         toolsOn.set(0);
         toolAt = 0;
+        act = null;
         bargeIn = false;
         suppress = false;
         helloLatch = new CountDownLatch(1);
@@ -629,6 +665,7 @@ public final class Xiaozhi {
         listening = true;
         awaitingReply = false;
         taken = false;
+        act = null;
         speechMs = 0;
         silenceAfterMs = 0;
         lastActivity = listenStart = lastGap = System.currentTimeMillis();
@@ -698,6 +735,13 @@ public final class Xiaozhi {
                     continue;
                 }
                 if (toolsOn.get() > 0) lastActivity = now;
+                Act ac = act;
+                if (ac != null && ac.doneAt > 0 && awaitingReply && !speaking && toolsOn.get() == 0 && now - ac.doneAt > 7000 && now - lastActivity > 7000) {
+                    L.i("Trợ lý không báo gì: thôi đợi");
+                    act = null;
+                    if (ac.music) { finish = true; break; }
+                    awaitingReply = false;
+                }
                 if (speaking || (awaitingReply || working(now)) && !listening) {       // đang nói / đang nghĩ: không gửi mic, chỉ canh "loa ơi" để ngắt lời
                     if (speaking) lastActivity = now;
                     if (!endAfter && toolsOn.get() == 0 && svc.heardWakeWhileSpeaking(pcm, frame, rate)) bargeIn = true;   // đang mở nhạc giúp: không nghe gì, chỉ nút bấm mới ngắt
@@ -888,6 +932,12 @@ public final class Xiaozhi {
         awaitingReply = true;
         lastActivity = System.currentTimeMillis();
         String home = svc.tryHome(t);             // "bật đèn phòng khách": Home Assistant làm, loa tự trả lời
+        if (home != null && home.startsWith("Mình đã") && canTell()) {
+            Act a = act = new Act(false);
+            a.end(home, null);
+            L.i("Loa đã làm, để trợ lý báo: " + home);
+            return;
+        }
         if (home != null) {
             try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "home")); }
             catch (Exception ignored) { }
@@ -907,6 +957,7 @@ public final class Xiaozhi {
                 || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH
                 || cmd.type == Commands.Type.AMBIENT || cmd.type == Commands.Type.CAL || cmd.type == Commands.Type.MAIL);
         if (cmd != null && cmd.type == Commands.Type.SEARCH && toolsWork && !svc.oa.usable()) return;      // trợ lý tự tìm bằng công cụ
+        if (cmd != null && svc.canNarrate(cmd, t) && canTell()) { begin(t, cmd); return; }
         boolean over = false;                              // loa tự làm, phiên này với máy chủ kết thúc
         if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.LYRIC || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
                 || cmd.type == Commands.Type.NEXT)) {
@@ -917,7 +968,12 @@ public final class Xiaozhi {
         }
         String local = svc.localCommand(t, true); // âm lượng / dừng / nhạc / hẹn giờ / thời tiết xử lý ngay trên loa
         if (local != null && !local.isEmpty()) L.i("Loa trả lời: " + local);
-        if (local != null && !local.isEmpty() && (selfReply || quiet && svc.stopTalk(t) || cmd.type == Commands.Type.NEXT && svc.cfg.b("voiceDone"))) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
+        boolean still = cfg.b("oneVoice") && local != null && !local.contains("cần key") && (quiet || cmd.type == Commands.Type.NEXT || cmd.type == Commands.Type.VOLUME_SET || cmd.type == Commands.Type.VOLUME_UP
+                || cmd.type == Commands.Type.VOLUME_DOWN || cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE);      // nghe / nhìn là biết ngay đã làm: khỏi đọc
+        if (still) {
+            svc.showAnswer(svc.turn, local);
+            if (!quiet && cmd.type != Commands.Type.NEXT && !cfg.b("xzFollow")) svc.speaker.beep(true);
+        } else if (local != null && !local.isEmpty() && (selfReply || quiet && svc.stopTalk(t) || cmd.type == Commands.Type.NEXT && svc.cfg.b("voiceDone"))) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
         // Trả lời xong vẫn nghe tiếp (bản 2.5.3 tự trả lời xong là kết thúc phiên, trông như loa tắt luôn);
         // lệnh mở nhạc thì thôi, để nhạc phát.
         if (local != null && selfReply && cmd.type != Commands.Type.AMBIENT && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
@@ -960,6 +1016,7 @@ public final class Xiaozhi {
                     answer.append(t).append(' ');
                     synchronized (caps) { caps.add(new Object[]{t, written}); }
                     L.i("Trợ lý: " + t);
+                    if (act != null && !act.claimed && act.err == null && REFUSE.matcher(t).find()) { refused = true; L.i("Trợ lý không biết loa đã làm: lần sau loa tự báo"); }
                     if (Commands.assistantGoodbye(t)) bye = true;
                 } else if ("stop".equals(st)) {
                     synchronized (audioLock) {
@@ -983,13 +1040,17 @@ public final class Xiaozhi {
                 final JSONObject q = o.optJSONObject("payload");
                 if (q == null || !cfg.b("xzTools")) break;
                 final String sid = o.optString("session_id", sessionId);
+                if ("tools/list".equals(q.optString("method"))) toolsListed = true;
                 final boolean call = "tools/call".equals(q.optString("method"));
+                final Act mine = act;
+                final boolean same = call && mine != null && q.optJSONObject("params") != null && mine.fits(q.optJSONObject("params").optString("name"));
+                if (same) mine.claimed = true;
                 final int myGen = connGen;
                 if (call) { toolsWork = true; lastActivity = System.currentTimeMillis(); toolsOn.incrementAndGet(); listening = false; if (!speaking) status = "đang chờ trả lời"; }
                 toolRun.execute(new Runnable() { @Override public void run() {
                     JSONObject r = Tools.handle(q, svc.updater == null ? "" : svc.updater.currentName(), new Tools.Do() { @Override public String run(String n, JSONObject a) throws Exception {
                         L.i("Trợ lý gọi việc trên loa: " + n + " " + a);
-                        String t = svc.tool(n, a);
+                        String t = same ? mine.get() : svc.tool(n, a);
                         L.i("Trả về trợ lý: " + (t != null && t.length() > 300 ? t.substring(0, 300) + "…" : t));
                         return t;
                     } });
