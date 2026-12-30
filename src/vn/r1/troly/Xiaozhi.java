@@ -72,6 +72,11 @@ public final class Xiaozhi {
     private volatile boolean taken;                             // lượt này đã nhận một câu lệnh: câu tới muộn không được thành lệnh mới
     /** Loa tự báo lúc người dùng nói xong ("manual"). Máy chủ tự đoán ("auto") thì hay cắt giữa câu; chỉ quay về cách đó nếu máy chủ không trả lời kiểu này. */
     private volatile boolean serverEnds;
+    /** Trợ lý đang nhờ loa làm việc (mở nhạc…) và ngay sau đó, tới khi trợ lý nói câu báo: không nghe lệnh mới. */
+    private final java.util.concurrent.atomic.AtomicInteger toolsOn = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile long toolAt;
+    static final int TOOL_WAIT_MS = 6000;
+    private boolean working(long now) { return toolsOn.get() > 0 || toolAt > 0 && now - toolAt < TOOL_WAIT_MS; }
     private int noAnswer;
     static final int NO_GAP_MS = 8000;                          // 8 giây liền không ngừng lấy một nhịp: tiếng ồn, không phải người nói
     private volatile boolean userStop;
@@ -382,7 +387,8 @@ public final class Xiaozhi {
             svc.player.duck(false);
             if (isReady()) status = "sẵn sàng";
         }
-        if (talked && !userStop) {                            // hết hội thoại (chào tạm biệt / im lặng): âm báo kết thúc
+        if (talked && !userStop && !(finish && svc.speakingLocal())) {   // loa sắp tự nói "đã mở bài…": khỏi phát âm kết thúc đè lên
+                                                              // hết hội thoại (chào tạm biệt / im lặng): âm báo kết thúc
             if (bye) L.i("Đã chào tạm biệt: kết thúc hội thoại");
             svc.speaker.endSound();
         }
@@ -439,6 +445,8 @@ public final class Xiaozhi {
         listening = false;
         awaitingReply = false;
         taken = false;
+        toolsOn.set(0);
+        toolAt = 0;
         bargeIn = false;
         suppress = false;
         helloLatch = new CountDownLatch(1);
@@ -672,9 +680,10 @@ public final class Xiaozhi {
                     startListening();
                     continue;
                 }
-                if (speaking || awaitingReply && !listening) {       // đang nói / đang nghĩ: không gửi mic, chỉ canh "loa ơi" để ngắt lời
+                if (toolsOn.get() > 0) lastActivity = now;
+                if (speaking || (awaitingReply || working(now)) && !listening) {       // đang nói / đang nghĩ: không gửi mic, chỉ canh "loa ơi" để ngắt lời
                     if (speaking) lastActivity = now;
-                    if (svc.heardWakeWhileSpeaking(pcm, frame, rate)) bargeIn = true;
+                    if (!endAfter && toolsOn.get() == 0 && svc.heardWakeWhileSpeaking(pcm, frame, rate)) bargeIn = true;   // đang mở nhạc giúp: không nghe gì, chỉ nút bấm mới ngắt
                     if (speaking || now - lastActivity <= REPLY_TIMEOUT_MS) continue;
                 }
                 svc.speakingEnded();
@@ -857,6 +866,7 @@ public final class Xiaozhi {
                 if (taken && !passive || speaking) { L.i("Bỏ qua câu nghe được lúc đang trả lời: " + t); break; }
                 taken = true;
                 noAnswer = 0;
+                status = "đang chờ trả lời";
                 listening = false;                                 // đã có câu lệnh: thôi gửi mic, lời nói thêm không thành lệnh mới
                 L.i("Nghe được: " + t);
                 sttAt = System.currentTimeMillis(); lastTurn = Net.up();
@@ -917,6 +927,7 @@ public final class Xiaozhi {
                     speaking = true;
                     awaitingReply = false;
                     listening = false;
+                    if (toolsOn.get() == 0) toolAt = 0;
                     status = "đang nói";
                     startTrack(downRate);
                 } else if ("sentence_start".equals(st)) {
@@ -948,7 +959,7 @@ public final class Xiaozhi {
                 final String sid = o.optString("session_id", sessionId);
                 final boolean call = "tools/call".equals(q.optString("method"));
                 final int myGen = connGen;
-                if (call) { toolsWork = true; lastActivity = System.currentTimeMillis(); }
+                if (call) { toolsWork = true; lastActivity = System.currentTimeMillis(); toolsOn.incrementAndGet(); listening = false; if (!speaking) status = "đang chờ trả lời"; }
                 toolRun.execute(new Runnable() { @Override public void run() {
                     JSONObject r = Tools.handle(q, svc.updater == null ? "" : svc.updater.currentName(), new Tools.Do() { @Override public String run(String n, JSONObject a) throws Exception {
                         L.i("Trợ lý gọi việc trên loa: " + n + " " + a);
@@ -956,8 +967,8 @@ public final class Xiaozhi {
                         L.i("Trả về trợ lý: " + (t != null && t.length() > 300 ? t.substring(0, 300) + "…" : t));
                         return t;
                     } });
+                    if (call && myGen == connGen) { lastActivity = toolAt = System.currentTimeMillis(); toolsOn.decrementAndGet(); }
                     if (r == null || myGen != connGen) return;
-                    if (call) lastActivity = System.currentTimeMillis();
                     try { send(new JSONObject().put("session_id", sid).put("type", "mcp").put("payload", r)); } catch (Exception e) { L.i("Trả lời công cụ: " + e.getMessage()); }
                 } });
                 break;

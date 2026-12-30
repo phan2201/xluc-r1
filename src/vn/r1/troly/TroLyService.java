@@ -79,7 +79,25 @@ public class TroLyService extends Service {
     synchronized void showAnswer(int t, String a) { if (t == turn) lastA = a; }
 
     /** Trạng thái hiện trên trang: MỌI đường trả trạng thái phải dùng hàm này (2.16 để hai đường khác nhau làm biểu tượng nhảy màu). */
-    private String stateNow() { return xiaozhi.isActive() ? xiaozhi.status : state; }
+    private String stateNow() { return xiaozhi.isActive() ? xiaozhi.status : replying() && "sẵn sàng".equals(state) ? prep : state; }
+
+    /** Việc đang làm trước khi loa nói câu trả lời ("đang tìm bài"). */
+    private volatile String prep = "đang suy nghĩ";
+    /** Đã nhận lệnh, còn phải nói câu trả lời (đang tìm bài, xem thời tiết… hoặc đang nói): chưa phải lúc chờ lệnh mới. */
+    private boolean replying() { return pendingSay.get() > 0 && !ringing; }
+    private long heldSince = 0;
+    static final long HOLD_MAX = 90000;                       // việc nào kẹt quá lâu thì vẫn mở mic lại
+    /** Loa đang phản hồi: tắt hẳn mic để lời nói lúc này không thành lệnh mới. Bấm nút thì vẫn nghe ngay. */
+    boolean micHeld() {
+        if (!speakingLocal() || ringing || listenRequested) { heldSince = 0; return false; }
+        long now = Net.up();
+        if (heldSince == 0) heldSince = now;
+        return now - heldSince < HOLD_MAX;
+    }
+    private void expectSay() {
+        pendingSay.incrementAndGet();
+        if ("sẵn sàng".equals(state) && !xiaozhi.isActive() && !listenRequested) mic.abort = true;      // đang mở mic chờ gọi tên: đóng lại
+    }
 
     /** Khung chat (trang điều khiển hỏi dày khi loa đang trò chuyện nên phải nhẹ). */
     JSONObject chat() throws Exception {
@@ -100,7 +118,7 @@ public class TroLyService extends Service {
     /** Loa đọc câu trả lời, chữ hiện cùng lúc với tiếng. */
     void sayAnswer(final String text) {
         final int t = turn;
-        pendingSay.incrementAndGet();
+        expectSay();
         brain.submit(new Callable<String>() {
             @Override public String call() {
                 try { captionOn(t); return sayNow(text); }
@@ -390,7 +408,7 @@ public class TroLyService extends Service {
     }
 
     /** Loa đang nghe / nghĩ / nói (bấm nút lúc này = dừng). */
-    public boolean isBusy() { return xiaozhi.isActive() || listenRequested || !"sẵn sàng".equals(state); }
+    public boolean isBusy() { return xiaozhi.isActive() || listenRequested || replying() || !"sẵn sàng".equals(state); }
 
     /** Nút mic trên trang web: đang bận thì dừng, rảnh thì nghe. */
     public void toggleListen() { if (isBusy()) stopAll(); else requestListen(); }
@@ -511,6 +529,7 @@ public class TroLyService extends Service {
         if (state.startsWith("đang nói")) {
             L.i("Ngắt lời, nghe câu mới");
             cancelReply = true;
+            playHush = playSeq;
             speaker.stop();
             listenRequested = true;
             mic.abort = true;
@@ -549,6 +568,7 @@ public class TroLyService extends Service {
         ringing = false;
         listenRequested = false;
         cancelReply = true;
+        playHush = playCut = playSeq;
         mic.abort = true;
         xiaozhi.endSession();
         speaker.stop();
@@ -572,6 +592,11 @@ public class TroLyService extends Service {
                 mic.abort = false;             // requestListen() đặt lại true nếu người dùng bấm Nghe ngay sau đây
                 if (micPaused || (!listenRequested && !cfg.b("wakeMode"))) {
                     synchronized (lock) { lock.wait(1000); }
+                    continue;
+                }
+                if (micHeld()) {
+                    wakeStatus = "tạm tắt mic, loa đang trả lời";
+                    synchronized (lock) { lock.wait(100); }
                     continue;
                 }
                 boolean manual = listenRequested;
@@ -665,6 +690,7 @@ public class TroLyService extends Service {
                     && !listenRequested && !micPaused && !mic.abort) {
                 int n = ar.read(buf, 0, buf.length);
                 if (n <= 0) { L.i("Mic trả về " + n); break; }
+                if (micHeld()) return false;              // loa đang trả lời: đóng mic, nói xong mới nghe lại từ đầu
                 if (state.contains("nói")) continue;      // loa đang nói: không nghe chính mình
                 mic.lastLevel = Mic.rms(buf, n);
                 if (sleep.on()) { if (dn == null) dn = new Denoise(); dn.process(buf, n); } else dn = null;   // loa đang phát mưa, gió: lọc khỏi mic
@@ -849,7 +875,7 @@ public class TroLyService extends Service {
     }
 
     String ledState() {
-        String s = (xiaozhi.isActive() ? xiaozhi.status : state).toLowerCase();
+        String s = stateNow().toLowerCase();
         if (s.contains("nói")) return "Speaking";
         if (s.contains("nghe") && !s.contains("nhận")) return "Listening";
         if (xiaozhi.isActive() || !s.equals("sẵn sàng")) return "Thinking";
@@ -901,7 +927,7 @@ public class TroLyService extends Service {
     final java.util.concurrent.atomic.AtomicInteger pendingSay = new java.util.concurrent.atomic.AtomicInteger();
 
     public void sayAsync(final String text) {
-        pendingSay.incrementAndGet();
+        expectSay();
         brain.submit(new Callable<String>() {
             @Override public String call() { try { return sayNow(text); } finally { pendingSay.decrementAndGet(); } }
         });
@@ -909,7 +935,7 @@ public class TroLyService extends Service {
 
     /** Việc trả lời chạy nền (thời tiết, tin tức, tìm trên mạng…): tính là "loa còn phải nói" tới khi xong. */
     Runnable tracked(final Runnable r) {
-        pendingSay.incrementAndGet();
+        expectSay();
         return new Runnable() { @Override public void run() { try { r.run(); } finally { pendingSay.decrementAndGet(); } } };
     }
 
@@ -1094,6 +1120,7 @@ public class TroLyService extends Service {
             case CAL: return calendarCommand(text);
             case TIMER: return timerCommand(text);
             case SEARCH: {
+                prep = "đang suy nghĩ";
                 if (!isXiaozhiMode()) return null;                 // Claude / AI miễn phí tự tìm trên mạng
                 final String q = c.query;
                 if (!async) return searchAnswer(q);
@@ -1133,6 +1160,7 @@ public class TroLyService extends Service {
             case FAV: return favCommand(c.value);
             case PLIST: return playlistCommand(c);
             case WEATHER: {
+                prep = "đang suy nghĩ";
                 String q = c.query;
                 final boolean rain = q.startsWith("rain:");
                 final String place = q.substring(q.indexOf(':') + 1);
@@ -2048,12 +2076,14 @@ public class TroLyService extends Service {
 
     /** Đang mở nhạc theo lời nhờ: câu "Đang tìm…" khỏi đọc, mở xong sẽ có câu báo riêng. */
     private volatile boolean opening, hushed;
+    private volatile int playSeq, playHush, playCut;            // lần mở nhạc thứ mấy; tới lần nào thì thôi nói / thôi mở (người dùng bấm nút dừng)
 
     /** how: "" = im lặng (bấm trên trang) | song | music | radio | lyric = mở xong thì nói một câu; asked = tên bài người dùng nói. */
     void playAsync(final String input, final String how, final String asked) {
         final boolean talk = !how.isEmpty() && !hushed && cfg.b("voiceDone");
         opening = talk;
-        final int tn = turn;
+        final int tn = turn, my = ++playSeq;
+        if (talk) prep = how.equals("radio") ? "đang tìm đài" : "đang tìm bài";
         final boolean[] over = {false};
         Runnable r = new Runnable() {
             @Override public void run() {
@@ -2061,23 +2091,26 @@ public class TroLyService extends Service {
                     String t = how.equals("lyric") ? player.open(music.byLyrics(input)) : player.playInput(input);
                     over[0] = true;
                     L.i("Đã tìm thấy: " + t);
+                    if (my <= playCut) { L.i("Người dùng đã bấm dừng trong lúc tìm: không phát"); if (my == playSeq) player.stop(); return; }
                     Music.Item it = player.current();
-                    if (!talk || it == null) return;
+                    if (!talk || it == null || my <= playHush) return;
                     String m = how.equals("radio") ? Done.radio(it) : how.equals("lyric") ? Done.found(it) : how.equals("music") ? Done.music(it) : Done.song(it, asked);
                     m = tonight(m);
+                    player.duck(true);                                 // nhạc nhỏ lại ngay, đợi loa nói xong mới to
                     if (tn == turn) sayAnswer(m); else sayAsync(m);
                 } catch (Activation.NeedKey e) { over[0] = true; L.i(e.getMessage()); sayAsync(e.getMessage());
                 } catch (Throwable e) {
                     over[0] = true;
+                    if (my <= playCut) return;
                     L.e("Không mở được nhạc \"" + input + "\"", e);
                     sayAsync("Không mở được bài này. " + String.valueOf(e.getMessage()).replaceAll("https?://\\S+", ""));
-                }
+                } finally { if (my == playSeq) prep = "đang suy nghĩ"; }
             }
         };
         new Thread(talk ? tracked(r) : r, "music-play").start();
         if (talk) new Thread(new Runnable() { @Override public void run() {
             try { Thread.sleep(6000); } catch (InterruptedException e) { return; }
-            if (!over[0] && tn == turn) sayAsync(how.equals("radio") ? "Đợi mình mở đài một chút nhé." : "Đợi mình tìm bài một chút nhé.");
+            if (!over[0] && tn == turn && my > playHush) sayAsync(how.equals("radio") ? "Đợi mình mở đài một chút nhé." : "Đợi mình tìm bài một chút nhé.");
         } }, "music-wait").start();
     }
 

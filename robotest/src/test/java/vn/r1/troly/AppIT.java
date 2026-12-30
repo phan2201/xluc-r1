@@ -1937,6 +1937,80 @@ public class AppIT {
         svc.stopAll();
     }
 
+    /** Nguồn nhạc trả lời chậm, để kịp xem loa làm gì trong lúc tìm. */
+    static Dispatcher slow(final Dispatcher d, final int ms) {
+        return new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) throws InterruptedException {
+            if (r.getPath().startsWith("/piped")) Thread.sleep(ms);
+            return d.dispatch(r);
+        } };
+    }
+
+    /** 2.35: từ lúc nhận lệnh mở nhạc tới lúc nói xong "đã mở bài…": tắt mic, không hiện "sẵn sàng"; bấm dừng thì thôi mở. */
+    @Test public void micOffWhileOpeningMusic() throws Exception {
+        final AtomicInteger reads = new AtomicInteger();
+        final ShadowAudioRecord.AudioRecordSource quiet = silence();
+        ShadowAudioRecord.setSource(new ShadowAudioRecord.AudioRecordSource() {
+            @Override public int readInShortArray(short[] a, int off, int n, boolean blocking) { reads.incrementAndGet(); return quiet.readInShortArray(a, off, n, blocking); }
+        });
+        route = slow(withPiped(null), 1200);
+        start("mode", "claude", "claudeKey", "k", "musicPiped", "true", "wakeMode", "true", "wakeEngine", "groq", "sttKey", "k");
+        waitFor("mic mở chờ gọi tên", () -> reads.get() > 5, 8000);
+        post("/api/ask", "{\"text\":\"mở bài lạc trôi\"}");
+        sleep(500);
+        JSONObject c = get("/api/chat");
+        assertEquals("đang tìm bài", c.getString("state"));
+        assertTrue(c.getBoolean("busy") && svc.micHeld());
+        assertEquals("Thinking", svc.ledState());
+        int r0 = reads.get();
+        sleep(500);
+        assertEquals("mic đã tắt", r0, reads.get());
+        waitFor("nói xong mới sẵn sàng", () -> get("/api/chat").getString("lastA").startsWith("Mình đã mở bài") && "sẵn sàng".equals(get("/api/chat").getString("state")), 20000);
+        assertTrue(svc.player.isPlaying());
+        waitFor("mic mở lại", () -> reads.get() > r0 + 5, 5000);
+
+        svc.player.stop();
+        post("/api/ask", "{\"text\":\"mở bài lạc trôi\"}");
+        sleep(400);
+        svc.toggleListen();                                                 // đang tìm mà bấm nút: dừng
+        waitFor("bỏ bài đang tìm", () -> L.dump().contains("Người dùng đã bấm dừng trong lúc tìm"), 20000);
+        assertFalse(svc.player.isPlaying());
+        assertEquals("sẵn sàng", get("/api/chat").getString("state"));
+    }
+
+    /** 2.35: trợ lý Xiaozhi nói "để mình mở" rồi mới nhờ loa mở nhạc: từ lúc đó không gửi mic, không mở lượt nghe mới. */
+    @Test public void xiaozhiMusicToolClosesMic() throws Exception {
+        final int[] f = new int[2];
+        final XzServer xz = new XzServer() {
+            void st(WebSocket ws, String state, String text) throws Exception { JSONObject o = new JSONObject().put("session_id", "s1").put("type", "tts").put("state", state); if (text != null) o.put("text", text); ws.send(o.toString()); }
+            @Override void reply(final WebSocket ws) { new Thread(() -> { try {
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", "Có bài gì của Sơn Tùng ấy").toString());
+                st(ws, "start", null); st(ws, "sentence_start", "Để mình mở nhé."); sleep(200); st(ws, "stop", null);
+                sleep(900);                                                 // loa đã nghe tiếp thì mới nhờ mở nhạc
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "mcp").put("payload", new JSONObject().put("jsonrpc", "2.0").put("id", 3).put("method", "tools/call")
+                        .put("params", new JSONObject().put("name", "self.music.play").put("arguments", new JSONObject().put("query", "lạc trôi")))).toString());
+                sleep(400); f[0] = frames.get(); sleep(700); f[1] = frames.get();
+                mcp.poll(20, java.util.concurrent.TimeUnit.SECONDS);
+                st(ws, "start", null); st(ws, "sentence_start", "Mình mở rồi, chúc bạn nghe nhạc vui."); sleep(300); st(ws, "stop", null);
+            } catch (Exception e) { e.printStackTrace(); } }).start(); }
+        };
+        route = slow(withPiped(new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) {
+            try {
+                if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket", new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+            } catch (Exception ignored) { }
+            return new MockResponse().setResponseCode(404);
+        } }), 1200);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "musicPiped", "true");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+        post("/api/listen", "{}");
+        waitFor("mở nhạc xong thì kết thúc phiên", () -> L.dump().contains("Trợ lý đã mở nhạc xong: kết thúc phiên"), 30000);
+        assertTrue(f[0] > 0);
+        assertEquals("đang mở nhạc: không gửi mic", f[0], f[1]);
+        assertEquals("chỉ nghe câu đầu và lượt trước khi nhờ mở nhạc", 2, xz.count("listen", "start"));
+        assertTrue(svc.player.isPlaying());
+    }
+
     /** 2.30: tìm theo lời, câu báo khi làm xong, chọn nơi xem thời tiết. */
     @Test public void lyricsAnnounceAndWeatherPlace() throws Exception {
         System.setProperty("r1.geoApi", base + "/geo"); System.setProperty("r1.weatherApi", base + "/wx");
