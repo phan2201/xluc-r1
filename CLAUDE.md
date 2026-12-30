@@ -148,6 +148,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Xiaozhi nghe kiểu `manual` (loa tự báo nói xong, `Vad.endSilence`), hai lần không ra chữ thì về `auto` (`serverEnds`); có `stt` là thôi gửi mic, `taken` = bỏ câu tới muộn; `xzFollow` = nghe tiếp sau khi trả lời. **Chưa thử với xiaozhi.me thật.**
 - 2.35: `micHeld()` = loa còn phải nói (`pendingSay` > 0) thì `micLoop` / `waitWakeVosk` đóng hẳn mic (tối đa `HOLD_MAX`), `stateNow()` hiện `prep` (“đang tìm bài”) thay cho “sẵn sàng”; việc nào sẽ nói sau phải đi qua `tracked` / `sayAsync` / `sayAnswer`. `playSeq/playHush/playCut` = bấm nút lúc đang tìm bài.
   `Xiaozhi.working` = đang chạy công cụ hoặc chờ trợ lý nói sau đó: không gửi mic, không `startListening`.
+- 2.36: `Xiaozhi.heard` chạy ở luồng WebSocket, vòng nghe ở luồng khác: phải ghi `finish` / `localReplied` TRƯỚC khi đặt `closed`, không thì loa (chậm) tưởng rớt mạng và nối lại nghe tiếp (lỗi thật trên loa người dùng, 30/12/2026). `settle()` = đợi xét xong câu vừa nghe. Loa chậm hơn máy này nhiều: nghi lỗi do thứ tự thì thử với `TroLyService.lag`.
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

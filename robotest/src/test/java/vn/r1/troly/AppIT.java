@@ -1604,7 +1604,9 @@ public class AppIT {
         assertFalse(L.dump().contains("Máy chủ nghe thấy từ đánh thức"));
         xz.sttText = "Loa ơi mấy giờ rồi";
         ShadowAudioRecord.setSource(tone(1000, 9000));
-        waitFor("có từ đánh thức: trả lời", () -> L.dump().contains("Trợ lý nói xong"), 25000);
+        waitFor("có từ đánh thức: trả lời", () -> L.dump().contains("Loa trả lời: Bây giờ là"), 25000);
+        sleep(800);
+        assertFalse("loa đã trả lời thì trợ lý không nói chồng lên", L.dump().contains("Trợ lý nói xong"));
         assertTrue(L.dump().contains("Máy chủ nghe thấy từ đánh thức: Loa ơi mấy giờ rồi"));
         assertTrue(L.dump().contains("Nghe được: mấy giờ rồi"));
     }
@@ -1975,6 +1977,38 @@ public class AppIT {
         waitFor("bỏ bài đang tìm", () -> L.dump().contains("Người dùng đã bấm dừng trong lúc tìm"), 20000);
         assertFalse(svc.player.isPlaying());
         assertEquals("sẵn sàng", get("/api/chat").getString("state"));
+    }
+
+    /** 2.36: loa xử lý chậm: nhận lệnh mở nhạc xong phiên Xiaozhi phải đóng hẳn, không được tự nối lại rồi nghe câu "xin chào" thành lệnh mới. */
+    @Test public void musicCommandNeverReopensSessionOnSlowSpeaker() throws Exception {
+        for (final boolean serverCloses : new boolean[]{false, true}) {
+            final XzServer xz = new XzServer() {
+                @Override void reply(final WebSocket ws) { try {
+                    ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", texts.stream().filter(o -> o.optString("type").equals("hello")).count() > 1 ? "xin chào" : "Mở bài hát Lạc trôi trên YouTube.").toString());
+                    if (serverCloses) { sleep(60); ws.close(1000, null); }
+                } catch (Exception e) { e.printStackTrace(); } }
+            };
+            route = slow(withPiped(new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket", new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                    if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            } }), 800);
+            ShadowAudioRecord.setSource(tone(1000, 9000));
+            TroLyService.lag = 400;
+            try {
+                start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "musicPiped", "true");
+                waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+                post("/api/listen", "{}");
+                waitFor("báo đã mở bài", () -> get("/api/chat").getString("lastA").startsWith("Mình đã mở bài lạc trôi"), 30000);
+                sleep(1500);
+                assertEquals("không nối lại máy chủ", 1, xz.count("hello", null));
+                assertEquals("không mở lượt nghe mới", 1, xz.count("listen", "start"));
+                assertFalse(svc.xiaozhi.isActive());
+                assertTrue(svc.player.isPlaying());
+            } finally { TroLyService.lag = 0; tearDown(); }
+        }
     }
 
     /** 2.35: trợ lý Xiaozhi nói "để mình mở" rồi mới nhờ loa mở nhạc: từ lúc đó không gửi mic, không mở lượt nghe mới. */

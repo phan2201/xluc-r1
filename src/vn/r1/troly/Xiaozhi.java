@@ -344,6 +344,7 @@ public final class Xiaozhi {
                 waitForReply(30000);
             } else {
                 streamMic(ar, micRate, false);
+                settle();
                 talked = true;
                 // Máy chủ Xiaozhi hay tự đóng kết nối ngay sau câu trả lời: nối lại để nghe tiếp câu sau,
                 // như trò chuyện liên tục (im lặng 8 giây, hoặc bấm dừng, thì thôi).
@@ -360,11 +361,11 @@ public final class Xiaozhi {
                         L.i("Mất kết nối giữa cuộc trò chuyện: nối lại lần " + lost);
                         Thread.sleep(400);
                     }
-                    if (localReplied) {                           // đợi loa nói xong câu tự trả lời rồi mới nghe tiếp (không tự nghe mình)
+                    if (localReplied || svc.speakingLocal()) {                           // đợi loa nói xong câu tự trả lời rồi mới nghe tiếp (không tự nghe mình)
                         long until = System.currentTimeMillis() + 60000;
                         Thread.sleep(150);
                         while (!userStop && svc.speakingLocal() && System.currentTimeMillis() < until) Thread.sleep(60);
-                        if (userStop) break;
+                        if (userStop || finish || bye) break;
                     }
                     if (lost == 0) L.i("Máy chủ đóng phiên sau câu trả lời: nối lại để nghe tiếp");
                     closeWs();
@@ -372,6 +373,7 @@ public final class Xiaozhi {
                     drain();
                     if (!ok(f)) { if (userStop) break; closed = true; continue; }
                     streamMic(ar, micRate, true);
+                    settle();
                 }
             }
         } catch (Exception e) {
@@ -429,6 +431,12 @@ public final class Xiaozhi {
 
     private static boolean ok(java.util.concurrent.Future<Boolean> f) {
         try { return f.get(25, TimeUnit.SECONDS); } catch (Exception e) { return false; }
+    }
+
+    private volatile boolean deciding;
+    /** Vòng nghe vừa dừng: đợi biết chắc câu vừa nghe là việc gì, việc trợ lý nhờ đã xong chưa, rồi mới xét có nghe tiếp không. */
+    private void settle() throws InterruptedException {
+        for (int i = 0; i < 1500 && (deciding || toolsOn.get() > 0) && !userStop; i++) Thread.sleep(20);
     }
 
     /** Nối ngay và chờ. Mọi lần nối đều qua một luồng để không giẫm lên nhau. */
@@ -658,7 +666,7 @@ public final class Xiaozhi {
             long t = System.nanoTime();
             if (ar.read(pcm, 0, frame) <= 0 || System.nanoTime() - t > FRAME_MS * 500000L) break;
         }
-        while (!closed && !userStop) {
+        while (!closed && !userStop && !finish) {
                 int got = 0;
                 while (got < frame) {
                     int n = ar.read(pcm, got, frame - got);
@@ -835,6 +843,80 @@ public final class Xiaozhi {
         }
     }
 
+    /** Máy chủ nghe ra câu t. Phải ghi rõ còn nghe tiếp hay không (finish / localReplied) TRƯỚC khi đặt closed. */
+    private void heard(String t) {
+        if (passive) {
+            String rest = Commands.afterWakeWord(t, passiveWords);
+            if (rest == null) { passiveResult = -1; abortQuiet(); return; }
+            L.i("Máy chủ nghe thấy từ đánh thức: " + t);
+            passiveRest = rest;
+            passiveResult = 1;
+            if (rest.length() < 2) { abortQuiet(); return; }   // chỉ gọi tên: loa bíp rồi nghe câu lệnh
+            passive = false;                                   // có câu lệnh: để máy chủ trả lời
+            t = rest;                                          // lệnh trên loa đọc phần sau từ đánh thức
+        }
+        if (t.trim().isEmpty()) {                    // máy chủ không nghe ra chữ nào: nghe lại
+            if (awaitingReply) { awaitingReply = false; lastActivity = System.currentTimeMillis(); }
+            return;
+        }
+        if (taken && !passive || speaking) { L.i("Bỏ qua câu nghe được lúc đang trả lời: " + t); return; }
+        taken = true;
+        noAnswer = 0;
+        status = "đang chờ trả lời";
+        listening = false;                                 // đã có câu lệnh: thôi gửi mic, lời nói thêm không thành lệnh mới
+        L.i("Nghe được: " + t);
+        sttAt = System.currentTimeMillis(); lastTurn = Net.up();
+        String call = Commands.afterWakeWord(t, svc.cfg.s("wakeWords"));
+        if (call != null && call.length() < 2) {          // đang trò chuyện mà gọi "loa ơi": bíp rồi nghe câu mới, không kết thúc
+            L.i("Gọi tên giữa cuộc trò chuyện: nghe câu mới");
+            awaitingReply = true;                          // để vòng nghe bảo máy chủ thôi trả lời
+            bargeIn = true;
+            return;
+        }
+        if (Commands.isGoodbye(t)) bye = true;
+        if (!typed) svc.newQuestion(t);
+        captionReset();                           // câu trả lời mới (trước đây nối thêm vào câu trả lời của lượt trước)
+        awaitingReply = true;
+        lastActivity = System.currentTimeMillis();
+        String home = svc.tryHome(t);             // "bật đèn phòng khách": Home Assistant làm, loa tự trả lời
+        if (home != null) {
+            try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "home")); }
+            catch (Exception ignored) { }
+            svc.sayAnswer(home);
+            localReplied = true;
+            suppress = true;
+            closed = true;
+            return;
+        }
+        Commands.Cmd cmd = Commands.parse(t);
+        // "tắt nhạc", "dừng": loa làm ngay, bảo máy chủ thôi trả lời và kết thúc phiên (trước đây phiên còn treo nghe tiếp,
+        // đèn hiện hiệu ứng "đang nghĩ" trông như loa bị đơ)
+        boolean quiet = cmd != null && (cmd.type == Commands.Type.STOP);
+        boolean selfReply = cmd != null && (cmd.type == Commands.Type.VOLUME_SET || cmd.type == Commands.Type.VOLUME_UP
+                || cmd.type == Commands.Type.VOLUME_DOWN || cmd.type == Commands.Type.VOLUME_GET || cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
+                || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
+                || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH
+                || cmd.type == Commands.Type.AMBIENT || cmd.type == Commands.Type.CAL || cmd.type == Commands.Type.MAIL);
+        if (cmd != null && cmd.type == Commands.Type.SEARCH && toolsWork && !svc.oa.usable()) return;      // trợ lý tự tìm bằng công cụ
+        boolean over = false;                              // loa tự làm, phiên này với máy chủ kết thúc
+        if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.LYRIC || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
+                || cmd.type == Commands.Type.NEXT)) {
+            // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
+            try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "music")); }
+            catch (Exception ignored) { }
+            over = true;                                   // chưa đặt closed: vòng nghe mà thấy trước khi có finish thì tưởng rớt mạng, tự nối lại
+        }
+        String local = svc.localCommand(t, true); // âm lượng / dừng / nhạc / hẹn giờ / thời tiết xử lý ngay trên loa
+        if (local != null && !local.isEmpty()) L.i("Loa trả lời: " + local);
+        if (local != null && !local.isEmpty() && (selfReply || quiet && svc.stopTalk(t) || cmd.type == Commands.Type.NEXT && svc.cfg.b("voiceDone"))) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
+        // Trả lời xong vẫn nghe tiếp (bản 2.5.3 tự trả lời xong là kết thúc phiên, trông như loa tắt luôn);
+        // lệnh mở nhạc thì thôi, để nhạc phát.
+        if (local != null && selfReply && cmd.type != Commands.Type.AMBIENT && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
+                && !(cmd.type == Commands.Type.PLIST && (cmd.value == 2 || cmd.value == 4))) localReplied = true;
+        else if (over) finish = true;
+        if (over) { suppress = true; closed = true; }
+    }
+
     private void onJson(JSONObject o) {
         String type = o.optString("type");
         switch (type) {
@@ -848,74 +930,8 @@ public final class Xiaozhi {
                 break;
             }
             case "stt": {
-                String t = o.optString("text", "");
-                if (passive) {
-                    String rest = Commands.afterWakeWord(t, passiveWords);
-                    if (rest == null) { passiveResult = -1; abortQuiet(); break; }
-                    L.i("Máy chủ nghe thấy từ đánh thức: " + t);
-                    passiveRest = rest;
-                    passiveResult = 1;
-                    if (rest.length() < 2) { abortQuiet(); break; }   // chỉ gọi tên: loa bíp rồi nghe câu lệnh
-                    passive = false;                                   // có câu lệnh: để máy chủ trả lời
-                    t = rest;                                          // lệnh trên loa đọc phần sau từ đánh thức
-                }
-                if (t.trim().isEmpty()) {                    // máy chủ không nghe ra chữ nào: nghe lại
-                    if (awaitingReply) { awaitingReply = false; lastActivity = System.currentTimeMillis(); }
-                    break;
-                }
-                if (taken && !passive || speaking) { L.i("Bỏ qua câu nghe được lúc đang trả lời: " + t); break; }
-                taken = true;
-                noAnswer = 0;
-                status = "đang chờ trả lời";
-                listening = false;                                 // đã có câu lệnh: thôi gửi mic, lời nói thêm không thành lệnh mới
-                L.i("Nghe được: " + t);
-                sttAt = System.currentTimeMillis(); lastTurn = Net.up();
-                String call = Commands.afterWakeWord(t, svc.cfg.s("wakeWords"));
-                if (call != null && call.length() < 2) {          // đang trò chuyện mà gọi "loa ơi": bíp rồi nghe câu mới, không kết thúc
-                    L.i("Gọi tên giữa cuộc trò chuyện: nghe câu mới");
-                    awaitingReply = true;                          // để vòng nghe bảo máy chủ thôi trả lời
-                    bargeIn = true;
-                    break;
-                }
-                if (Commands.isGoodbye(t)) bye = true;
-                if (!typed) svc.newQuestion(t);
-                captionReset();                           // câu trả lời mới (trước đây nối thêm vào câu trả lời của lượt trước)
-                awaitingReply = true;
-                lastActivity = System.currentTimeMillis();
-                String home = svc.tryHome(t);             // "bật đèn phòng khách": Home Assistant làm, loa tự trả lời
-                if (home != null) {
-                    try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "home")); }
-                    catch (Exception ignored) { }
-                    closed = true;
-                    localReplied = true;
-                    svc.sayAnswer(home);
-                    break;
-                }
-                Commands.Cmd cmd = Commands.parse(t);
-                // "tắt nhạc", "dừng": loa làm ngay, bảo máy chủ thôi trả lời và kết thúc phiên (trước đây phiên còn treo nghe tiếp,
-                // đèn hiện hiệu ứng "đang nghĩ" trông như loa bị đơ)
-                boolean quiet = cmd != null && (cmd.type == Commands.Type.STOP);
-                boolean selfReply = cmd != null && (cmd.type == Commands.Type.VOLUME_SET || cmd.type == Commands.Type.VOLUME_UP
-                        || cmd.type == Commands.Type.VOLUME_DOWN || cmd.type == Commands.Type.VOLUME_GET || cmd.type == Commands.Type.LIGHT || cmd.type == Commands.Type.MODE
-                        || cmd.type == Commands.Type.TIMER || cmd.type == Commands.Type.FAV || cmd.type == Commands.Type.WEATHER
-                        || cmd.type == Commands.Type.INFO || cmd.type == Commands.Type.BT || cmd.type == Commands.Type.PLIST || cmd.type == Commands.Type.SEARCH
-                        || cmd.type == Commands.Type.AMBIENT || cmd.type == Commands.Type.CAL || cmd.type == Commands.Type.MAIL);
-                if (cmd != null && cmd.type == Commands.Type.SEARCH && toolsWork && !svc.oa.usable()) break;      // trợ lý tự tìm bằng công cụ
-                if (cmd != null && (selfReply || quiet || cmd.type == Commands.Type.PLAY || cmd.type == Commands.Type.LYRIC || cmd.type == Commands.Type.MUSIC || cmd.type == Commands.Type.RADIO
-                        || cmd.type == Commands.Type.NEXT)) {
-                    // Lệnh nhạc: loa tự phát, bảo máy chủ Xiaozhi thôi trả lời và kết thúc phiên
-                    try { send(new JSONObject().put("session_id", sessionId).put("type", "abort").put("reason", "music")); }
-                    catch (Exception ignored) { }
-                    closed = true;
-                }
-                String local = svc.localCommand(t, true); // âm lượng / dừng / nhạc / hẹn giờ / thời tiết xử lý ngay trên loa
-                if (local != null && !local.isEmpty()) L.i("Loa trả lời: " + local);
-                if (local != null && !local.isEmpty() && (selfReply || quiet && svc.stopTalk(t) || cmd.type == Commands.Type.NEXT && svc.cfg.b("voiceDone"))) svc.sayAnswer(local);   // máy chủ đã thôi trả lời: loa tự xác nhận
-                // Trả lời xong vẫn nghe tiếp (bản 2.5.3 tự trả lời xong là kết thúc phiên, trông như loa tắt luôn);
-                // lệnh mở nhạc thì thôi, để nhạc phát.
-                if (local != null && selfReply && cmd.type != Commands.Type.AMBIENT && !(cmd.type == Commands.Type.FAV && cmd.value == 2)
-                        && !(cmd.type == Commands.Type.PLIST && (cmd.value == 2 || cmd.value == 4))) localReplied = true;
-                else if (closed) finish = true;
+                deciding = true;                                   // đang xem câu này là việc gì: vòng nghe không được tự nối lại
+                try { heard(o.optString("text", "")); } finally { deciding = false; }
                 break;
             }
             case "tts": {

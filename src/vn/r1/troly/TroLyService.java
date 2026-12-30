@@ -1103,7 +1103,11 @@ public class TroLyService extends Service {
      * Lệnh điều khiển ngay trên loa. Trả về câu xác nhận, hoặc null nếu không phải lệnh.
      * async = gọi từ luồng nhận tin của Xiaozhi: việc cần mạng (thời tiết) chạy riêng rồi tự đọc, trả về "".
      */
+    /** Chỉ cho bài thử: giả bộ xử lý chậm của loa (việc hiểu câu lệnh mất vài trăm mili giây). */
+    static volatile int lag = 0;
+
     String localCommand(String text, boolean async) {
+        if (lag > 0) try { Thread.sleep(lag); } catch (InterruptedException ignored) { }
         if (!async) { String h = tryHome(text); if (h != null) return h; }
         Commands.Cmd c = Commands.parse(text);
         if (c == null) return null;

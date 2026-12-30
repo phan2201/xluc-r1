@@ -1,9 +1,14 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.35.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.36.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.36 — sửa tận gốc lỗi vẫn nghe sau khi nhận lệnh mở nhạc
+
+- Ở chế độ Xiaozhi, nhận lệnh mở nhạc xong loa đáng lẽ đóng phiên trò chuyện, nhưng loa xử lý chậm nên có lúc tưởng là rớt mạng, tự nối lại và nghe tiếp. Lời nói sau đó thành câu hỏi mới, trợ lý trả lời chồng lên câu báo “đã mở bài…”. Giờ phiên đóng hẳn, không nối lại.
+- Bật tắt thiết bị trong nhà, âm lượng, thời tiết… cũng mắc lỗi này, đã sửa cùng lúc.
 
 ### Bản 2.35 — tắt mic khi loa đang phản hồi
 
