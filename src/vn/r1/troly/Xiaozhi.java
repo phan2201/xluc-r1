@@ -136,6 +136,10 @@ public final class Xiaozhi {
     public String deviceId() { return deviceId; }
     public boolean isActive() { return active; }
     public boolean isSpeaking() { return active && speaking; }
+    /** Phiên đang nối với máy chủ (đang nghe, đang nghĩ hoặc đang nói). */
+    boolean isOpen() { return active && !closed; }
+    /** Tiếng trợ lý còn đang phát ra loa. */
+    boolean voiceOn() { return active && (speaking || System.currentTimeMillis() < drainUntil); }
     public boolean isReady() { return wsUrl != null && activationCode.isEmpty(); }
 
     // ------------------------------------------------------------------ OTA / kích hoạt
@@ -688,6 +692,11 @@ public final class Xiaozhi {
                     startListening();
                     continue;
                 }
+                if (svc.sayingNow() && !speaking) {                 // loa đang tự đọc bằng giọng Google: không gửi mic, đọc xong mới nghe lại từ đầu
+                    listening = false;
+                    lastActivity = now + 150;
+                    continue;
+                }
                 if (toolsOn.get() > 0) lastActivity = now;
                 if (speaking || (awaitingReply || working(now)) && !listening) {       // đang nói / đang nghĩ: không gửi mic, chỉ canh "loa ơi" để ngắt lời
                     if (speaking) lastActivity = now;
@@ -970,6 +979,7 @@ public final class Xiaozhi {
                 break;
             }
             case "mcp": {                                        // máy chủ hỏi / gọi việc trên loa
+                if (suppress) break;                              // loa đã tự làm việc này rồi: đừng mở nhạc hai lần
                 final JSONObject q = o.optJSONObject("payload");
                 if (q == null || !cfg.b("xzTools")) break;
                 final String sid = o.optString("session_id", sessionId);

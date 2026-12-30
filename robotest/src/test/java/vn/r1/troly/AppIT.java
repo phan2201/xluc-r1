@@ -2011,6 +2011,68 @@ public class AppIT {
         }
     }
 
+    private Dispatcher xzRoute(final XzServer xz, int slowMs) {
+        return slow(withPiped(new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) {
+            try {
+                if (r.getPath().equals("/xiaozhi/ota/")) return json(new JSONObject().put("websocket", new JSONObject().put("url", "ws://127.0.0.1:" + mock.getPort() + "/xiaozhi/v1/").put("token", "t")));
+                if (r.getPath().startsWith("/xiaozhi/v1")) return new MockResponse().withWebSocketUpgrade(xz);
+            } catch (Exception ignored) { }
+            return new MockResponse().setResponseCode(404);
+        } }), slowMs);
+    }
+
+    /** 2.37: trợ lý nhờ "lệnh khác của loa" mở nhạc: chỉ trợ lý báo, giọng Google của loa không đọc chồng lên, xong thì thôi nghe. */
+    @Test public void onlyOneVoiceWhenAssistantRunsCommand() throws Exception {
+        final XzServer xz = new XzServer();
+        xz.sttText = "Có bài gì của Sơn Tùng ấy"; xz.callTool = new JSONObject().put("name", "self.speaker.command").put("arguments", new JSONObject().put("command", "mở bài lạc trôi"));
+        route = xzRoute(xz, 300);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "musicPiped", "true");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+        post("/api/listen", "{}");
+        waitFor("trợ lý mở nhạc xong thì thôi nghe", () -> L.dump().contains("Trợ lý đã mở nhạc xong: kết thúc phiên"), 25000);
+        waitFor("nhạc phát", () -> svc.player.isPlaying(), 5000);
+        sleep(500);
+        assertFalse("loa không tự đọc thêm bằng giọng Google", L.dump().contains("Google TTS"));
+        assertEquals(1, xz.count("listen", "start"));
+    }
+
+    /** 2.37: giọng Google không chen vào lúc trợ lý đang trò chuyện; lỡ phải đọc thì mic không gửi tiếng đi. */
+    @Test public void localVoiceWaitsForConversation() throws Exception {
+        final int[] f = new int[2];
+        final XzServer xz = new XzServer() {
+            @Override void reply(final WebSocket ws) { new Thread(() -> { try {
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", "Kể chuyện vui").toString());
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "start").toString());
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "sentence_start").put("text", "Ngày xưa có con mèo.").toString());
+                svc.sayAsync("Có tin nhắn mới.");
+                sleep(1500);
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "tts").put("state", "stop").toString());
+            } catch (Exception e) { e.printStackTrace(); } }).start(); }
+        };
+        route = xzRoute(xz, 0);
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+        post("/api/listen", "{}");
+        waitFor("trò chuyện xong mới đọc thông báo", () -> L.dump().contains("Google TTS"), 40000);
+        String d = L.dump();
+        assertTrue(d, d.indexOf("Trợ lý nói xong") > 0 && d.indexOf("Trợ lý nói xong") < d.indexOf("Google TTS"));
+        assertTrue(d, d.indexOf("Im lặng, kết thúc phiên Xiaozhi") > 0 && d.indexOf("Im lặng, kết thúc phiên Xiaozhi") < d.indexOf("Google TTS"));
+        waitFor("xong", () -> !svc.xiaozhi.isActive(), 15000);
+
+        // lỡ phải đọc giữa phiên: mic không gửi tiếng đi
+        ShadowAudioRecord.setSource(tone(20000, 9000));
+        post("/api/listen", "{}");
+        waitFor("đang nghe", () -> svc.xiaozhi.isActive() && xz.frames.get() > 0, 10000);
+        svc.state = "đang nói";
+        sleep(400); f[0] = xz.frames.get(); sleep(700); f[1] = xz.frames.get();
+        assertEquals("loa đang đọc: không gửi mic", f[0], f[1]);
+        svc.state = "sẵn sàng";
+        waitFor("đọc xong thì nghe tiếp", () -> xz.frames.get() > f[1] + 3, 5000);
+        svc.stopAll();
+    }
+
     /** 2.35: trợ lý Xiaozhi nói "để mình mở" rồi mới nhờ loa mở nhạc: từ lúc đó không gửi mic, không mở lượt nghe mới. */
     @Test public void xiaozhiMusicToolClosesMic() throws Exception {
         final int[] f = new int[2];

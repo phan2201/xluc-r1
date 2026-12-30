@@ -531,6 +531,7 @@ public class TroLyService extends Service {
             cancelReply = true;
             playHush = playSeq;
             speaker.stop();
+            if (xiaozhi.isOpen()) return true;                   // phiên còn mở: loa thôi đọc là tự nghe tiếp
             listenRequested = true;
             mic.abort = true;
             synchronized (lock) { lock.notifyAll(); }
@@ -943,12 +944,27 @@ public class TroLyService extends Service {
     boolean speakingLocal() { return pendingSay.get() > 0 || state.startsWith("đang nói"); }
 
     private String sayNow(String text) {
+        waitTurn();
         state = "đang nói";
         player.duck(true);
         speaker.say(text);
-        player.duck(false);
+        if (!xiaozhi.isActive()) player.duck(false);
         state = "sẵn sàng";
         return text;
+    }
+
+    /** Loa đang tự đọc bằng giọng của nó. */
+    boolean sayingNow() { return state.startsWith("đang nói"); }
+
+    /**
+     * Mỗi lúc chỉ một giọng: phiên Xiaozhi còn mở thì giọng Google đợi trò chuyện xong (tối đa 20 giây), trợ lý đang nói thì đợi nói hết câu.
+     * Câu loa tự trả lời trong phiên không phải đợi: lúc đó phiên với máy chủ đã đóng.
+     */
+    private void waitTurn() {
+        long t0 = Net.up();
+        try {
+            while (running && !ringing && (xiaozhi.isOpen() && Net.up() - t0 < 20000 || xiaozhi.voiceOn() && Net.up() - t0 < 60000)) Thread.sleep(50);
+        } catch (InterruptedException ignored) { }
     }
 
     /** Xử lý một câu: lệnh điều khiển cục bộ trước, còn lại hỏi Claude. */
@@ -2156,7 +2172,11 @@ public class TroLyService extends Service {
             case "self.web.search": return searchText(a.optString("query"));
             case "self.weather.get": return weather.answer(a.optString("place"), a.optInt("day", 0), false);
             case "self.speaker.command": {
-                String c = a.optString("command"), r = localCommand(c, false);
+                String c = a.optString("command"), r;
+                int before = playSeq;
+                hushed = true;                                        // trợ lý sẽ báo: loa đừng đọc thêm bằng giọng Google
+                try { r = localCommand(c, false); } finally { hushed = false; }
+                if (playSeq != before) { xiaozhi.endAfter = true; return "Đang mở nhạc trên loa. Hãy báo một câu ngắn là đang mở và chúc nghe nhạc vui vẻ."; }
                 if (r == null) throw new Exception("loa không hiểu lệnh này");
                 return r.isEmpty() ? "Đã làm xong." : r;
             }

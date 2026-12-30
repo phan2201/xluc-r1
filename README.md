@@ -1,9 +1,15 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.36.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.37.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.37 — mỗi lúc chỉ một giọng nói
+
+- Loa có hai giọng: giọng Google (loa tự đọc) và giọng của trợ lý Xiaozhi. Giờ hai giọng không chồng lên nhau: đang trò chuyện mà loa cần đọc thông báo thì đợi trò chuyện xong.
+- Loa đang đọc bằng giọng Google thì không gửi tiếng mic đi, nên trợ lý không trả lời nhầm giọng của chính loa hay lời người nói lúc đó.
+- Trợ lý nhờ loa mở nhạc thì chỉ trợ lý báo, loa không đọc thêm lần nữa.
 
 ### Bản 2.36 — sửa tận gốc lỗi vẫn nghe sau khi nhận lệnh mở nhạc
 
