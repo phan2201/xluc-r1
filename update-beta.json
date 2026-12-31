@@ -1,9 +1,9 @@
 {
- "versionCode": 73,
- "versionName": "2.38",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/01fd6ac87bf9330e1bc2cb1aef7df4219d6f87a6/XLUC-R1-2.38.apk",
- "sha256": "4218649f9bb67e2777b65bef643eed94372919df196ee0a86d564c850e54b2d7",
- "size": 10727503,
- "notes": "Cài đặt → Tình trạng loa có nút “Đo thử”: xem loa có đủ nhanh để tự hiểu giọng nói mà không cần mạng không. Chỉ tải và chạy khi bạn bấm, không đổi gì cách loa đang nghe.",
- "source": "7e27d408b3389ac95f33bb66f770f61bafe3160d"
+ "versionCode": 74,
+ "versionName": "2.39",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/39f12824f6d00f5f2c18ef3f36394201e2336dc8/XLUC-R1-2.39.apk",
+ "sha256": "5b72837c22ff21bfdfe41d81775c108474522346414785f22b52f9fe86624720",
+ "size": 10731599,
+ "notes": "Chế độ AI (Groq, Gemini, kiểu OpenAI) và Claude: AI viết tới đâu loa đọc tới đó; trả lời xong thì nghe tiếp, không cần gọi lại; nói dài không bị cắt; loa không im giữa chừng khi giọng đọc tải lỗi; trang cài đặt ghi rõ chậm ở khâu nào.",
+ "source": "8e02fdcd1d330c78bf506da92868bd6509ee9767"
 }
