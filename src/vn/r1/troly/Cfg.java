@@ -33,7 +33,9 @@ public final class Cfg {
         {"sttUrl", "https://api.groq.com/openai/v1/audio/transcriptions"},
         {"sttKey", ""},
         {"sttModel", "whisper-large-v3-turbo"},
-        {"ttsMode", "google"},          // google | system
+        {"ttsMode", "google"},          // google | azure | system
+        {"azKey", ""}, {"azRegion", "southeastasia"}, {"azVoice", "vi-VN-HoaiMyNeural"},    // giọng đọc Microsoft Azure (Azure)
+        {"azRate", "0"}, {"azPitch", "0"},      // nhanh chậm, cao thấp (%)
         {"wakeMode", "false"},
         {"wakeEngine", "vosk"},         // vosk = ngay trên loa | xiaozhi = máy chủ Xiaozhi nhận dạng (chế độ Xiaozhi) | groq
         {"wakeConf", "0.40"},           // độ chắc chắn tối thiểu (0..1); thử với mô hình thật: 0.40-0.70 đều 0 nhận nhầm
@@ -154,7 +156,7 @@ public final class Cfg {
         {"updateChannel", "stable"},    // stable = bản ổn định | beta = nhận cả bản thử nghiệm         // tự cập nhật khi có bản mới (lúc loa rảnh)
         {"updateUrl", ""},              // để trống = update.json trên GitHub của app (Updater.REPO)
     };
-    static final String[] SECRET = {"claudeKey", "sttKey", "oaKey", "haToken", "mqttPass"};
+    static final String[] SECRET = {"azKey", "claudeKey", "sttKey", "oaKey", "haToken", "mqttPass"};
 
     private final SharedPreferences sp;
 

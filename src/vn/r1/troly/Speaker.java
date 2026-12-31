@@ -39,9 +39,12 @@ public final class Speaker {
     private volatile boolean stopFlag = false;
     private volatile MediaPlayer current;
 
+    final Azure azure;
+
     public Speaker(Context ctx, Cfg cfg) {
         this.ctx = ctx;
         this.cfg = cfg;
+        azure = new Azure(cfg, ctx.getFilesDir());
         try {
             sys = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
                 @Override public void onInit(int st) {
@@ -107,7 +110,7 @@ public final class Speaker {
 
     /** Chia câu thành đoạn ≤ 180 ký tự, tải trước đoạn kế tiếp trong lúc đang phát. */
     private void sayGoogle(String text) throws Exception {
-        List<String> parts = split(text, 180);
+        List<String> parts = split(text, partMax());
         List<Future<File>> files = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
             final String p = parts.get(i);
@@ -144,7 +147,10 @@ public final class Speaker {
     }
 
     /** Máy chủ giọng đọc đang dùng (để nối sẵn). */
-    String host() { return TTS_HOSTS[goodHost]; }
+    String host() { return azure.on() ? azure.base() : TTS_HOSTS[goodHost]; }
+
+    /** Google chỉ nhận câu ngắn; Azure nhận dài, đọc liền mạch hơn và đỡ tốn lượt hỏi. */
+    private int partMax() { return azure.on() ? 320 : 180; }
 
     // ---- câu ngắn hay dùng ("Đã dừng.", "Âm lượng 50 phần trăm."): giữ file lại, lần sau đọc ngay khỏi tải
     static final int CACHE_CHARS = 90, CACHE_FILES = 200;
@@ -152,13 +158,20 @@ public final class Speaker {
     private File cacheDir() { return new File(ctx.getFilesDir(), "tts"); }
 
     File fetch(String text, int idx) throws Exception {
-        if (text.length() > CACHE_CHARS) return fetchGoogle(text, idx);
-        byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest(text.getBytes("UTF-8"));
+        if (azure.on()) try { return keep(azure.tag(), text, idx); } catch (Exception e) { if (e instanceof InterruptedException) throw e; }
+        return keep("", text, idx);
+    }
+
+    /** Lấy trong kho, chưa có thì tải. tag = giọng Azure đang chọn, rỗng = giọng Google. Câu dài thì không giữ. */
+    private File keep(String tag, String text, int idx) throws Exception {
+        boolean az = !tag.isEmpty();
+        if (text.length() > CACHE_CHARS) return az ? save(azure.get(text), idx) : google(text, idx);
+        byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest((tag + text).getBytes("UTF-8"));
         StringBuilder n = new StringBuilder();
         for (byte b : h) n.append(String.format("%02x", b & 0xff));
         File dir = cacheDir(), f = new File(dir, n + ".mp3");
         if (f.length() > 100) { f.setLastModified(System.currentTimeMillis()); return f; }
-        File t = fetchGoogle(text, idx);
+        File t = az ? save(azure.get(text), idx) : google(text, idx);
         dir.mkdirs();
         File[] all = dir.listFiles();
         if (all != null && all.length >= CACHE_FILES) {                 // đầy: bỏ câu lâu không dùng nhất
@@ -185,14 +198,14 @@ public final class Speaker {
         @Override public synchronized void text(String delta) {
             pend.append(delta);
             int cut;
-            while ((cut = sentenceEnd(pend, count == 0)) > 0) { String s = pend.substring(0, cut); pend.delete(0, cut); push(s); }
+            while ((cut = sentenceEnd(pend, count == 0 ? 8 : azure.on() ? 90 : 40, count == 0)) > 0) { String s = pend.substring(0, cut); pend.delete(0, cut); push(s); }
         }
 
         private void push(String raw) {
             final String s = clean(raw);
             if (s.isEmpty()) return;
             final boolean sysTts = "system".equals(cfg.s("ttsMode")) && sysReady;
-            for (final String p : split(s, 180)) {
+            for (final String p : split(s, partMax())) {
                 final int idx = 500 + count++;
                 q.add(sysTts ? p : new Object[]{p, idx, dl.submit(new Callable<File>() { @Override public File call() throws Exception { return fetch(p, idx); } })});
             }
@@ -231,8 +244,9 @@ public final class Speaker {
     }
 
     /** Vị trí cắt sau câu đầu tiên đã trọn trong b (0 = chưa đủ). Câu mở đầu cắt sớm cho nhanh, câu sau gom dài hơn cho tự nhiên. */
-    static int sentenceEnd(CharSequence b, boolean first) {
-        int min = first ? 8 : 40;
+    static int sentenceEnd(CharSequence b, boolean first) { return sentenceEnd(b, first ? 8 : 40, first); }
+
+    static int sentenceEnd(CharSequence b, int min, boolean first) {
         for (int i = 0; i < b.length(); i++) {
             char c = b.charAt(i);
             if (c == '\n' && i + 1 >= min) return i + 1;
@@ -268,10 +282,21 @@ public final class Speaker {
             }
         }
         if (r == null) throw last;
+        return save(r.body, idx);
+    }
+
+    /** Câu dài quá mức Google nhận (cắt cho Azure rồi Azure lỗi): tải từng khúc, nối lại thành một file MP3. */
+    private File google(String text, int idx) throws Exception {
+        List<String> p = split(text, 180);
+        if (p.size() <= 1) return fetchGoogle(text, idx);
+        ByteArrayOutputStream all = new ByteArrayOutputStream();
+        for (String s : p) { File t = fetchGoogle(s, idx); try (InputStream in = new java.io.FileInputStream(t)) { all.write(Net.readAll(in)); } finally { t.delete(); } }
+        return save(all.toByteArray(), idx);
+    }
+
+    private File save(byte[] b, int idx) throws Exception {
         File f = new File(ctx.getCacheDir(), "tts_" + System.nanoTime() + "_" + idx + ".mp3");
-        FileOutputStream fo = new FileOutputStream(f);
-        fo.write(r.body);
-        fo.close();
+        try (FileOutputStream fo = new FileOutputStream(f)) { fo.write(b); }
         return f;
     }
 

@@ -961,7 +961,17 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
   </div>
   <div class="card">
     <h3>Giọng đọc</h3>
-    <label class="f">Giọng đọc (thông báo, chế độ AI khác)</label><select id="ttsMode"><option value="google">Google — cần mạng</option><option value="system">Giọng đọc cài trên loa</option></select>
+    <label class="f">Giọng đọc (thông báo, chế độ AI khác)</label><select id="ttsMode" onchange="azDraw()"><option value="google">Google — cần mạng, không cần key</option><option value="azure">Microsoft Azure — Hoài My, Nam Minh, cần key miễn phí</option><option value="system">Giọng đọc cài trên loa</option></select>
+    <div id="azBox" class="hidden">
+      <label class="f">Giọng</label><select id="azVoice"><option value="vi-VN-HoaiMyNeural">Hoài My — nữ, miền Nam</option><option value="vi-VN-NamMinhNeural">Nam Minh — nam</option></select>
+      <label class="f">Key Azure (KEY 1)</label><input id="azKey" type="password" autocomplete="off">
+      <label class="f">Khu vực (Location / Region, ghi ngay dưới key)</label><input id="azRegion" autocomplete="off" placeholder="southeastasia">
+      <label class="f">Tốc độ đọc</label><select id="azRate"><option value="-15">Chậm rãi</option><option value="-7">Hơi chậm</option><option value="0">Bình thường</option><option value="10">Hơi nhanh</option><option value="20">Nhanh</option></select>
+      <label class="f">Độ cao của giọng</label><select id="azPitch"><option value="-6">Trầm hơn</option><option value="0">Bình thường</option><option value="5">Trong hơn một chút</option><option value="10">Cao, trẻ hơn</option></select>
+      <div class="row" style="margin-top:12px"><button class="btn" onclick="azTest(this)">Nghe thử</button></div>
+      <small class="mute" id="azSt" style="display:block;margin-top:8px"></small>
+      <details class="adv"><summary>Cách lấy key miễn phí</summary><small class="mute" style="display:block;line-height:1.7">1. Vào portal.azure.com, tạo tài khoản (Azure có thể hỏi thẻ để xác minh).<br>2. Tìm “Speech”, bấm Create. Region chọn <b>Southeast Asia</b>, Pricing tier chọn <b>Free F0</b>.<br>3. Tạo xong mở ra, vào <b>Keys and Endpoint</b>, chép KEY 1 dán vào ô trên, khu vực điền đúng như ghi ở đó.<br>Gói Free có 500.000 ký tự mỗi tháng, hết thì loa tự quay về giọng Google. Chữ loa đọc được gửi tới Microsoft để tạo giọng.</small></details>
+    </div>
   </div>
   </div>
   <div class="pg" id="p-mic" data-title="Mic &amp; nút trên loa">
@@ -1416,7 +1426,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 
 <script>
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
-'ttsMode','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
+'ttsMode','azVoice','azKey','azRegion','azRate','azPitch','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','oneVoice','xzFollow','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
@@ -1496,7 +1506,7 @@ function setOpen(id){var was=SETCUR;SETCUR=id;
   if(id==='p-led'&&!LC.fx.length)ledBuild();
   if(id==='p-dev'){asrDo('');devLoad();if(!stockLoad.done){stockLoad.done=true;stockLoad()}}
   if(id==='p-wake')api('wakelearn',{}).then(vpDraw);
-  if(id==='p-key')keyLoad('keyP');if(id==='p-tin'){tnDraw.o=0;tnLoad()}if(id==='p-free')ftLoad();if(id==='p-nha')dvLoad(1);if(id==='p-wifi')wfLoad();if(id==='p-log'){log();errs()}if(id==='p-snd'||id==='p-alarm'||id==='p-remind')sdLoad();if(id==='p-eq')eqLoad();if(id==='p-ai')clUse()}
+  if(id==='p-key')keyLoad('keyP');if(id==='p-tin'){tnDraw.o=0;tnLoad()}if(id==='p-free')ftLoad();if(id==='p-nha')dvLoad(1);if(id==='p-wifi')wfLoad();if(id==='p-log'){log();errs()}if(id==='p-snd'||id==='p-alarm'||id==='p-remind')sdLoad();if(id==='p-snd')azDraw();if(id==='p-eq')eqLoad();if(id==='p-ai')clUse()}
 function setHide(){SETCUR=null;$('tab-set').classList.remove('open');setDraw();window.scrollTo(0,0)}
 function setClose(){if(!SETCUR)return;setHide();navDone()}
 function copyText(s,msg){
@@ -2865,6 +2875,14 @@ document.addEventListener('change',function(e){if(e.target.name==='mode'){drawMo
 
 /* ---------- nhật ký ---------- */
 function errs(){api('errors',{},true).then(function(j){if(!j.ok)return;$('errs').textContent=j.text||'Không có lỗi nào 👍';$('errN').textContent=j.count?'('+j.count+')':''})}
+/* ---------- giọng đọc Microsoft Azure ---------- */
+function azDraw(){var on=v('ttsMode')==='azure';$('azBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))api('azure',{}).then(azShow)}
+function azShow(j){if(!j.ok)return;$('azSt').textContent=(j.err?'Đang tạm dùng giọng Google: '+j.err+'. ':!j.key?'Chưa có key: loa vẫn đọc bằng giọng Google. ':'')+(j.key?'Tháng này loa đã đọc khoảng '+Number(j.used).toLocaleString('vi-VN')+' / '+Number(j.free).toLocaleString('vi-VN')+' ký tự.':'')}
+function azTest(b){b.disabled=true;$('azSt').textContent='Đang hỏi Azure…';clearTimeout(saveT);
+  var o={};['ttsMode','azVoice','azKey','azRegion','azRate','azPitch'].forEach(function(k){o[k]=v(k)});
+  api('config',o).then(function(j){if(j.ok===false)return j;for(var k in j)CFG[k]=j[k];$('azKey').value=j.azKey;return api('azure',{action:'test'})})
+    .then(function(j){b.disabled=false;if(!j.ok){$('azSt').textContent=j.error||'Không được, thử lại';return}
+      azShow(j);$('azSt').textContent='Được rồi, tải giọng mất '+(j.ms/1000).toFixed(1).replace('.',',')+' giây. '+$('azSt').textContent})}
 function errClear(){if(!confirm('Xóa hết lỗi đã lưu?'))return;api('errors',{action:'clear'}).then(function(j){if(j.ok){errs();st();toast('Đã xóa')}})}
 function log(){fetch('/api/log').then(function(r){return r.text()}).then(function(t){var p=$('log');
   var atEnd=p.scrollHeight-p.scrollTop-p.clientHeight<40;

@@ -376,7 +376,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("weatherGeo") || k.equals("voiceDone") || k.equals("oneVoice") || k.equals("xzFollow") || k.startsWith("msg") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.equals("keyReport") || k.equals("apAuto") || k.equals("apName") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui") || k.startsWith("az") || k.equals("ttsMode"))) return false;
         }
         return true;
     }
@@ -532,6 +532,17 @@ public final class WebServer {
                 String a = svc.askAndWait(t);
                 return ok().put("answer", a).put("turn", svc.turn);
             }
+            case "azure":                                          // giọng đọc Microsoft Azure: tình trạng, nghe thử
+                if ("test".equals(in.optString("action"))) {
+                    if (svc.cfg.s("azKey").trim().isEmpty()) throw new Exception("Hãy dán key Azure trước");
+                    svc.speaker.azure.retry();
+                    long t0 = Net.up();
+                    try { svc.speaker.azure.get("Dạ, mình nghe đây."); } catch (Exception e) { throw new Exception(svc.speaker.azure.error); }
+                    long ms = Net.up() - t0;
+                    svc.sayAsync("Chào bạn, mình là trợ lý trên loa. Từ giờ mình đọc bằng giọng này nhé.");
+                    return svc.speaker.azure.json().put("ms", ms);
+                }
+                return svc.speaker.azure.json();
             case "say": {
                 String t = in.optString("text").trim();
                 if (t.isEmpty()) throw new Exception("Hãy nhập câu cần đọc vào ô trước khi bấm Đọc");

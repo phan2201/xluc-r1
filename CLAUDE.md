@@ -156,6 +156,7 @@ không màn hình, ADB qua mạng cổng 5555). Gói `vn.r1.troly`, điều khi�
   Đo thật trên loa người dùng (31/12/2026): 6,5 giây / câu 2 giây (4 luồng), RAM loa chỉ 489 MB → quá chậm, giữ Groq. sherpa-onnx zipformer-vi-30M nhanh gấp ~3 trên máy này, chưa thử trên loa.
 - 2.39 (chế độ AI / Claude): `OaStream` (SSE kiểu OpenAI, lọc thẻ think, ghép tool_calls, máy chủ trả một cục vẫn đọc) → `Speaker.Talk`; `Net.warm` nối sẵn; `Mic.recordUtterance` dùng `Vad` (khung 60 ms); `followUp()` / `aiTold` = nghe tiếp (dùng chung `xzFollow`), `Stt.madeUp` bỏ câu Whisper bịa từ tiếng ồn; `slow()` = chậm ở khâu nào (`latency`).
   AppIT: máy phát giả chỉ chạy hết file khi đồng hồ Android giả tiến (`tick()`); `/tts` luôn lỗi trừ khi `ttsWorks`.
+- 2.40: `Azure` (giọng Hoài My / Nam Minh, `ttsMode=azure`, key người dùng `azKey`; lỗi thì nghỉ 1–30 phút rồi thử lại, `Speaker.fetch` lùi về Google; đổi địa chỉ thử bằng `-Dr1.azure`). Người dùng muốn giọng nữ miền Nam, ngọt ngào. **Chưa thử với Azure thật.**
 - `L`: nhật ký 500 dòng trong bộ nhớ + `L.e` ghi `errors.txt` (64 KB, có vị trí lỗi); `/api/errors`, `/api/report` (tải file).
 - `Tls` (Conscrypt 2.5.2 = TLS 1.3; YouTube đòi xác minh robot nếu dùng TLS cũ của Android 5.1), `Crash`
   (lỗi luồng phụ không làm chết app; luồng chính thì tự mở lại), `Updater` + `AdbLocal`, `Mdns`, `WakeVosk`/`VoskModel`.

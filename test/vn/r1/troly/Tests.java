@@ -193,6 +193,12 @@ public class Tests {
                     + Stt.madeUp("Cảm ơn các bạn đã theo dõi và hẹn gặp lại.") + " " + Stt.madeUp("Cảm ơn bạn nhé") + " " + Stt.madeUp("Mở video hẹn gặp lại"));
             eq("chậm ở khâu nào", "5.0 giây từ lúc bạn ngừng nói (chờ nói xong 1.2 · nhận giọng nói 0.8 · AI nghĩ 2.5 · tải giọng đọc 0.5)", TroLyService.slow(new long[]{1200, 800}, 2500, 500));
         } catch (Exception e) { eq("trả lời dần", null, e); }
+        { // giọng đọc Azure
+            eq("khu vực Azure", "southeastasia southeastasia eastus southeastasia japaneast []", Azure.region("Southeast Asia ") + " " + Azure.region("https://southeastasia.api.cognitive.microsoft.com/")
+                    + " " + Azure.region("eastus") + " " + Azure.region("") + " " + Azure.region("japaneast.tts.speech.microsoft.com") + " [" + Azure.region("evil.com/x?") + "]");
+            eq("lời gửi Azure", "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='vi-VN'><voice name='v'>a &lt;b&gt; &amp; c</voice></speak>", Azure.ssml("a <b> & c", "v", 0, 0));
+            eq("đổi tốc độ, cao độ", true, Azure.ssml("a", "v", -7, 5).contains("<prosody rate='-7%' pitch='+5%'>a</prosody>"));
+        }
         { // nhận ra lúc dứt lời, cả khi có tiếng tivi
             java.util.Random rnd = new java.util.Random(5);
             for (int noise : new int[]{40, 250, 600, 900}) {

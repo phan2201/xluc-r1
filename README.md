@@ -1,9 +1,16 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.39.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.40.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.40 — giọng đọc Hoài My
+
+- Thêm giọng của **Microsoft Azure**: Hoài My (nữ), Nam Minh (nam), chỉnh được nhanh chậm và cao thấp. Bật ở Cài đặt → Âm báo & giọng đọc.
+- Cần key Azure của bạn (gói Free F0: 500.000 ký tự / tháng; có hướng dẫn lấy key ngay trong trang). Bấm **Nghe thử** để kiểm tra key; trang cho biết tháng này loa đã đọc khoảng bao nhiêu ký tự.
+- Key sai, hết lượt hay Azure lỗi thì loa tự đọc bằng giọng Google. Khi bật giọng này, chữ loa đọc được gửi tới Microsoft; key chỉ gửi tới Microsoft, trang chỉ hiện dạng che.
+- Giọng này dùng cho chế độ AI, Claude và các thông báo của loa. Chế độ Xiaozhi trò chuyện bằng giọng riêng của Xiaozhi.
 
 ### Bản 2.39 — chế độ AI trả lời nhanh hơn và trò chuyện liền mạch
 

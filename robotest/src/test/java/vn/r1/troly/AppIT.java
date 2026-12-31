@@ -73,6 +73,7 @@ public class AppIT {
         base = "http://127.0.0.1:" + mock.getPort();
         System.setProperty("r1.claudeUrl", base + "/v1/messages");
         System.setProperty("r1.ttsHosts", base + "/tts?q=");
+        System.setProperty("r1.azure", base + "/az");
         System.setProperty("r1.piped", base + "/piped");
         System.setProperty("r1.radioApi", base + "/radio");
         System.setProperty("r1.peek", "off");
@@ -439,6 +440,43 @@ public class AppIT {
         waitFor("trả lời xong", () -> { tick(); return !get("/api/status").getBoolean("busy"); }, 20000);
         sleep(1000);
         assertFalse(get("/api/status").getBoolean("busy"));
+    }
+
+    /** 2.40: giọng Microsoft Azure bằng key của người dùng; key sai thì báo rõ và loa vẫn đọc bằng giọng Google. */
+    @Test public void azureVoiceAndFallback() throws Exception {
+        final int[] code = {200};
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                String p = r.getPath();
+                if (p.equals("/az/cognitiveservices/v1")) return new MockResponse().setResponseCode(code[0]).setBody(new String(new char[400]).replace('\0', 'x'));
+                return p.startsWith("/tts") ? new MockResponse().setBody(new String(new char[400]).replace('\0', 'x')) : new MockResponse().setResponseCode(404);
+            }
+        };
+        ttsWorks = true;
+        start("mode", "claude", "ttsMode", "azure");
+        ShadowMediaPlayer.setMediaInfoProvider(ds -> new ShadowMediaPlayer.MediaInfo(300, 0));
+        assertTrue(post("/api/azure", "{\"action\":\"test\"}").getString("error").contains("dán key"));
+        post("/api/config", "{\"azKey\":\"khoa-bi-mat\",\"azPitch\":\"5\"}");
+        assertFalse(get("/api/config").toString().contains("khoa-bi-mat"));                  // không lộ key ra trang
+        JSONObject t = post("/api/azure", "{\"action\":\"test\"}");
+        assertTrue(t.toString(), t.getBoolean("ok") && t.getInt("used") > 10);
+        waitFor("đọc xong câu thử", () -> { tick(); return seenPath("/az/").size() == 2 && !get("/api/status").getBoolean("busy"); }, 10000);
+        RecordedRequest q = seenPath("/az/").get(1);
+        assertEquals("khoa-bi-mat", q.getHeader("Ocp-Apim-Subscription-Key"));
+        assertEquals("audio-24khz-48kbitrate-mono-mp3", q.getHeader("X-Microsoft-OutputFormat"));
+        String x = q.getBody().clone().readUtf8();
+        assertTrue(x, x.contains("vi-VN-HoaiMyNeural") && x.contains("pitch='+5%'") && x.contains("Chào bạn"));
+        assertEquals("đang chạy tốt thì không hỏi Google", 0, seenPath("/tts").size());
+        // Key hỏng: câu này và câu sau đọc bằng Google, không hỏi Azure ở từng câu
+        code[0] = 401;
+        post("/api/say", "{\"text\":\"Trời hôm nay đẹp quá\"}");
+        waitFor("đọc bằng Google", () -> { tick(); return seenPath("/tts").size() == 1; }, 10000);
+        post("/api/say", "{\"text\":\"Mình đi chơi nhé\"}");
+        waitFor("câu sau", () -> { tick(); return seenPath("/tts").size() == 2; }, 10000);
+        assertEquals(3, seenPath("/az/").size());
+        assertTrue(post("/api/azure", "{}").getString("err").contains("Key không đúng"));
+        assertTrue(post("/api/azure", "{\"action\":\"test\"}").getString("error").contains("khu vực"));
+        assertFalse(L.dump().contains("khoa-bi-mat"));
     }
 
     // ------------------------------------------------------------------ 4. Lệnh trên loa
