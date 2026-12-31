@@ -944,7 +944,7 @@ final class Ui {
         + "    <label class=\"f\">Tốc độ phản hồi</label>\n"
         + "    <select id=\"speed\"><option value=\"ultra\">Nhanh — ngừng 0,8 giây là trả lời, dễ bị cắt lời</option><option value=\"balanced\">Cân bằng — ngừng 1,2 giây</option><option value=\"careful\">Từ tốn — ngừng 2 giây, cho người hay ngập ngừng</option></select>\n"
         + "    <small class=\"mute\" id=\"latSt\" style=\"display:block;margin-top:6px\"></small>\n"
-        + "    <div class=\"sw\" style=\"margin-top:12px\"><span>Trả lời xong thì nghe tiếp<small>Nói luôn câu sau, không cần gọi lại (chế độ Xiaozhi). Nhà hay có người nói chuyện thì nên tắt</small></span><label class=\"toggle\"><input type=\"checkbox\" id=\"xzFollow\"><i></i></label></div>\n"
+        + "    <div class=\"sw\" style=\"margin-top:12px\"><span>Trả lời xong thì nghe tiếp<small>Nói luôn câu sau, không cần gọi lại. Nhà hay có người nói chuyện thì nên tắt</small></span><label class=\"toggle\"><input type=\"checkbox\" id=\"xzFollow\"><i></i></label></div>\n"
         + "    <details class=\"adv\"><summary>Nâng cao: cách nhận từ đánh thức</summary>\n"
         + "    <label class=\"f\">Cách nhận</label>\n";
     private static final String P6 = ""

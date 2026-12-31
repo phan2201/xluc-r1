@@ -86,15 +86,43 @@ public final class Net {
         return send(c, body, 15000, 90000);
     }
 
-    public static Resp send(HttpURLConnection c, byte[] body, int connectMs, int readMs) throws java.io.IOException {
+    static void post(HttpURLConnection c, byte[] body, int connectMs, int readMs) throws java.io.IOException {
         c.setConnectTimeout(connectMs);
         c.setReadTimeout(readMs);
-        if (body != null) {
-            c.setDoOutput(true);
-            c.setFixedLengthStreamingMode(body.length);
-            c.getOutputStream().write(body);
-            c.getOutputStream().close();
+        if (body == null) return;
+        c.setDoOutput(true);
+        c.setFixedLengthStreamingMode(body.length);
+        c.getOutputStream().write(body);
+        c.getOutputStream().close();
+    }
+
+    private static final java.util.Map<String, Long> warmed = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Nối sẵn tới máy chủ trong lúc người dùng còn đang nói (loa chậm, bắt tay TLS mất cả giây); kết nối được giữ lại cho lần gửi thật.
+     * Chỉ hỏi HEAD trang gốc, không gửi khóa.
+     */
+    static void warm(String... urls) {
+        for (String u : urls) {
+            final String root;
+            try { URL x = new URL(u); root = x.getProtocol() + "://" + x.getAuthority() + "/"; } catch (Exception e) { continue; }
+            Long at = warmed.get(root);
+            if (at != null && up() - at < 45000) continue;
+            warmed.put(root, up());
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    HttpURLConnection c = open(root, "HEAD");
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(6000);
+                    readAll(c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream());
+                } catch (Exception ignored) { }
+            } }, "warm").start();
         }
+    }
+
+    public static Resp send(HttpURLConnection c, byte[] body, int connectMs, int readMs) throws java.io.IOException {
+        post(c, body, connectMs, readMs);
         Resp r = new Resp();
         r.code = c.getResponseCode();
         r.body = readAll(r.code >= 400 ? c.getErrorStream() : c.getInputStream());

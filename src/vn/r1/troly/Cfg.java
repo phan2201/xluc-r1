@@ -74,7 +74,7 @@ public final class Cfg {
         {"hostName", "xluc-r1"},        // tên mạng: http://xluc-r1.local:8080          // giữ màn hình app ở trên cùng để nhận nút bấm trên đầu loa
         {"micSource", "1"},             // 1 = MIC, 6 = VOICE_RECOGNITION, 7 = VOICE_COMMUNICATION
         {"sampleRate", "16000"},
-        {"xzFollow", "true"},           // Xiaozhi trả lời xong thì nghe tiếp, không cần gọi lại
+        {"xzFollow", "true"},           // trả lời xong thì nghe tiếp, không cần gọi lại (mọi chế độ)
         {"speed", "balanced"},             // tốc độ phản hồi: ultra | balanced | careful (im bao lâu thì coi là nói xong)
         {"vadMin", "300"},              // ngưỡng năng lượng tối thiểu để coi là có tiếng nói
         {"radioUrl", ""},

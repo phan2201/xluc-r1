@@ -29,6 +29,9 @@ final class Vad {
         return speechMs < 1100 ? base + 300 : base;
     }
 
+    /** Một câu nói dài nhất ở chế độ Claude / AI miễn phí (trước 2.39 là 12 giây: nói dài bị cắt ngang). */
+    static final int RECORD_MAX = 30000;
+
     /** Cho chế độ Claude / AI miễn phí (loa tự ghi câu nói rồi gửi đi nhận dạng). */
     static int recordSilence(String speed) { return "careful".equals(speed) ? 1800 : "ultra".equals(speed) ? 800 : 1200; }
 }

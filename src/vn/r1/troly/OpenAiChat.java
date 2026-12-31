@@ -100,17 +100,20 @@ public final class OpenAiChat {
         return !m.isEmpty() ? m : (autoModel != null ? autoModel + " (tự chọn)" : "(chưa chọn)");
     }
 
-    public synchronized String ask(String text) throws Exception {
+    String ask(String text) throws Exception { return ask(text, null); }
+
+    /** sink != null: AI viết tới đâu báo tới đó để loa đọc luôn, không đợi viết xong cả câu trả lời. */
+    public synchronized String ask(String text, ClaudeStream.Sink sink) throws Exception {
         if (key().isEmpty()) throw new Exception("Chưa nhập khóa API cho AI miễn phí");
         if (System.currentTimeMillis() - lastUse > 5 * 60 * 1000) reset();
         lastUse = System.currentTimeMillis();
         try {
-            return askOnce(text);
+            return askOnce(text, sink);
         } catch (ModelGone e) {
             L.i("Model không còn dùng được, chọn lại");
             autoModel = null;
             if (!cfg.s("oaModel").trim().isEmpty()) throw e;
-            return askOnce(text);
+            return askOnce(text, sink);
         }
     }
 
@@ -152,7 +155,10 @@ public final class OpenAiChat {
         return c;
     }
 
-    private String askOnce(String text) throws Exception {
+    /** Dịch vụ báo không nhận kiểu dòng chảy. */
+    private volatile String noStream = "";
+
+    private String askOnce(String text, ClaudeStream.Sink sink) throws Exception {
         java.text.SimpleDateFormat f = new SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", new Locale("vi", "VN"));
         String tzId = cfg.s("timeZone").trim();
         f.setTimeZone(java.util.TimeZone.getTimeZone(tzId.isEmpty() ? "Asia/Ho_Chi_Minh" : tzId));
@@ -176,7 +182,16 @@ public final class OpenAiChat {
                     .put("max_tokens", 4096);
             if (useTools && round < 3) body.put("tools", tools()).put("tool_choice", "auto");
             if (base().contains("generativelanguage.googleapis.com")) body.put("reasoning_effort", "low");
-            Net.Resp r = Net.send(open("/chat/completions", "POST"), body.toString().getBytes("UTF-8"));
+            boolean flow = sink != null && !noStream.equals(base());
+            if (flow) body.put("stream", true);
+            Net.Resp r = new Net.Resp();
+            JSONObject m = chat(body, flow ? sink : null, r);
+            if (flow && r.code == 400 && r.text().toLowerCase(Locale.US).contains("stream")) {
+                L.i("Dịch vụ AI không nhận kiểu trả lời dần: đợi cả câu");
+                noStream = base();
+                round--;
+                continue;
+            }
             if (useTools && r.code == 400 && r.text().toLowerCase(Locale.US).contains("tool")) {
                 L.i("Model " + model + " không dùng được công cụ tìm kiếm: hỏi không tìm");
                 noTools.add(model);
@@ -185,13 +200,12 @@ public final class OpenAiChat {
             }
             if (r.code == 404 || (r.code == 400 && r.text().contains("model"))) throw new ModelGone("Model lỗi " + r.code + ": " + r.text());
             if (r.code != 200) throw new Exception("AI lỗi " + r.code + ": " + r.text());
-            JSONArray choices = new JSONObject(r.text()).optJSONArray("choices");
-            JSONObject m = choices != null && choices.length() > 0 ? choices.getJSONObject(0).optJSONObject("message") : null;
             JSONArray calls = m == null ? null : m.optJSONArray("tool_calls");
             if (calls != null && calls.length() > 0 && useTools) {
                 JSONObject asst = new JSONObject().put("role", "assistant").put("tool_calls", calls);
                 asst.put("content", m.isNull("content") ? "" : m.optString("content", ""));
                 msgs.put(asst);
+                if (flow) sink.text("\n");                                // câu nói trước khi tìm ("để mình xem") tách khỏi câu trả lời
                 for (int i = 0; i < calls.length(); i++) {
                     JSONObject c = calls.getJSONObject(i);
                     JSONObject fn = c.optJSONObject("function");
@@ -213,5 +227,26 @@ public final class OpenAiChat {
         history.put(user);
         history.put(new JSONObject().put("role", "assistant").put("content", content));
         return content;
+    }
+
+    /** Gửi một lượt hỏi. Lỗi thì ghi mã và nội dung vào r; được thì trả message. */
+    private JSONObject chat(JSONObject body, ClaudeStream.Sink sink, Net.Resp r) throws Exception {
+        byte[] out = body.toString().getBytes("UTF-8");
+        for (int k = 0; ; k++) {
+            long t0 = Net.up();
+            HttpURLConnection c = open("/chat/completions", "POST");
+            if (sink != null) {
+                c.setRequestProperty("Accept", "text/event-stream");
+                c.setRequestProperty("Accept-Encoding", "identity");       // nén lại là chữ bị gom, không tới dần
+            }
+            try { Net.post(c, out, 15000, 90000); r.code = c.getResponseCode(); }
+            catch (java.io.IOException e) {                                 // kết nối giữ sẵn vừa bị máy chủ đóng: nối lại một lần
+                if (k > 0 || Net.up() - t0 > 3000) throw e;
+                continue;
+            }
+            if (r.code != 200) { r.body = Net.readAll(c.getErrorStream()); return null; }
+            java.io.InputStream in = c.getInputStream();
+            try { return OaStream.read(in, sink); } finally { in.close(); }
+        }
     }
 }

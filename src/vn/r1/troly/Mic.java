@@ -4,7 +4,7 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import java.io.ByteArrayOutputStream;
 
-/** Ghi âm từ mic + phát hiện tiếng nói theo năng lượng (VAD đơn giản). */
+/** Ghi âm từ mic + nhận ra lúc nói / dứt lời (Vad). */
 public final class Mic {
     private final Cfg cfg;
     public volatile int lastRate = 0;
@@ -58,12 +58,11 @@ public final class Mic {
         AudioRecord ar = open();
         if (ar == null) { L.i("Không mở được mic"); return null; }
         int rate = lastRate;
-        int frame = rate * 30 / 1000;               // khung 30 ms
+        int frame = rate * STEP / 1000;
         short[] buf = new short[frame];
         ByteArrayOutputStream pcm = new ByteArrayOutputStream();
         java.util.ArrayDeque<byte[]> pre = new java.util.ArrayDeque<>();  // giữ ~300 ms trước khi nói
-        int vadMin = cfg.i("vadMin");
-        double noise = -1;
+        Vad vad = new Vad(cfg.i("vadMin"));         // trước 2.39: ngưỡng cố định theo lúc mới mở mic, phòng ồn thì ghi mãi tới hết giờ
         int speechRun = 0, silent = 0, elapsed = 0, spoken = 0;
         boolean started = false;
         try {
@@ -71,20 +70,17 @@ public final class Mic {
             while (!abort) {
                 int n = ar.read(buf, 0, frame);
                 if (n <= 0) { L.i("Mic trả về " + n); break; }
-                elapsed += 30;
+                elapsed += STEP;
                 int lv = rms(buf, n);
                 lastLevel = lv;
                 byte[] bytes = toBytes(buf, n);
-                if (elapsed <= 90) continue;                         // bỏ tiếng "bụp" lúc mở mic
-                if (noise < 0) noise = Math.min(lv, vadMin);   // người dùng có thể nói ngay sau tiếng bíp
-                double thr = Math.max(vadMin, noise * 2.5);
-                boolean speech = lv > thr;
+                if (elapsed <= 120) continue;                        // bỏ tiếng "bụp" lúc mở mic
+                boolean speech = vad.speech(lv);
                 if (!started) {
-                    noise = noise * 0.95 + lv * 0.05;                 // nền ồn thay đổi chậm
                     pre.addLast(bytes);
-                    if (pre.size() > 10) pre.removeFirst();
+                    if (pre.size() > 6) pre.removeFirst();
                     speechRun = speech ? speechRun + 1 : 0;
-                    if (speechRun >= 3) {
+                    if (speechRun >= 2) {
                         started = true;
                         for (byte[] p : pre) pcm.write(p, 0, p.length);
                         pre.clear();
@@ -93,8 +89,8 @@ public final class Mic {
                     }
                 } else {
                     pcm.write(bytes, 0, bytes.length);
-                    spoken += 30;
-                    silent = speech ? 0 : silent + 30;
+                    spoken += STEP;
+                    silent = speech ? 0 : silent + STEP;
                     if (silent >= silenceMs || spoken >= maxMs) break;
                 }
             }
@@ -106,8 +102,11 @@ public final class Mic {
             ar.release();
         }
         if (!started || abort || spoken < 300) return null;
-        return wav(pcm.toByteArray(), rate);
+        if (rate <= 16000) return wav(pcm.toByteArray(), rate);
+        short[] s = TroLyService.wavTo16k(wav(pcm.toByteArray(), rate));     // gửi đi cho nhẹ: nhận dạng chỉ cần 16 kHz
+        return wav(toBytes(s, s.length), 16000);
     }
+    private static final int STEP = 60;             // ms mỗi khung, giống Xiaozhi để Vad thích nghi cùng nhịp
 
     /** Ghi cố định ms mili-giây (để kiểm tra mic). Trả về {wav, mức trung bình, mức cao nhất}. */
     public synchronized Object[] recordFixed(int ms) {

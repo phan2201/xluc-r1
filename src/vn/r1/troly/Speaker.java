@@ -116,14 +116,35 @@ public final class Speaker {
                 @Override public File call() throws Exception { return fetch(p, idx); }
             }));
         }
+        int bad = 0;
         for (int i = 0; i < parts.size(); i++) {
             if (stopFlag) break;
-            File file = files.get(i).get(45, TimeUnit.SECONDS);
-            if (!stopFlag) showing(parts.get(i));
-            playFile(file.getAbsolutePath());
+            File file = null;
+            try { file = voice(files.get(i), parts.get(i), i); bad = 0; }
+            catch (Exception e) {
+                if (sysReady) { if (!stopFlag) saySystem(parts.get(i)); continue; }
+                L.e("Google TTS lỗi", e);
+                if (++bad >= 2) return;                                     // mất hẳn: thôi, đừng bắt người dùng chờ từng đoạn
+                continue;
+            }
+            if (!stopFlag) { showing(parts.get(i)); playFile(file.getAbsolutePath()); }
             drop(file);
         }
     }
+
+    /** Chờ file giọng đọc của một đoạn; hỏng thì tải lại một lần (trước 2.39 một đoạn hỏng là loa im luôn cả phần còn lại). */
+    private File voice(Future<File> f, String text, int idx) throws Exception {
+        try { return f.get(45, TimeUnit.SECONDS); }
+        catch (java.util.concurrent.ExecutionException e) {
+            if (stopFlag) throw e;
+            L.i("Giọng đọc lỗi một đoạn, tải lại: " + e.getCause());
+            Thread.sleep(300);
+            return fetch(text, idx);
+        }
+    }
+
+    /** Máy chủ giọng đọc đang dùng (để nối sẵn). */
+    String host() { return TTS_HOSTS[goodHost]; }
 
     // ---- câu ngắn hay dùng ("Đã dừng.", "Âm lượng 50 phần trăm."): giữ file lại, lần sau đọc ngay khỏi tải
     static final int CACHE_CHARS = 90, CACHE_FILES = 200;
@@ -173,7 +194,7 @@ public final class Speaker {
             final boolean sysTts = "system".equals(cfg.s("ttsMode")) && sysReady;
             for (final String p : split(s, 180)) {
                 final int idx = 500 + count++;
-                q.add(sysTts ? p : new Object[]{p, dl.submit(new Callable<File>() { @Override public File call() throws Exception { return fetch(p, idx); } })});
+                q.add(sysTts ? p : new Object[]{p, idx, dl.submit(new Callable<File>() { @Override public File call() throws Exception { return fetch(p, idx); } })});
             }
             if (player == null) { player = new Thread(new Runnable() { @Override public void run() { playLoop(); } }, "talk"); player.start(); }
         }
@@ -188,7 +209,7 @@ public final class Speaker {
                     if (o instanceof String) { if (first) onStart.run(); first = false; saySystem((String) o); continue; }
                     Object[] a = (Object[]) o;
                     try {
-                        File f = ((Future<File>) a[1]).get(45, TimeUnit.SECONDS);
+                        File f = voice((Future<File>) a[2], (String) a[0], (Integer) a[1]);
                         if (first) onStart.run();
                         first = false;
                         if (!stopFlag) { showing((String) a[0]); playFile(f.getAbsolutePath()); }

@@ -14,7 +14,7 @@ import org.json.JSONObject;
  */
 public final class Claude {
     // Có thể đổi bằng system property khi chạy kiểm thử (máy chủ giả); trên loa luôn là địa chỉ thật
-    private static final String URL = System.getProperty("r1.claudeUrl", "https://api.anthropic.com/v1/messages");
+    static final String URL = System.getProperty("r1.claudeUrl", "https://api.anthropic.com/v1/messages");
     private static final int MAX_SEARCH = 3;                        // số lượt tìm tối đa mỗi câu hỏi
     private final Cfg cfg;
     final ClaudeUsage usage;

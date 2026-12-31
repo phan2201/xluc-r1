@@ -57,12 +57,14 @@ public class AppIT {
     final OkHttpClient http = new OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
             .readTimeout(90, TimeUnit.SECONDS).build();
 
+    static volatile boolean ttsWorks = false;
+
     @BeforeClass public static void startMock() throws Exception {
         mock = new MockWebServer();
         mock.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest r) throws InterruptedException {
                 seen.add(r);
-                if (r.getPath().startsWith("/tts")) return new MockResponse().setResponseCode(404);  // giọng đọc: luôn lỗi
+                if (r.getPath().startsWith("/tts") && !ttsWorks) return new MockResponse().setResponseCode(404);  // giọng đọc: luôn lỗi
                 Dispatcher d = route;
                 return d != null ? d.dispatch(r) : new MockResponse().setResponseCode(404);
             }
@@ -92,6 +94,7 @@ public class AppIT {
         seen.clear();
         L.clear();
         route = null;
+        ttsWorks = false;
         ShadowMediaPlayer.setMediaInfoProvider(ds -> new ShadowMediaPlayer.MediaInfo(600000, 0));
         ShadowAudioRecord.setSource(silence());
     }
@@ -119,6 +122,9 @@ public class AppIT {
     }
 
     static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
+
+    /** Đồng hồ giả lập của Android chạy thêm 100 ms (MediaPlayer giả cần vậy mới phát hết file). */
+    static void tick() { org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS); }
 
     public interface Cond { boolean ok() throws Exception; }
 
@@ -375,6 +381,64 @@ public class AppIT {
         JSONObject models = post("/api/models", "{}");
         assertEquals(5, models.getJSONArray("models").length());
         assertTrue(models.getJSONArray("models").toString().contains("\"gemini-x\""));   // bỏ tiền tố models/
+    }
+
+    /** 2.39: AI viết tới đâu loa đọc tới đó, một đoạn giọng đọc hỏng thì tải lại, trả lời xong nghe tiếp, nói dài không bị cắt. */
+    @Test public void freeAiTalksWhileWritingAndKeepsListening() throws Exception {
+        final AtomicInteger stts = new AtomicInteger(), bad = new AtomicInteger();
+        final long[] askAt = {0}, voiceAt = {0};
+        final int[] wav = new int[9];
+        ttsWorks = true;
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = r.getPath();
+                    if (p.startsWith("/stt")) {
+                        int n = stts.getAndIncrement();
+                        wav[n] = (int) r.getBodySize();
+                        return json(new JSONObject().put("text", n == 0 ? "Kể chuyện vui" : "Kể thêm chuyện nữa"));
+                    }
+                    if (p.startsWith("/oa/chat")) {
+                        askAt[0] = System.currentTimeMillis();
+                        StringBuilder b = new StringBuilder();
+                        for (String w : new String[]{"Ngày xưa có một chú thỏ. ", "Chú rất thích ăn cà rốt trong vườn nhà bác gấu già. ", "Rồi chú ngủ quên tới tận sáng hôm sau mới dậy. ", "Hết chuyện."})
+                            b.append("data: ").append(new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("delta", new JSONObject().put("content", w))))).append("\n\n");
+                        b.append("data: [DONE]\n\n");
+                        return new MockResponse().setHeader("Content-Type", "text/event-stream").setBody(b.toString()).throttleBody(110, 1, java.util.concurrent.TimeUnit.SECONDS);
+                    }
+                    if (p.startsWith("/tts")) {
+                        if (voiceAt[0] == 0) voiceAt[0] = System.currentTimeMillis();
+                        if (java.net.URLDecoder.decode(p, "UTF-8").contains("cà rốt") && bad.getAndIncrement() == 0) return new MockResponse().setResponseCode(500);
+                        return new MockResponse().setBody(new String(new char[400]).replace('\0', 'x'));
+                    }
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "openai", "oaUrl", base + "/oa", "oaKey", "k", "oaModel", "m1", "webSearch", "false", "sttUrl", base + "/stt", "sttKey", "k",
+                "wakeMode", "false", "wakeSound", "beep");
+        ShadowMediaPlayer.setMediaInfoProvider(ds -> new ShadowMediaPlayer.MediaInfo(300, 0));
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        post("/api/listen", "{}");
+        waitFor("nhận dạng câu đầu", () -> stts.get() == 1, 10000);
+        ShadowAudioRecord.setSource(tone(14000, 9000));                      // câu sau dài 14 giây, nói luôn khi loa vừa trả lời xong
+        waitFor("AI viết xong", () -> L.dump().contains("Trả lời: Ngày xưa"), 15000);
+        long wrote = System.currentTimeMillis() - askAt[0], spoke = voiceAt[0] - askAt[0];
+        assertTrue("đọc sau " + spoke + " ms, viết xong sau " + wrote + " ms", voiceAt[0] > 0 && wrote > 3000 && spoke < wrote - 1500);
+        waitFor("nghe tiếp, không cần gọi lại", () -> { tick(); return stts.get() == 2; }, 40000);
+        assertTrue(L.dump(), L.dump().contains("tải lại"));
+        assertTrue("câu dài không bị cắt: " + wav[1], wav[1] > 13500 * 32);
+        assertTrue(get("/api/status").getString("latency"), get("/api/status").getString("latency").contains("bạn ngừng nói"));
+        waitFor("không nói gì thêm thì về chờ", () -> { tick(); return L.dump().contains("Không nói gì thêm") && !get("/api/status").getBoolean("busy"); }, 40000);
+        assertEquals(2, stts.get());
+        // Tắt công tắc thì trả lời xong là thôi
+        svc.cfg.update(new JSONObject().put("xzFollow", "false"));
+        ShadowAudioRecord.setSource(tone(1000, 9000));
+        post("/api/listen", "{}");
+        waitFor("câu ba", () -> stts.get() == 3, 10000);
+        waitFor("trả lời xong", () -> { tick(); return !get("/api/status").getBoolean("busy"); }, 20000);
+        sleep(1000);
+        assertFalse(get("/api/status").getBoolean("busy"));
     }
 
     // ------------------------------------------------------------------ 4. Lệnh trên loa

@@ -22,12 +22,25 @@ public final class Stt {
         bo.write(wav);
         bo.write(("\r\n--" + boundary + "--\r\n").getBytes("UTF-8"));
 
-        HttpURLConnection c = Net.open(cfg.s("sttUrl"), "POST");
-        c.setRequestProperty("Authorization", "Bearer " + key);
-        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
-        Net.Resp r = Net.send(c, bo.toByteArray());
+        Net.Resp r = null;
+        for (int k = 0; r == null; k++) {
+            long t0 = Net.up();
+            HttpURLConnection c = Net.open(cfg.s("sttUrl"), "POST");
+            c.setRequestProperty("Authorization", "Bearer " + key);
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+            try { r = Net.send(c, bo.toByteArray()); }
+            catch (java.io.IOException e) { if (k > 0 || Net.up() - t0 > 3000) throw e; }     // kết nối giữ sẵn vừa bị đóng: nối lại một lần
+        }
         if (r.code != 200) throw new Exception("STT lỗi " + r.code + ": " + r.text());
         return new JSONObject(r.text()).optString("text", "").trim();
+    }
+
+    /** Câu Whisper hay tự bịa ra khi chỉ có tiếng ồn (học từ phụ đề YouTube): coi như không nghe thấy gì. */
+    static boolean madeUp(String text) {
+        String t = Commands.norm(text);
+        return t.matches(".*(?:subscribe|đăng ký kênh|đăng kí kênh|ủng hộ kênh|la la school|ghiền mì gõ).*")
+                || t.matches("(?:xin )?(?:cảm|cám) ơn (?:các bạn|quý vị)(?: và các bạn)? đã (?:theo dõi|xem|lắng nghe).*")
+                || t.matches("(?:xin chào và )?hẹn gặp lại (?:các bạn|quý vị)? ?(?:trong|ở) (?:những |các )?(?:video|tập|clip).*");
     }
 
     private static void field(ByteArrayOutputStream bo, String b, String name, String val) throws Exception {

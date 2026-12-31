@@ -169,6 +169,30 @@ public class Tests {
             try (AdbLocal a4 = AdbLocal.connect("127.0.0.1", port, 1000)) { eq("ADB: sau lỗi vẫn dùng được", true, a4 != null); }
             srv.close();
         } catch (Exception e) { eq("ADB một kết nối", null, e); }
+        try { // AI kiểu OpenAI trả lời dần
+            final StringBuilder got = new StringBuilder();
+            ClaudeStream.Sink k = new ClaudeStream.Sink() { @Override public void text(String d) { got.append(d).append('|'); } };
+            String sse = "", end = "data: [DONE]\n\n";
+            for (String c : new String[]{"<thi", "nk>nghĩ thầm", "</th", "ink>Chào ", "bạn. a <", " b"})
+                sse += "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"" + c + "\"},\"finish_reason\":null}]}\n\n";
+            org.json.JSONObject m = OaStream.read(new java.io.ByteArrayInputStream((": ping\n\n" + sse + end).getBytes("UTF-8")), k);
+            eq("trả lời dần: bỏ phần suy nghĩ", "Chào |bạn. a | < b|".replace("a | <", "a |<"), got.toString());
+            eq("trả lời dần: đủ chữ", "<think>nghĩ thầm</think>Chào bạn. a < b", m.getString("content"));
+            boolean cut = false;
+            try { OaStream.read(new java.io.ByteArrayInputStream(sse.getBytes("UTF-8")), null); } catch (java.io.IOException e) { cut = true; }
+            eq("trả lời dần: đứt giữa chừng thì báo", true, cut);
+            m = OaStream.read(new java.io.ByteArrayInputStream(("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"x1\",\"function\":{\"name\":\"web_search\",\"arguments\":\"{\\\"query\\\":\"}}]}}]}\n"
+                    + "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"giá vàng\\\"}\"}}]}}]}\n" + end).getBytes("UTF-8")), k);
+            org.json.JSONObject c0 = m.getJSONArray("tool_calls").getJSONObject(0);
+            eq("trả lời dần: ghép lời gọi công cụ", "x1 web_search giá vàng", c0.getString("id") + " " + c0.getJSONObject("function").getString("name") + " "
+                    + new org.json.JSONObject(c0.getJSONObject("function").getString("arguments")).getString("query"));
+            got.setLength(0);
+            m = OaStream.read(new java.io.ByteArrayInputStream("{\"choices\":[{\"message\":{\"content\":\"Một cục\"}}]}".getBytes("UTF-8")), k);
+            eq("máy chủ trả một cục vẫn đọc được", "Một cục Một cục|", m.getString("content") + " " + got);
+            eq("tiếng ồn thành câu bịa", "true true false false", Stt.madeUp("Hãy subscribe cho kênh La La School để không bỏ lỡ những video hấp dẫn") + " "
+                    + Stt.madeUp("Cảm ơn các bạn đã theo dõi và hẹn gặp lại.") + " " + Stt.madeUp("Cảm ơn bạn nhé") + " " + Stt.madeUp("Mở video hẹn gặp lại"));
+            eq("chậm ở khâu nào", "5.0 giây từ lúc bạn ngừng nói (chờ nói xong 1.2 · nhận giọng nói 0.8 · AI nghĩ 2.5 · tải giọng đọc 0.5)", TroLyService.slow(new long[]{1200, 800}, 2500, 500));
+        } catch (Exception e) { eq("trả lời dần", null, e); }
         { // nhận ra lúc dứt lời, cả khi có tiếng tivi
             java.util.Random rnd = new java.util.Random(5);
             for (int noise : new int[]{40, 250, 600, 900}) {

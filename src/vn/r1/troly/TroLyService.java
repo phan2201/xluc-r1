@@ -616,11 +616,21 @@ public class TroLyService extends Service {
         synchronized (lock) { lock.notifyAll(); }
     }
 
+    /** Câu vừa rồi do AI (chế độ AI miễn phí / Claude) trả lời trọn vẹn: nghe tiếp câu sau, không cần gọi lại. */
+    private volatile boolean aiTold;
+    static final int FOLLOW_WAIT = 6000;                       // chờ câu tiếp tối đa bao lâu
+
+    private boolean followUp() {
+        return aiTold && cfg.b("xzFollow") && !isXiaozhiMode() && !cancelReply && !ringing && !micPaused && !player.isPlaying() && !sleep.on();
+    }
+
     private void micLoop() {
+        boolean follow = false;
         while (running) {
             try {
                 mic.abort = false;             // requestListen() đặt lại true nếu người dùng bấm Nghe ngay sau đây
-                if (micPaused || (!listenRequested && !cfg.b("wakeMode"))) {
+                if (micPaused || (!listenRequested && !follow && !cfg.b("wakeMode"))) {
+                    follow = false;
                     synchronized (lock) { lock.wait(1000); }
                     continue;
                 }
@@ -629,7 +639,9 @@ public class TroLyService extends Service {
                     synchronized (lock) { lock.wait(100); }
                     continue;
                 }
-                boolean manual = listenRequested;
+                boolean next = follow && !listenRequested;
+                follow = false;
+                boolean manual = listenRequested || next;
                 listenRequested = false;
                 if (!manual && "xiaozhi".equals(cfg.s("wakeEngine")) && isXiaozhiMode()) {
                     if (!xiaozhiWake()) continue;         // không có từ đánh thức trong câu vừa nghe
@@ -642,12 +654,14 @@ public class TroLyService extends Service {
                 if (manual) {
                     state = "đang nghe";
                     player.duck(true);
-                    speaker.wakeSound();
+                    Net.warm(cfg.s("sttUrl"), "openai".equals(cfg.s("mode")) ? oa.base() : Claude.URL, speaker.host());
+                    if (next) speaker.beep(true); else speaker.wakeSound();
                 }
-                byte[] wav = mic.recordUtterance(manual ? 7000 : 15000, Vad.recordSilence(cfg.s("speed")), 12000);
+                int hush = Vad.recordSilence(cfg.s("speed"));
+                byte[] wav = mic.recordUtterance(next ? FOLLOW_WAIT : manual ? 7000 : 15000, hush, manual ? Vad.RECORD_MAX : 12000);
                 if (wav == null) {
                     if (manual && !listenRequested) {
-                        L.i("Không nghe thấy tiếng nói");
+                        L.i(next ? "Không nói gì thêm: về chờ gọi" : "Không nghe thấy tiếng nói");
                         speaker.beep(false);
                         state = "sẵn sàng";
                         player.duck(false);
@@ -657,7 +671,8 @@ public class TroLyService extends Service {
                 if (manual) speaker.beep(false);
                 state = "đang nhận dạng";
                 String text;
-                try { text = stt.transcribe(wav); }
+                long sttAt = Net.up();
+                try { text = stt.transcribe(wav); heard = new long[]{hush, Net.up() - sttAt}; }
                 catch (Exception e) {
                     L.e("Nhận dạng giọng nói", e);
                     if (manual) runAndWait("Lỗi nhận dạng giọng nói. Hãy kiểm tra khóa API trong cài đặt.", true);
@@ -665,15 +680,18 @@ public class TroLyService extends Service {
                     continue;
                 }
                 L.i("Nghe được: " + text);
+                if (Stt.madeUp(text)) { L.i("Chỉ là tiếng ồn, bỏ qua"); text = ""; }
+                aiTold = false;
                 if (manual) {
                     if (text.isEmpty()) { state = "sẵn sàng"; player.duck(false); continue; }
                     runAndWait(text, false);
+                    follow = followUp();
                 } else {
                     String rest = afterWakeWord(text);
                     if (rest == null) { state = "sẵn sàng"; continue; }
                     L.i("Đã gọi từ đánh thức");
                     if (rest.length() < 2) listenRequested = true;   // chỉ gọi tên: bíp và nghe câu tiếp theo
-                    else runAndWait(rest, false);
+                    else { runAndWait(rest, false); follow = followUp(); }
                 }
             } catch (Throwable e) {
                 L.e("Vòng nghe", e);
@@ -820,6 +838,20 @@ public class TroLyService extends Service {
     private WakeVosk wakeLive;
     volatile long wakeAt = 0;                             // lúc nhận ra "loa ơi" / bấm nút, để đo tốc độ phản hồi
     volatile String latency = "";
+    /** Câu vừa nghe bằng mic: {chờ im bao lâu mới chốt, nhận dạng mất bao lâu} (ms); null = câu gõ trên trang. */
+    private volatile long[] heard;
+
+    /** Chậm ở khâu nào: hiện trên trang và ghi nhật ký. */
+    static String slow(long[] heard, long ai, long voice) {
+        double s = (ai + voice) / 1000.0;
+        String more = "";
+        if (heard != null) {
+            s += (heard[0] + heard[1]) / 1000.0;
+            more = String.format(java.util.Locale.US, "chờ nói xong %.1f · nhận giọng nói %.1f · ", heard[0] / 1000.0, heard[1] / 1000.0);
+        }
+        return String.format(java.util.Locale.US, "%.1f giây từ lúc %s (%sAI nghĩ %.1f · tải giọng đọc %.1f)", s,
+                heard != null ? "bạn ngừng nói" : "gửi câu hỏi", more, ai / 1000.0, voice / 1000.0);
+    }
 
     /** Trợ lý Xiaozhi đang nói mà người dùng gọi "loa ơi": true. Gọi từ luồng nghe mic (cùng luồng với vòng chờ từ đánh thức). */
     boolean heardWakeWhileSpeaking(short[] pcm, int n, int rate) {
@@ -1001,6 +1033,8 @@ public class TroLyService extends Service {
         cancelReply = false;
         newQuestion(text);
         final int tn = turn;
+        final long[] mine = heard;
+        heard = null;
         opening = false;
         String answer = localCommand(text);
         if (answer != null && opening) {                             // đang mở nhạc: mở xong sẽ nói một câu, khỏi nói hai lần
@@ -1021,17 +1055,22 @@ public class TroLyService extends Service {
             state = "đang suy nghĩ";
             player.duck(true);
             try {
-                if ("openai".equals(cfg.s("mode"))) answer = oa.ask(text);
-                else {                                              // Claude viết tới đâu loa đọc tới đó
-                    final long t0 = System.currentTimeMillis();
-                    talk = speaker.new Talk(new Runnable() { @Override public void run() {
-                        state = "đang nói";
-                        latency = String.format(java.util.Locale.US, "%.1f giây từ lúc gửi câu hỏi", (System.currentTimeMillis() - t0) / 1000.0);
-                        L.i("Phản hồi: bắt đầu đọc sau " + latency);
-                    } });
-                    captionOn(tn);
-                    answer = claude.ask(text, talk);
-                }
+                // AI viết tới đâu loa đọc tới đó
+                final long t0 = Net.up();
+                final long[] first = {0};
+                final Speaker.Talk tk = talk = speaker.new Talk(new Runnable() { @Override public void run() {
+                    state = "đang nói";
+                    long f = first[0] == 0 ? Net.up() : first[0];
+                    latency = slow(mine, f - t0, Net.up() - f);
+                    L.i("Phản hồi: bắt đầu đọc sau " + latency);
+                } });
+                ClaudeStream.Sink sink = new ClaudeStream.Sink() { @Override public void text(String d) {
+                    if (first[0] == 0 && !d.trim().isEmpty()) first[0] = Net.up();
+                    tk.text(d);
+                } };
+                captionOn(tn);
+                answer = "openai".equals(cfg.s("mode")) ? oa.ask(text, sink) : claude.ask(text, sink);
+                aiTold = !Commands.isGoodbye(text) && !Commands.assistantGoodbye(answer);
             } catch (Exception e) {
                 L.e("Claude", e);
                 answer = "Xin lỗi, mình không kết nối được tới trợ lý. " + shortErr(e);
