@@ -35,7 +35,8 @@ public final class Cfg {
         {"sttUrl", "https://api.groq.com/openai/v1/audio/transcriptions"},
         {"sttKey", ""},
         {"sttModel", "whisper-large-v3-turbo"},
-        {"ttsMode", "google"},          // google | azure | pc | system
+        {"ttsMode", "google"},          // google | vivut | azure | pc | system
+        {"vvVoice", "kim-thanh"}, {"vvRate", "0"},   // giọng tạo ngay trên loa (Vivut): kim-thanh | mai-anh | adam | duc-tri, nhanh chậm %
         {"pcVoice", ""}, {"pcEngine", "auto"},  // giọng làm trên máy tính (PcVoice): tên giọng ("" = nữ miền Nam), auto | turbo | nano
         {"azKey", ""}, {"azRegion", "southeastasia"}, {"azVoice", "vi-VN-HoaiMyNeural"},    // giọng đọc Microsoft Azure (Azure)
         {"azRate", "0"}, {"azPitch", "0"},      // nhanh chậm, cao thấp (%)

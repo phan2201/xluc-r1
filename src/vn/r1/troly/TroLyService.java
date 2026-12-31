@@ -178,6 +178,18 @@ public class TroLyService extends Service {
             @Override public void ended() { player.stop(); bgm.stop(); }
         });
         asr = makeAsr();
+        speaker.vivut = new Vivut(new java.io.File(getFilesDir(), "vivut"), cfg, new Vivut.Env() {
+            @Override public okhttp3.OkHttpClient http() { return updater.http(); }
+            @Override public String busy() { return isBusy() || ringing || updater.working || learning ? "Loa đang bận, đợi một chút rồi thử lại" : player.isPlaying() || sleep.on() ? "Tắt nhạc rồi hãy đo, để số đo cho đúng" : null; }
+            @Override public long[] mem() { return Device.memNow(); }
+            @Override public void play(final byte[] wav) {
+                expectSay();
+                brain.submit(new Runnable() { @Override public void run() {
+                    try { waitTurn(); state = "đang nói"; speaker.playWav(wav); } finally { state = "sẵn sàng"; pendingSay.decrementAndGet(); }
+                } });
+            }
+        });
+        speaker.vivut.prepareAsync();
         bgm = new Bgm(new java.io.File(getFilesDir(), "bgm"), new Bgm.Env() {
             @Override public boolean busy() { return isBusy() || ringing; }
             @Override public boolean musicOn() { return !player.title().isEmpty() && !player.isPaused(); }
@@ -315,6 +327,7 @@ public class TroLyService extends Service {
         bgm.stop();
         sleep.stop(0);
         asr.stop();
+        speaker.vivut.stop();
         speaker.stop();
         if (wl.isHeld()) wl.release();
         if (wifiLock.isHeld()) wifiLock.release();
@@ -333,6 +346,7 @@ public class TroLyService extends Service {
 
     /** Đổi nhanh (đèn, chế độ phát): áp dụng ngay. */
     public void onQuickChange() {
+        speaker.vivut.prepareAsync();                        // vừa chọn giọng trên loa: mở sẵn; bỏ chọn: tắt đi
         btnReader.applyGrab();
         applyServices();
         applyPlayMode();

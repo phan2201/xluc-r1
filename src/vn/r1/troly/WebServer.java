@@ -393,7 +393,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("weatherGeo") || k.equals("voiceDone") || k.equals("oneVoice") || k.equals("xzFollow") || k.startsWith("msg") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.equals("keyReport") || k.equals("apAuto") || k.equals("apName") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui") || k.startsWith("az") || k.startsWith("pc") || k.equals("ttsMode"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui") || k.startsWith("az") || k.startsWith("pc") || k.startsWith("vv") || k.equals("ttsMode"))) return false;
         }
         return true;
     }
@@ -548,6 +548,14 @@ public final class WebServer {
                 if (t.isEmpty()) throw new Exception("Hãy nhập câu hỏi");
                 String a = svc.askAndWait(t);
                 return ok().put("answer", a).put("turn", svc.turn);
+            }
+            case "vivut": {                                         // giọng đọc tạo ngay trên loa (ViVút): đo, nghe thử, xóa
+                String a = in.optString("action");
+                Vivut v = svc.speaker.vivut;
+                if (a.equals("start")) v.start();
+                else if (a.equals("nghe")) v.hear("Chào bạn, mình là trợ lý trên loa. Giọng này được tạo ngay trên loa, không cần mạng.");
+                else if (a.equals("delete")) v.delete();
+                return v.json();
             }
             case "giong": {                                         // giọng đọc làm trên máy tính trong nhà (VieNeu-TTS)
                 String a = in.optString("action");

@@ -966,7 +966,14 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
   </div>
   <div class="card">
     <h3>Giọng đọc</h3>
-    <label class="f">Giọng đọc (thông báo, chế độ AI khác)</label><select id="ttsMode" onchange="azDraw()"><option value="google">Google — cần mạng, không cần key</option><option value="azure">Microsoft Azure — Hoài My, Nam Minh, cần key miễn phí</option><option value="pc">Máy tính trong nhà — VieNeu, nhiều giọng nữ, không cần key</option><option value="system">Giọng đọc cài trên loa</option></select>
+    <label class="f">Giọng đọc (thông báo, chế độ AI khác)</label><select id="ttsMode" onchange="azDraw()"><option value="google">Google — cần mạng, không cần key</option><option value="vivut">Ngay trên loa — Kim Thanh, Mai Anh, không cần mạng (thử nghiệm)</option><option value="azure">Microsoft Azure — Hoài My, Nam Minh, cần key miễn phí</option><option value="pc">Máy tính trong nhà — VieNeu, nhiều giọng nữ, không cần key</option><option value="system">Giọng đọc cài trên loa</option></select>
+    <div id="vvBox" class="hidden">
+      <small class="mute" style="display:block;margin-top:10px">Loa tự tạo giọng bằng ViVút, không cần mạng, key hay máy tính. Bấm <b>Đo thử</b> để tải (3 MB) và xem loa của bạn có làm kịp không. Kịp thì loa dùng giọng này, chưa đo hoặc không kịp thì vẫn đọc bằng giọng Google.</small>
+      <div id="vvOut" style="margin-top:10px"></div>
+      <label class="f">Giọng</label><select id="vvVoice"><option value="kim-thanh">Kim Thanh — nữ, miền Nam</option><option value="mai-anh">Mai Anh — nữ, miền Bắc</option><option value="adam">Adam — nam, miền Nam</option><option value="duc-tri">Đức Trí — nam, miền Bắc</option></select>
+      <label class="f">Tốc độ đọc</label><select id="vvRate"><option value="-15">Chậm rãi</option><option value="-7">Hơi chậm</option><option value="0">Bình thường</option><option value="10">Hơi nhanh</option><option value="20">Nhanh</option></select>
+      <div class="row" style="margin-top:12px"><button class="btn" id="vvGo" onclick="vvDo('start')">Đo thử</button><button class="btn ghost hidden" id="vvHear" onclick="vvHear()">Nghe thử</button><button class="btn ghost hidden" id="vvCopy" onclick="copyText(vvText(),'Đã chép kết quả')">Chép kết quả</button><button class="btn ghost hidden" id="vvDel" onclick="vvDo('delete')">Xóa giọng</button></div>
+    </div>
     <div id="pcBox" class="hidden">
       <small class="mute" id="pcSt" style="display:block;margin-top:10px"></small>
       <label class="f">Giọng</label><select id="pcVoice"><option value="">Tự chọn (nữ, miền Nam)</option></select>
@@ -1438,7 +1445,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 
 <script>
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','oaEffort','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
-'ttsMode','azVoice','azKey','azRegion','azRate','azPitch','pcVoice','pcEngine','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
+'ttsMode','azVoice','azKey','azRegion','azRate','azPitch','pcVoice','pcEngine','vvVoice','vvRate','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','oneVoice','xzFollow','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
@@ -2899,13 +2906,26 @@ document.addEventListener('change',function(e){if(e.target.name==='mode'){drawMo
 /* ---------- nhật ký ---------- */
 function errs(){api('errors',{},true).then(function(j){if(!j.ok)return;$('errs').textContent=j.text||'Không có lỗi nào 👍';$('errN').textContent=j.count?'('+j.count+')':''})}
 /* ---------- giọng đọc Microsoft Azure ---------- */
-function azDraw(){pcDraw();var on=v('ttsMode')==='azure';$('azBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))api('azure',{}).then(azShow)}
+function azDraw(){pcDraw();vvDraw();var on=v('ttsMode')==='azure';$('azBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))api('azure',{}).then(azShow)}
 function azShow(j){if(!j.ok)return;$('azSt').textContent=(j.err?'Đang tạm dùng giọng Google: '+j.err+'. ':!j.key?'Chưa có key: loa vẫn đọc bằng giọng Google. ':'')+(j.key?'Tháng này loa đã đọc khoảng '+Number(j.used).toLocaleString('vi-VN')+' / '+Number(j.free).toLocaleString('vi-VN')+' ký tự.':'')}
 function azTest(b){b.disabled=true;$('azSt').textContent='Đang hỏi Azure…';clearTimeout(saveT);
   var o={};['ttsMode','azVoice','azKey','azRegion','azRate','azPitch'].forEach(function(k){o[k]=v(k)});
   api('config',o).then(function(j){if(j.ok===false)return j;for(var k in j)CFG[k]=j[k];$('azKey').value=j.azKey;return api('azure',{action:'test'})})
     .then(function(j){b.disabled=false;if(!j.ok){$('azSt').textContent=j.error||'Không được, thử lại';return}
       azShow(j);$('azSt').textContent='Được rồi, tải giọng mất '+(j.ms/1000).toFixed(1).replace('.',',')+' giây. '+$('azSt').textContent})}
+/* giọng đọc tạo ngay trên loa */
+function vvDraw(){var on=v('ttsMode')==='vivut';$('vvBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))vvDo('')}
+function vvDo(a){clearTimeout(vvDo.t);if(a==='start')$('vvGo').disabled=true;api('vivut',a?{action:a}:{},!a).then(function(j){if(!j.ok){$('vvGo').disabled=false;return}vvDo.j=j;vvShow(j);
+  if(j.working&&pageOn('p-snd'))vvDo.t=setTimeout(function(){vvDo('')},1000)})}
+function vvHear(){clearTimeout(saveT);api('config',{vvVoice:v('vvVoice'),vvRate:v('vvRate')}).then(function(j){if(j.ok===false)return;for(var k in j)CFG[k]=j[k];vvDo('nghe')})}
+function vvShow(j){var R=j.rows||[],h='';
+  if(j.working)h='<p style="margin:0 0 8px">'+esc(j.step||'Đang chuẩn bị')+(j.percent>=0?' '+j.percent+'%':'')+'…</p>';
+  else if(j.error)h='<p style="margin:0 0 8px;color:var(--bad)">'+esc(j.error)+'</p>';
+  if(R.length&&!j.working){h+='<p style="margin:0 0 8px"><b>'+esc(j.verdict)+'</b> Một giây tiếng loa làm mất '+asrSec(j.rtf)+'.</p>';
+    R.forEach(function(r){h+='<div class="sw"><span>Cách '+r.way+' bit<small>'+r.items.map(function(x){return'Câu '+asrSec(x.len)+' làm mất '+asrSec(x.sec)}).join('<br>')+'<br>Mẩu tiếng đầu sau '+asrSec(r.first/1000)+', mở giọng mất '+asrSec(r.load)+(r.ram?', '+r.ram+' MB RAM':'')+'</small></span><b>'+String(r.rtf).replace('.',',')+'</b></div>'})}
+  $('vvOut').innerHTML=h;$('vvGo').disabled=!!j.working;$('vvGo').textContent=R.length?'Đo lại':'Đo thử';
+  ['vvHear','vvCopy'].forEach(function(i){$(i).classList.toggle('hidden',!R.length||j.working)});$('vvDel').classList.toggle('hidden',!j.ready||j.working)}
+function vvText(){var j=vvDo.j||{};return'Đo giọng ViVút, XLUC R1 '+(S.version||'')+'\n'+(j.device||'')+'\n'+(j.rows||[]).map(function(r){return r.way+' bit: '+r.rtf+' s/s, mẩu đầu '+r.first+' ms, nạp '+r.load+' s, RAM '+r.ram+' MB\n'+r.items.map(function(x){return'  '+x.sec+' s / '+x.len+' s tiếng'}).join('\n')}).join('\n')}
 /* giọng đọc làm trên máy tính trong nhà */
 function pcDraw(){var on=v('ttsMode')==='pc';$('pcBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))api('giong',{action:'xem'}).then(pcShow)}
 function pcShow(j){if(!j.ok)return;var e=$('pcVoice'),cur=e.value||CFG.pcVoice||'';

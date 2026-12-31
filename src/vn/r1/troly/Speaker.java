@@ -48,7 +48,8 @@ public final class Speaker {
     }
     final Azure azure;
     final PcVoice pc;
-    private Source source() { return azure.on() ? azure : pc.on() ? pc : null; }
+    Vivut vivut;                                                 // dịch vụ gán sau khi tạo
+    private Source source() { return azure.on() ? azure : pc.on() ? pc : vivut != null && vivut.on() ? vivut : null; }
 
     public Speaker(Context ctx, Cfg cfg) {
         this.ctx = ctx;
@@ -158,7 +159,7 @@ public final class Speaker {
     }
 
     /** Máy chủ giọng đọc đang dùng (để nối sẵn). */
-    String host() { return azure.on() ? azure.base() : pc.on() ? "" : TTS_HOSTS[goodHost]; }
+    String host() { return azure.on() ? azure.base() : source() != null ? "" : TTS_HOSTS[goodHost]; }
 
     /** Google chỉ nhận câu ngắn; Azure nhận dài, đọc liền mạch hơn và đỡ tốn lượt hỏi. */
     private int partMax() { return azure.on() ? 320 : 180; }

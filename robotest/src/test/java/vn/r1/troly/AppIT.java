@@ -592,6 +592,57 @@ public class AppIT {
         assertEquals("[cham-high:-]", asked.toString());
     }
 
+    /** 2.43: giọng ViVút tạo ngay trên loa: tải (có kiểm tra mã băm), đo, nghe thử, dùng; hỏng thì về giọng Google. */
+    @Test public void vivutVoiceOnSpeaker() throws Exception {
+        final String real = System.getenv("R1_VIVUT");                              // đường dẫn doc-may: chạy bằng chương trình thật
+        // giả: mỗi câu trả 12000 mẫu (nửa giây), câu có chữ "hỏng" thì chết
+        final String sh = "#!/bin/bash\nprintf 'SAN\\n'\nwhile read -r l; do echo \"$l\" >> noi.txt; case \"$l\" in *hỏng*) exit 3;; esac; printf '\\xe0\\x2e\\x00\\x00'; head -c 24000 /dev/zero; printf '\\0\\0\\0\\0'; done\n";
+        final byte[] prog = real != null ? java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(real)) : sh.getBytes("UTF-8");
+        route = new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) {
+            if (r.getPath().equals("/giong/doc")) return new MockResponse().setBody(new okio.Buffer().write(prog));
+            return r.getPath().startsWith("/tts") ? new MockResponse().setBody(new String(new char[400]).replace('\0', 'x')) : new MockResponse().setResponseCode(404);
+        } };
+        ttsWorks = true;
+        System.setProperty("r1.vivut", base + "/giong/");
+        try {
+            start("mode", "claude", "ttsMode", "vivut");
+            ShadowMediaPlayer.setMediaInfoProvider(ds -> new ShadowMediaPlayer.MediaInfo(300, 0));
+            assertFalse(post("/api/vivut", "{\"action\":\"nghe\"}").getBoolean("ok"));
+            post("/api/say", "{\"text\":\"Chưa đo\"}");
+            waitFor("chưa đo thì đọc bằng Google", () -> { tick(); return seenPath("/tts").size() == 1 && !get("/api/status").getBoolean("busy"); }, 10000);
+            post("/api/vivut", "{\"action\":\"start\"}");
+            waitFor("sai mã băm thì từ chối", () -> get("/api/vivut").getString("error").contains("bị hỏng") && !get("/api/vivut").getBoolean("working"), 10000);
+            System.setProperty("r1.vivutsha", "off");
+            post("/api/vivut", "{\"action\":\"start\"}");
+            waitFor("đo xong", () -> get("/api/vivut").getBoolean("good") && !get("/api/vivut").getBoolean("working"), 60000);
+            JSONObject j = get("/api/vivut");
+            if (real != null) System.out.println("VIVUT " + j);
+            assertEquals(2, j.getJSONArray("rows").length());
+            assertTrue(j.toString(), j.getDouble("rtf") < 0.5 && j.getString("verdict").contains("làm kịp"));
+            assertTrue(post("/api/vivut", "{\"action\":\"nghe\"}").getBoolean("ok"));
+            waitFor("nghe thử", () -> { tick(); return L.dump().contains("ViVút") || !get("/api/status").getBoolean("busy"); }, 10000);
+            sleep(500);
+            waitFor("rảnh", () -> { tick(); return !get("/api/status").getBoolean("busy"); }, 10000);
+            post("/api/config", "{\"vvVoice\":\"mai-anh\",\"vvRate\":\"10\"}");
+            post("/api/say", "{\"text\":\"Trời hôm nay đẹp quá\"}");
+            sleep(500);
+            waitFor("đọc xong", () -> { tick(); return !get("/api/status").getBoolean("busy"); }, 10000);
+            assertEquals("không hỏi Google nữa", 1, seenPath("/tts").size());
+            if (real == null) {
+                java.io.File said = new java.io.File(svc.getFilesDir(), "vivut/noi.txt");
+                String all = new String(java.nio.file.Files.readAllBytes(said.toPath()), "UTF-8");
+                assertTrue(all, all.endsWith("mai-anh\t1.10\tTrời hôm nay đẹp quá\n") && all.contains("kim-thanh\t1.00\tChào bạn"));
+                post("/api/say", "{\"text\":\"Câu này hỏng rồi\"}");
+                waitFor("chương trình chết thì đọc bằng Google", () -> { tick(); return seenPath("/tts").size() == 2 && !get("/api/status").getBoolean("busy"); }, 10000);
+                post("/api/say", "{\"text\":\"Câu sau tự mở lại\"}");
+                waitFor("mở lại", () -> { tick(); return new String(java.nio.file.Files.readAllBytes(said.toPath()), "UTF-8").contains("Câu sau tự mở lại"); }, 10000);
+            }
+            waitFor("rảnh", () -> { tick(); return !get("/api/status").getBoolean("busy"); }, 10000);
+            assertFalse(post("/api/vivut", "{\"action\":\"delete\"}").getBoolean("good"));
+            assertFalse(new java.io.File(svc.getFilesDir(), "vivut").exists());
+        } finally { System.clearProperty("r1.vivut"); System.clearProperty("r1.vivutsha"); }
+    }
+
     // ------------------------------------------------------------------ 4. Lệnh trên loa
 
     @Test public void localCommandsChangeVolumeAndDoNotMisfire() throws Exception {

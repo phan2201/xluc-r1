@@ -147,6 +147,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p=='/api/asrtest': return self.send(dict(ok=True,working=False,step='Xong',percent=-1,error='',ready=True,ram=70,best=1.4,verdict='Dùng tạm được, phải chờ một chút.',heard='Mở nhạc trịnh',heardSec=1.9,heardLen=2.4,device='R1',rows=[dict(threads=4,beam=1,avg=1.4,load=1.1,items=[dict(said='Mở bài lạc trôi của Sơn Tùng',text='Mở bài lạc trâu của Sơn Tùng',sec=1.4,len=2.2)])]))
         if p=='/api/giong': return self.send(dict(ok=True,alive=True,ready=True,name='LAPTOP',engine='turbo',note='0.5',ms=900,voices=[dict(id='Thùy Dung',desc='Nữ · Nam · Phong cách tin tức',nu=True),dict(id='Mai Anh',desc='Nữ · Bắc · Phong cách tin tức',nu=True)]))
         if p=='/api/oaspeed': return self.send(dict(ok=True,working=False,step='Đo xong',base='https://a',rows=[dict(base='https://a',name='a',model='claude-haiku',first=900,total=1500),dict(base='https://b',name='Groq',model='x',error='lỗi 429')]))
+        if p=='/api/vivut': return self.send(dict(ok=True,working=False,step='Xong',percent=-1,error='',ready=True,good=True,rtf=0.55,verdict='Loa làm kịp, dùng được.',device='R1',rows=[dict(way='16',rtf=0.55,first=310,load=6.1,ram=20,items=[dict(text='a',sec=0.9,len=1.69)])]))
         if p=='/api/azure': return self.send(dict(ok=True,key=True,used=12345,free=500000,err='',region='southeastasia',ms=640))
         if p=='/api/device': return self.send(dict(ok=True,cpu=23,ramUsed=600,ramTotal=990))
         if p=='/api/log': return self.send('08:00 ok\n08:01 LỖI: thử'.encode(),'text/plain')
