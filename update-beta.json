@@ -1,9 +1,9 @@
 {
- "versionCode": 72,
- "versionName": "2.37",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f87291a05f406bd5b38c81c4a4ed4f5e61018cff/XLUC-R1-2.37.apk",
- "sha256": "7e3017fe8bffc28c4f7e1e247957e660c2c719fc209872ba378c500614671ef7",
- "size": 10723407,
- "notes": "Mỗi lúc chỉ một giọng nói, giọng Google không chen vào lúc trợ lý đang trò chuyện. Hạn chế giọng Google: mở nhạc, bật tắt thiết bị thì trợ lý báo bằng giọng của nó; chỉnh âm lượng, chuyển bài thì loa làm luôn, không đọc.",
- "source": "7f6e5b207e1b5740ad2ec7e99686abd29de40ca0"
+ "versionCode": 73,
+ "versionName": "2.38",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/01fd6ac87bf9330e1bc2cb1aef7df4219d6f87a6/XLUC-R1-2.38.apk",
+ "sha256": "4218649f9bb67e2777b65bef643eed94372919df196ee0a86d564c850e54b2d7",
+ "size": 10727503,
+ "notes": "Cài đặt → Tình trạng loa có nút “Đo thử”: xem loa có đủ nhanh để tự hiểu giọng nói mà không cần mạng không. Chỉ tải và chạy khi bạn bấm, không đổi gì cách loa đang nghe.",
+ "source": "7e27d408b3389ac95f33bb66f770f61bafe3160d"
 }
