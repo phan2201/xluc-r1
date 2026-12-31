@@ -1,9 +1,9 @@
 {
- "versionCode": 76,
- "versionName": "2.41",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/00290fbc24f59f786e22a8be994e13ffa76d3f2c/XLUC-R1-2.41.apk",
- "sha256": "238b0c40f12ae32d0f29d92796ea45a7effc593386195be7470e5dfa2d9f4354",
- "size": 10744074,
- "notes": "Thêm giọng đọc VieNeu chạy trên máy tính Windows trong nhà: nhiều giọng nữ Bắc, Trung, Nam, miễn phí, không cần key. Vào Cài đặt → Âm báo & giọng đọc để tải chương trình cho máy tính; tắt máy tính thì loa tự về giọng Google.",
- "source": "b1d54b9dea7e3719151d5a78e3ee81c3d682fec8"
+ "versionCode": 77,
+ "versionName": "2.42",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/2f126b62fb35d57ef9b02c9a960c9bdc8b95127e/XLUC-R1-2.42.apk",
+ "sha256": "ecc38efc76574eb867898f252191a1abf1031297021cbdc3e085884964a4ba33",
+ "size": 10748170,
+ "notes": "Chế độ AI miễn phí: nút Đo tốc độ xem model nào trả lời nhanh và chọn luôn, so cả với Groq miễn phí; mặc định dặn model bớt suy nghĩ để trả lời nhanh hơn.",
+ "source": "f35df5ffb68b9032f30890b1c98b0b34b14c8b96"
 }
