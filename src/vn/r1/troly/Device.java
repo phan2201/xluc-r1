@@ -55,6 +55,9 @@ final class Device {
         } catch (Exception e) { return ""; }
     }
 
+    /** {tổng, còn trống} KB. */
+    static long[] memNow() { return mem(read("/proc/meminfo", 60)); }
+
     private synchronized int cpuNow() throws InterruptedException {
         long now = System.currentTimeMillis();
         long[] a = {lastTotal, lastIdle};

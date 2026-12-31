@@ -485,6 +485,13 @@ public final class WebServer {
         switch (name) {
             case "status": return svc.status();
             case "chat": return svc.chat();
+            case "asrtest": {                                      // đo thử nhận giọng nói ngay trên loa
+                String act = in.optString("action");
+                if (act.equals("start")) svc.asr.start(false);
+                else if (act.equals("mic")) svc.asr.start(true);
+                else if (act.equals("delete")) svc.asr.delete();
+                return svc.asr.json();
+            }
             case "device":
                 if ("reboot".equals(in.optString("action"))) { svc.rebootDevice(); return ok(); }
                 return svc.device.json(svc.getFilesDir()).put("ok", true);

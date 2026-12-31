@@ -175,6 +175,7 @@ public class TroLyService extends Service {
             @Override public void fadeMusic(float g) { player.fade(g); }
             @Override public void ended() { player.stop(); bgm.stop(); }
         });
+        asr = makeAsr();
         bgm = new Bgm(new java.io.File(getFilesDir(), "bgm"), new Bgm.Env() {
             @Override public boolean busy() { return isBusy() || ringing; }
             @Override public boolean musicOn() { return !player.title().isEmpty() && !player.isPaused(); }
@@ -311,6 +312,7 @@ public class TroLyService extends Service {
         player.stop();
         bgm.stop();
         sleep.stop(0);
+        asr.stop();
         speaker.stop();
         if (wl.isHeld()) wl.release();
         if (wifiLock.isHeld()) wifiLock.release();
@@ -359,6 +361,33 @@ public class TroLyService extends Service {
         return s;
     }
     final Device device = new Device();
+    /** Đo thử nhận giọng nói ngay trên loa (chỉ khi người dùng bấm). */
+    AsrTest asr;
+    private AsrTest makeAsr() {
+        return new AsrTest(new java.io.File(getFilesDir(), "asr"), new AsrTest.Env() {
+            @Override public okhttp3.OkHttpClient http() { return updater.http(); }
+            @Override public String busy() { return isBusy() || ringing || updater.working || learning ? "Loa đang bận, đợi một chút rồi thử lại" : player.isPlaying() || sleep.on() ? "Tắt nhạc rồi hãy đo, để số đo cho đúng" : null; }
+            @Override public short[] record() throws Exception { return recordOnce(); }
+            @Override public long[] mem() { return Device.memNow(); }
+        });
+    }
+
+    /** Bíp rồi ghi một câu từ mic (tạm dừng vòng chờ gọi tên). */
+    private short[] recordOnce() throws Exception {
+        micPaused = true;
+        mic.abort = true;
+        try {
+            Thread.sleep(500);
+            speaker.beep(true);
+            mic.abort = false;
+            byte[] wav = mic.recordUtterance(7000, 1200, 8000);
+            speaker.beep(false);
+            return wav == null ? null : wavTo16k(wav);
+        } finally {
+            micPaused = false;
+            synchronized (lock) { lock.notifyAll(); }
+        }
+    }
     SleepMode sleep;                                        // chế độ đi ngủ + âm thanh thư giãn
     Notes notes;                                            // lịch, ghi chú, nhắc việc theo ngày
     Bgm bgm;                                                // nhạc nền trên loa

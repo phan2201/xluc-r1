@@ -144,6 +144,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p=='/api/update': return self.send(dict(ok=True,current='2.18',latest='2.19',newer=True,notes='x',status=''))
         if p=='/api/wakelearn': return self.send(dict(ok=True,samples=5,now=dict(got=2,total=5,msg='Nói “loa ơi” (3/5)',done=False)))
         if p=='/api/errors': return self.send(dict(ok=True,text='Lỗi thử',count=2))
+        if p=='/api/asrtest': return self.send(dict(ok=True,working=False,step='Xong',percent=-1,error='',ready=True,ram=70,best=1.4,verdict='Dùng tạm được, phải chờ một chút.',heard='Mở nhạc trịnh',heardSec=1.9,heardLen=2.4,device='R1',rows=[dict(threads=4,beam=1,avg=1.4,load=1.1,items=[dict(said='Mở bài lạc trôi của Sơn Tùng',text='Mở bài lạc trâu của Sơn Tùng',sec=1.4,len=2.2)])]))
         if p=='/api/device': return self.send(dict(ok=True,cpu=23,ramUsed=600,ramTotal=990))
         if p=='/api/log': return self.send('08:00 ok\n08:01 LỖI: thử'.encode(),'text/plain')
         if p=='/api/wifi': return self.send(dict(ok=True,info=dict(enabled=True,ssid='Nha Luc',ip='192.168.1.3',bars=3),saved=[],list=[]))

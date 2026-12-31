@@ -1,9 +1,15 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.37.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.38.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.38 — đo thử nhận giọng nói ngay trên loa
+
+- Cài đặt → Tình trạng loa có nút **“Đo thử”**: xem chip của loa có đủ nhanh để tự hiểu câu nói mà không cần mạng không. Dùng mô hình tiếng Việt của [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0).
+- Chỉ tải (khoảng 39 MB) và chạy khi bạn bấm. Có nút nói thử, chép kết quả và xóa. Tiếng nói thử được xử lý ngay trên loa, không gửi đi đâu, xong là xóa.
+- Chưa đổi gì cách loa đang nghe.
 
 ### Bản 2.37 — mỗi lúc chỉ một giọng nói
 

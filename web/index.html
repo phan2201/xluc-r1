@@ -1344,6 +1344,12 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <small class="mute" id="dvMore" style="display:block;margin-top:8px"></small>
     <div class="row" style="margin-top:12px"><button class="btn ghost" id="dvBoot" onclick="devReboot()">Khởi động lại loa</button></div>
   </div>
+  <div class="card" id="grp-asr">
+    <h3>Đo thử nhận giọng nói ngay trên loa</h3>
+    <small class="mute" style="display:block">Xem chip của loa có đủ nhanh để tự hiểu câu nói mà không cần mạng không. Tải khoảng 39 MB một lần, đo mất vài phút. Chỉ để đo, không đổi gì cách loa đang nghe.</small>
+    <div id="asrBox" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="asrGo" onclick="asrDo('start')">Đo thử</button><button class="btn ghost hidden" id="asrMic" onclick="asrDo('mic')">Nói thử</button><button class="btn ghost hidden" id="asrCopy" onclick="copyText(asrText(),'Đã chép kết quả')">Chép kết quả</button><button class="btn ghost hidden" id="asrDel" onclick="asrDo('delete')">Xóa file đo</button></div>
+  </div>
   <div class="card" id="grp-stock">
     <h3>Khóa trợ lý gốc &amp; app khác</h3>
     <div class="sw" style="border-top:0;padding-top:0"><span>Trợ lý gốc của Phicomm<small id="stockSt">Tự chạy khi bật loa, có thể tranh mic với XLUC R1</small></span><button class="btn sm" id="stockBtn" style="flex:none" onclick="stockLock()" disabled>Khóa</button></div>
@@ -1488,7 +1494,7 @@ function setOpen(id){var was=SETCUR;SETCUR=id;
   if(!was&&!wide())navOpen(setHide);setDraw();
   if(was!==id)window.scrollTo(0,0);
   if(id==='p-led'&&!LC.fx.length)ledBuild();
-  if(id==='p-dev'){devLoad();if(!stockLoad.done){stockLoad.done=true;stockLoad()}}
+  if(id==='p-dev'){asrDo('');devLoad();if(!stockLoad.done){stockLoad.done=true;stockLoad()}}
   if(id==='p-wake')api('wakelearn',{}).then(vpDraw);
   if(id==='p-key')keyLoad('keyP');if(id==='p-tin'){tnDraw.o=0;tnLoad()}if(id==='p-free')ftLoad();if(id==='p-nha')dvLoad(1);if(id==='p-wifi')wfLoad();if(id==='p-log'){log();errs()}if(id==='p-snd'||id==='p-alarm'||id==='p-remind')sdLoad();if(id==='p-eq')eqLoad();if(id==='p-ai')clUse()}
 function setHide(){SETCUR=null;$('tab-set').classList.remove('open');setDraw();window.scrollTo(0,0)}
@@ -2298,6 +2304,18 @@ function devDraw(j){if(!j.ok||!j.ramTotal)return;var u=j.ramTotal-j.ramFree,d=j.
   dvBar('dvRam',100*u/j.ramTotal,gb(u)+' / '+gb(j.ramTotal));
   dvBar('dvDisk',j.diskTotal?100*d/j.diskTotal:0,'còn trống '+gb(j.diskFree)+' / '+gb(j.diskTotal));
   $('dvMore').textContent=j.rebootError||'Đã bật '+(h>=24?Math.floor(h/24)+' ngày '+h%24+' giờ':h+' giờ '+Math.floor(j.uptime%3600/60)+' phút')+(j.temp>0?' · '+j.temp+' °C':'')+(j.ramApp?' · XLUC R1 dùng '+gb(j.ramApp)+' RAM':'')}
+function asrDo(a){clearTimeout(asrDo.t);if(a==='start'||a==='mic')$('asrGo').disabled=$('asrMic').disabled=true;api('asrtest',a?{action:a}:{},!a).then(function(j){if(j.ok===false){$('asrGo').disabled=$('asrMic').disabled=false;return}asrDo.j=j;asrDraw(j);if(j.working&&pageOn('p-dev'))asrDo.t=setTimeout(function(){asrDo('')},1000)}).catch(function(){asrDo.t=setTimeout(function(){if(pageOn('p-dev'))asrDo('')},3000)})}
+function asrSec(s){return String(Math.round(s*100)/100).replace('.',',')+' giây'}
+function asrDraw(j){var h='',R=j.rows||[];
+  if(j.working)h+='<p style="margin:0 0 8px"><b>'+esc(j.step)+'</b>'+(j.percent>=0?' '+j.percent+'%':'')+'</p>';
+  if(j.error)h+='<p style="margin:0 0 8px;color:var(--red)">'+esc(j.error)+'</p>';
+  if(R.length){if(!j.working&&j.verdict)h+='<p style="margin:0 0 8px"><b>'+esc(j.verdict)+'</b> Nhanh nhất '+asrSec(j.best)+' cho một câu khoảng 2 giây.</p>';
+    R.forEach(function(r){h+='<div class="sw"><span>'+r.threads+' nhân, '+(r.beam>1?'nghe kỹ':'nghe nhanh')+'<small>'+(r.items||[]).map(function(x){return esc(x.text||'(trống)')+' ('+asrSec(x.sec)+')'}).join('<br>')+'</small></span><b>'+asrSec(r.avg)+'</b></div>'});
+    if(j.ram)h+='<small class="mute" style="display:block;margin-top:8px">Tốn '+j.ram+' MB RAM lúc chạy.</small>'}
+  if(j.heard)h+='<p style="margin:10px 0 0">Câu bạn vừa nói, loa nghe ra: <b>'+esc(j.heard)+'</b> ('+asrSec(j.heardSec)+' cho câu dài '+asrSec(j.heardLen)+')</p>';
+  $('asrBox').innerHTML=h;$('asrGo').disabled=$('asrMic').disabled=!!j.working;$('asrGo').textContent=R.length?'Đo lại':'Đo thử';
+  $('asrMic').classList.toggle('hidden',!R.length);$('asrCopy').classList.toggle('hidden',!R.length||j.working);$('asrDel').classList.toggle('hidden',!j.ready||j.working)}
+function asrText(){var j=asrDo.j||{};return'Đo TinyASR, XLUC R1 '+(S.version||'')+'\n'+(j.device||'')+'\n'+(j.rows||[]).map(function(r){return r.threads+' luồng, beam '+r.beam+': '+r.avg+' s/câu, nạp '+r.load+' s\n'+(r.items||[]).map(function(x){return'  '+x.said+' → '+x.text+' ('+x.sec+' s / '+x.len+' s)'}).join('\n')}).join('\n')+'\nRAM '+j.ram+' MB'+(j.heard?'\nNói thử: '+j.heard+' ('+j.heardSec+' s / '+j.heardLen+' s)':'')}
 function devLoad(){if(devLoad.wait||!pageOn('p-dev'))return;devLoad.wait=1;
   fetch('/api/device').then(function(r){return r.json()}).then(function(j){devLoad.wait=0;if(devLoad.boot){if(j.rebootError||j.uptime<devLoad.up){devLoad.boot=0;$('dvBoot').disabled=false;if(!j.rebootError)toast('Loa đã khởi động lại xong')}else return}devLoad.up=j.uptime;devDraw(j)}).catch(function(){devLoad.wait=0})}
 function devReboot(){if(!confirm('Khởi động lại loa? Nhạc sẽ dừng, khoảng 1 phút sau loa dùng lại được. Cài đặt giữ nguyên.'))return;

@@ -2037,6 +2037,41 @@ public class AppIT {
         assertEquals(1, xz.count("listen", "start"));
     }
 
+    /** 2.38: đo nhận giọng nói trên loa: tải (có kiểm tra mã băm), chạy chương trình ngoài, đọc kết quả, nói thử, xóa. */
+    @Test public void asrTestDownloadsRunsAndReports() throws Exception {
+        final String sh = "#!/bin/sh\necho '{\"nap\":1.5,\"luong\":'$3'}'\ni=0\nshift 5\nfor f in \"$@\"; do [ -s \"$f\" ] || exit 9; echo '{\"i\":'$i',\"kq\":[[{\"text\":\"Mở\",\"start\":0,\"end\":1},{\"text\":\"nhạc.\",\"start\":1,\"end\":2}]],\"giay\":0.9,\"dai\":2.0}'; i=$((i+1)); done\necho '{\"ram\":71000}'\n";
+        final java.io.ByteArrayOutputStream gz = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.GZIPOutputStream g = new java.util.zip.GZIPOutputStream(gz)) { g.write("mô hình".getBytes("UTF-8")); }
+        route = new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) {
+            String p = r.getPath();
+            if (!p.startsWith("/asr/")) return new MockResponse().setResponseCode(404);
+            return new MockResponse().setBody(p.endsWith("/do") ? new okio.Buffer().writeUtf8(sh) : p.endsWith(".gz") ? new okio.Buffer().write(gz.toByteArray()) : new okio.Buffer().write(new byte[3200]));
+        } };
+        System.setProperty("r1.asr", base + "/asr/");
+        try {
+            start("mode", "claude", "claudeKey", "k");
+            assertFalse(post("/api/asrtest", "{}").getBoolean("ready"));
+            post("/api/asrtest", "{\"action\":\"start\"}");
+            waitFor("sai mã băm thì từ chối", () -> get("/api/asrtest").getString("error").contains("bị hỏng"), 10000);
+            assertFalse(get("/api/asrtest").getBoolean("ready"));
+            System.setProperty("r1.asrsha", "off");
+            waitFor("rảnh", () -> !get("/api/asrtest").getBoolean("working"), 5000);
+            post("/api/asrtest", "{\"action\":\"start\"}");
+            waitFor("đo xong", () -> get("/api/asrtest").getJSONArray("rows").length() == AsrTest.WAYS.length && !get("/api/asrtest").getBoolean("working"), 20000);
+            JSONObject j = get("/api/asrtest");
+            assertEquals("", j.getString("error"));
+            assertEquals(0.9, j.getDouble("best"), 0.001); assertEquals("Đủ nhanh để dùng thật.", j.getString("verdict")); assertEquals(69, j.getInt("ram"));
+            assertEquals("Mở nhạc.", j.getJSONArray("rows").getJSONObject(0).getJSONArray("items").getJSONObject(3).getString("text"));
+            ShadowAudioRecord.setSource(tone(1500, 9000));
+            post("/api/asrtest", "{\"action\":\"mic\"}");
+            waitFor("nói thử", () -> get("/api/asrtest").getString("heard").equals("Mở nhạc."), 15000);
+            assertFalse("đo xong xóa tiếng người dùng", new java.io.File(svc.getFilesDir(), "asr/noi.pcm").exists());
+            waitFor("rảnh", () -> !get("/api/asrtest").getBoolean("working"), 5000);
+            assertFalse(post("/api/asrtest", "{\"action\":\"delete\"}").getBoolean("ready"));
+            assertFalse(new java.io.File(svc.getFilesDir(), "asr").exists());
+        } finally { System.clearProperty("r1.asr"); System.clearProperty("r1.asrsha"); }
+    }
+
     /** 2.37: nói thẳng "mở bài…": loa mở ngay, trợ lý báo bằng giọng của nó; công cụ trợ lý gọi cho cùng việc không mở nhạc lần hai. */
     @Test public void assistantTellsInsteadOfGoogle() throws Exception {
         final AtomicInteger mode = new AtomicInteger();                    // 0 = gọi công cụ rồi báo, 1 = báo mà không gọi, 2 = im, 3 = bảo không làm được
