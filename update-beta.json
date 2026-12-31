@@ -1,9 +1,9 @@
 {
- "versionCode": 75,
- "versionName": "2.40",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/92a489bb70dc97bb0637982e47427ab4c74fc39c/XLUC-R1-2.40.apk",
- "sha256": "2dbc55abbdb2cb1f57f60fd9131dab0a37f28be88cf2fc4c86d8ed78d7340d10",
- "size": 10735695,
- "notes": "Thêm giọng đọc Hoài My, Nam Minh của Microsoft Azure (cần key miễn phí của bạn, có hướng dẫn trong Cài đặt → Âm báo & giọng đọc); chỉnh được nhanh chậm, cao thấp; lỗi hay hết lượt thì loa tự về giọng Google.",
- "source": "d15843c02b33ae2b13b02e00f6014e8c29541d6a"
+ "versionCode": 76,
+ "versionName": "2.41",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/00290fbc24f59f786e22a8be994e13ffa76d3f2c/XLUC-R1-2.41.apk",
+ "sha256": "238b0c40f12ae32d0f29d92796ea45a7effc593386195be7470e5dfa2d9f4354",
+ "size": 10744074,
+ "notes": "Thêm giọng đọc VieNeu chạy trên máy tính Windows trong nhà: nhiều giọng nữ Bắc, Trung, Nam, miễn phí, không cần key. Vào Cài đặt → Âm báo & giọng đọc để tải chương trình cho máy tính; tắt máy tính thì loa tự về giọng Google.",
+ "source": "b1d54b9dea7e3719151d5a78e3ee81c3d682fec8"
 }
