@@ -25,7 +25,7 @@ public final class OpenAiChat {
         "gpt-oss-120b", "llama-3.3-70b", "llama-4-maverick", "llama-4-scout", "qwen3", "qwen",
         "gemini-3", "gemini-2.5-flash", "gemini", "deepseek", "llama", "mistral", "gemma",
     };
-    private static final String SKIP = ".*(whisper|tts|embed|guard|image|audio|live|vision-preview|orpheus|playai|lite-preview|-pro).*";
+    static final String SKIP = ".*(whisper|tts|embed|guard|image|audio|live|vision-preview|orpheus|playai|lite-preview|-pro).*";
 
     public OpenAiChat(Cfg cfg) { this.cfg = cfg; }
 
@@ -40,15 +40,17 @@ public final class OpenAiChat {
 
     String key() {
         String k = cfg.s("oaKey");
-        if (k.isEmpty() && base().contains("api.groq.com")) k = cfg.s("sttKey");   // dùng chung khóa Groq
+        if (base().contains("api.groq.com") && !k.startsWith("gsk_") && !cfg.s("sttKey").isEmpty()) k = cfg.s("sttKey");   // dùng chung khóa Groq; khóa của dịch vụ khác giữ nguyên để quay lại
         return k;
     }
 
-    private HttpURLConnection open(String path, String method) throws Exception {
-        HttpURLConnection c = Net.open(base() + path, method);
-        c.setRequestProperty("Authorization", "Bearer " + key());
+    private HttpURLConnection open(String path, String method) throws Exception { return open(base(), key(), path, method); }
+
+    static HttpURLConnection open(String base, String key, String path, String method) throws Exception {
+        HttpURLConnection c = Net.open(base + path, method);
+        c.setRequestProperty("Authorization", "Bearer " + key);
         c.setRequestProperty("Content-Type", "application/json");
-        if (base().contains("openrouter.ai")) {
+        if (base.contains("openrouter.ai")) {
             c.setRequestProperty("X-Title", "R1 Tro Ly");
         }
         return c;
@@ -57,11 +59,15 @@ public final class OpenAiChat {
     /** Danh sách model dùng được (OpenRouter: chỉ model miễn phí ":free"). */
     public List<String> listModels() throws Exception {
         if (key().isEmpty()) throw new Exception("Chưa nhập khóa API");
-        Net.Resp r = Net.send(open("/models", "GET"), null);
+        return listModels(base(), key());
+    }
+
+    static List<String> listModels(String base, String key) throws Exception {
+        Net.Resp r = Net.send(open(base, key, "/models", "GET"), null);
         if (r.code != 200) throw new Exception("Lấy danh sách model lỗi " + r.code + ": " + r.text());
         JSONArray data = new JSONObject(r.text()).optJSONArray("data");
         List<String> out = new ArrayList<>();
-        boolean openrouter = base().contains("openrouter.ai");
+        boolean openrouter = base.contains("openrouter.ai");
         for (int i = 0; data != null && i < data.length(); i++) {
             String id = data.getJSONObject(i).optString("id");
             if (id.startsWith("models/")) id = id.substring(7);           // Gemini trả "models/..."
@@ -181,11 +187,10 @@ public final class OpenAiChat {
                     .put("messages", msgs)
                     .put("max_tokens", 4096);
             if (useTools && round < 3) body.put("tools", tools()).put("tool_choice", "auto");
-            if (base().contains("generativelanguage.googleapis.com")) body.put("reasoning_effort", "low");
             boolean flow = sink != null && !noStream.equals(base());
             if (flow) body.put("stream", true);
             Net.Resp r = new Net.Resp();
-            JSONObject m = chat(body, flow ? sink : null, r);
+            JSONObject m = chat(base(), key(), body, flow ? sink : null, r, 90000);
             if (flow && r.code == 400 && r.text().toLowerCase(Locale.US).contains("stream")) {
                 L.i("Dịch vụ AI không nhận kiểu trả lời dần: đợi cả câu");
                 noStream = base();
@@ -229,17 +234,33 @@ public final class OpenAiChat {
         return content;
     }
 
-    /** Gửi một lượt hỏi. Lỗi thì ghi mã và nội dung vào r; được thì trả message. */
-    private JSONObject chat(JSONObject body, ClaudeStream.Sink sink, Net.Resp r) throws Exception {
+    /** "địa chỉ|model" đã báo không nhận tham số giảm suy nghĩ. */
+    private final java.util.Set<String> noEffort = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /** Gửi một lượt hỏi, dặn model bớt suy nghĩ cho nhanh (`oaEffort`); model không nhận tham số đó thì hỏi lại như thường và nhớ lấy. */
+    JSONObject chat(String base, String key, JSONObject body, ClaudeStream.Sink sink, Net.Resp r, int readMs) throws Exception {
+        String id = base + "|" + body.optString("model");
+        boolean low = !"auto".equals(cfg.s("oaEffort")) && !noEffort.contains(id);
+        if (low) body.put("reasoning_effort", "low");
+        JSONObject m = send(base, key, body, sink, r, readMs);
+        if (!low || (r.code != 400 && r.code != 422) || r.text().toLowerCase(Locale.US).matches("(?s).*\\b(tools?|stream)\\b.*")) return m;
+        body.remove("reasoning_effort");
+        m = send(base, key, body, sink, r, readMs);
+        if (r.code == 200) { noEffort.add(id); L.i("Model " + body.optString("model") + " không chỉnh được mức suy nghĩ"); }
+        return m;
+    }
+
+    /** Lỗi thì ghi mã và nội dung vào r; được thì trả message. */
+    private static JSONObject send(String base, String key, JSONObject body, ClaudeStream.Sink sink, Net.Resp r, int readMs) throws Exception {
         byte[] out = body.toString().getBytes("UTF-8");
         for (int k = 0; ; k++) {
             long t0 = Net.up();
-            HttpURLConnection c = open("/chat/completions", "POST");
+            HttpURLConnection c = open(base, key, "/chat/completions", "POST");
             if (sink != null) {
                 c.setRequestProperty("Accept", "text/event-stream");
                 c.setRequestProperty("Accept-Encoding", "identity");       // nén lại là chữ bị gom, không tới dần
             }
-            try { Net.post(c, out, 15000, 90000); r.code = c.getResponseCode(); }
+            try { Net.post(c, out, 15000, readMs); r.code = c.getResponseCode(); }
             catch (java.io.IOException e) {                                 // kết nối giữ sẵn vừa bị máy chủ đóng: nối lại một lần
                 if (k > 0 || Net.up() - t0 > 3000) throw e;
                 continue;

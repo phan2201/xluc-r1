@@ -26,6 +26,7 @@ public class TroLyService extends Service {
     Stt stt;
     Claude claude;
     OpenAiChat oa;
+    OaSpeed oaSpeed;
     Speaker speaker;
     Music music;
     Player player;
@@ -162,6 +163,7 @@ public class TroLyService extends Service {
         stt = new Stt(cfg);
         claude = new Claude(cfg, new java.io.File(getFilesDir(), "claude-usage.json"));
         oa = new OpenAiChat(cfg);
+        oaSpeed = new OaSpeed(cfg, oa);
         speaker = new Speaker(this, cfg);
         speaker.sounds = new Sounds(new java.io.File(getFilesDir(), "sounds"), new Sounds.Codec() { @Override public byte[] clip(java.io.File f) throws Exception { return speaker.clipWav(f); } });
         music = new Music(cfg);

@@ -546,6 +546,52 @@ public class AppIT {
         assertFalse(giong("{}").getBoolean("alive"));
     }
 
+    /** 2.42: dặn model bớt suy nghĩ (không nhận thì thôi), đo model nào nhanh rồi chọn. */
+    @Test public void freeAiEffortAndSpeed() throws Exception {
+        final List<String> asked = new CopyOnWriteArrayList<>();
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    String p = r.getPath();
+                    if (p.equals("/oa/models")) {
+                        JSONArray d = new JSONArray();
+                        for (String id : new String[]{"cham-high", "nhe-haiku", "nhe-flash", "hong-sonnet"}) d.put(new JSONObject().put("id", id));
+                        return json(new JSONObject().put("data", d));
+                    }
+                    if (p.equals("/oa/chat/completions")) {
+                        JSONObject b = new JSONObject(r.getBody().readUtf8());
+                        String m = b.getString("model");
+                        asked.add(m + ":" + b.optString("reasoning_effort", "-"));
+                        if (m.equals("nhe-haiku") && b.has("reasoning_effort")) return new MockResponse().setResponseCode(400).setBody("{\"error\":{\"message\":\"unknown parameter: reasoning_effort\"}}");
+                        if (m.contains("hong")) return new MockResponse().setResponseCode(500);
+                        return new MockResponse().setHeader("Content-Type", "text/event-stream").setBodyDelay(m.contains("cham") ? 1500 : m.contains("flash") ? 700 : 50, java.util.concurrent.TimeUnit.MILLISECONDS)
+                                .setBody("data: " + new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("delta", new JSONObject().put("content", "Xin chào bạn.")))) + "\n\ndata: [DONE]\n\n");
+                    }
+                } catch (Exception ignored) { }
+                return new MockResponse().setResponseCode(404);
+            }
+        };
+        start("mode", "openai", "oaUrl", base + "/oa", "oaKey", "k", "oaModel", "cham-high", "webSearch", "false");
+        assertEquals("Xin chào bạn.", post("/api/ask", "{\"text\":\"chào\"}").getString("answer"));
+        assertEquals("[cham-high:low]", asked.toString());
+        asked.clear();
+        assertTrue(post("/api/oaspeed", "{\"action\":\"start\"}").getBoolean("working"));
+        waitFor("đo xong", () -> !get("/api/oaspeed").getBoolean("working"), 20000);
+        JSONArray rows = get("/api/oaspeed").getJSONArray("rows");
+        assertEquals(rows.toString(), 4, rows.length());
+        assertEquals("nhe-haiku nhe-flash cham-high hong-sonnet", rows.getJSONObject(0).getString("model") + " " + rows.getJSONObject(1).getString("model") + " " + rows.getJSONObject(2).getString("model") + " " + rows.getJSONObject(3).getString("model"));
+        assertEquals("lỗi 500", rows.getJSONObject(3).getString("error"));
+        assertFalse(post("/api/oaspeed", "{\"action\":\"use\",\"base\":\"http://la\",\"model\":\"x\"}").getBoolean("ok"));
+        post("/api/oaspeed", new JSONObject().put("action", "use").put("base", base + "/oa").put("model", "nhe-haiku").toString());
+        assertEquals("nhe-haiku", svc.cfg.s("oaModel"));
+        asked.clear();
+        assertEquals("Xin chào bạn.", post("/api/ask", "{\"text\":\"chào nữa\"}").getString("answer"));
+        assertEquals("đã biết model không nhận thì hỏi thẳng", "[nhe-haiku:-]", asked.toString());
+        svc.cfg.update(new JSONObject().put("oaModel", "cham-high").put("oaEffort", "auto")); asked.clear();
+        post("/api/ask", "{\"text\":\"chào nữa nhé\"}");
+        assertEquals("[cham-high:-]", asked.toString());
+    }
+
     // ------------------------------------------------------------------ 4. Lệnh trên loa
 
     @Test public void localCommandsChangeVolumeAndDoNotMisfire() throws Exception {

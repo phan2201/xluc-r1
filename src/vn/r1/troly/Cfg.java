@@ -20,6 +20,8 @@ public final class Cfg {
         {"mode", "xiaozhi"},            // xiaozhi | openai | claude
         {"xzOtaUrl", "https://api.tenclass.net/xiaozhi/ota/"},
         {"oaUrl", "https://api.groq.com/openai/v1"},
+        {"oaEffort", "low"},            // low = dặn model bớt suy nghĩ cho nhanh | auto = để model tự quyết
+        {"oaAlt", ""},                  // địa chỉ dịch vụ riêng của người dùng, nhớ lại khi chuyển sang Groq
         {"oaKey", ""},
         {"oaModel", ""},                // để trống = tự chọn
         {"claudeKey", ""},

@@ -193,6 +193,11 @@ public class Tests {
                     + Stt.madeUp("Cảm ơn các bạn đã theo dõi và hẹn gặp lại.") + " " + Stt.madeUp("Cảm ơn bạn nhé") + " " + Stt.madeUp("Mở video hẹn gặp lại"));
             eq("chậm ở khâu nào", "5.0 giây từ lúc bạn ngừng nói (chờ nói xong 1.2 · nhận giọng nói 0.8 · AI nghĩ 2.5 · tải giọng đọc 0.5)", TroLyService.slow(new long[]{1200, 800}, 2500, 500));
         } catch (Exception e) { eq("trả lời dần", null, e); }
+        { // chọn model để đo tốc độ
+            List<String> all = java.util.Arrays.asList("claude-opus-5-5-high", "claude-haiku-4-5", "claude-haiku-5-5", "claude-sonnet-5-6", "gemini-3-flash", "gemini-3-pro", "gpt-5-mini", "whisper-large-v3", "text-embedding-3");
+            eq("model đáng đo", "[claude-opus-5-5-high, claude-haiku-5-5, gemini-3-flash, gpt-5-mini, claude-sonnet-5-6]", OaSpeed.pick(all, "claude-opus-5-5-high", 5).toString());
+            eq("toàn model lạ thì vẫn thử vài cái", "[c, b, a]", OaSpeed.pick(java.util.Arrays.asList("a", "b", "c", "x-embed"), "", 5).toString());
+        }
         { // giọng đọc Azure
             eq("khu vực Azure", "southeastasia southeastasia eastus southeastasia japaneast []", Azure.region("Southeast Asia ") + " " + Azure.region("https://southeastasia.api.cognitive.microsoft.com/")
                     + " " + Azure.region("eastus") + " " + Azure.region("") + " " + Azure.region("japaneast.tts.speech.microsoft.com") + " [" + Azure.region("evil.com/x?") + "]");

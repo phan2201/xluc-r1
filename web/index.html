@@ -901,6 +901,11 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <label class="f">Model — để trống để loa tự chọn · đang dùng: <b id="oam">–</b></label>
     <div class="row"><input id="oaModel" list="oaList" placeholder="(tự chọn)"><button class="btn ghost" onclick="models()">Danh sách</button></div>
     <datalist id="oaList"></datalist><div class="res" id="oaMsg"></div>
+    <label class="f">Mức suy nghĩ</label><select id="oaEffort"><option value="low">Ít — trả lời nhanh</option><option value="auto">Để model tự quyết — có thể chậm hơn</option></select>
+    <h3 style="margin-top:18px">Model nào trả lời nhanh?</h3>
+    <small class="mute" id="spSt">Loa hỏi thử mỗi model một câu ngắn (tốn rất ít token) rồi xếp theo thời gian chờ. Có khóa Groq thì so luôn với Groq miễn phí.</small>
+    <div class="row" style="margin-top:10px"><button class="btn" id="spBtn" onclick="spGo()">Đo tốc độ</button></div>
+    <div class="list" id="spList"></div>
   </div>
   <div class="card" data-mode="claude">
     <h3>Claude</h3>
@@ -1432,7 +1437,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 <div class="toast" id="toast"></div>
 
 <script>
-var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
+var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','oaEffort','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
 'ttsMode','azVoice','azKey','azRegion','azRate','azPitch','pcVoice','pcEngine','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','oneVoice','xzFollow','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
@@ -2858,6 +2863,17 @@ function rollback(){if(!confirm('Cài lại bản trước? Loa sẽ khởi đ�
   api('update',{action:'rollback'}).then(function(j){if(j.ok!==false){drawOta(j);toast('Đang quay về bản trước — loa sẽ tự khởi động lại')}})}
 function otaMethod(){$('otaMethod').textContent='Đang thử…';api('update',{action:'method'}).then(function(j){if(j.ok!==false)$('otaMethod').textContent='Cách cài trên loa này: '+j.method})}
 function save(){return api('config',collect()).then(function(j){if(j.ok!==false){fill(j);toast('Đã lưu cài đặt ✓');st()}})}
+/* đo tốc độ các model */
+var SPT=null;
+function spGo(){$('spBtn').disabled=true;save().then(function(){return api('oaspeed',{action:'start'})}).then(spShow)}
+function spSec(ms){return(ms/1000).toFixed(1).replace('.',',')+' giây'}
+function spShow(j){clearTimeout(SPT);if(!j||!j.ok){$('spBtn').disabled=false;return}
+  $('spBtn').disabled=j.working;$('spBtn').textContent=j.working?'Đang đo…':'Đo tốc độ';if(j.step)$('spSt').textContent=j.step;
+  $('spList').innerHTML=j.rows.map(function(r){var cur=r.model===CFG.oaModel&&r.base===j.base;
+    return'<div class="it"><div class="m"><b>'+esc(r.model)+'</b><small>'+esc(r.name)+' · '+(r.error?esc(r.error):'bắt đầu trả lời sau '+spSec(r.first))+'</small></div>'+(r.error?'':cur?'<span class="tag">Đang dùng</span>':'<button class="btn ghost" data-b="'+esc(r.base)+'" data-m="'+esc(r.model)+'" onclick="spUse(this)">Dùng</button>')+'</div>'}).join('');
+  if(j.working)SPT=setTimeout(function(){api('oaspeed',{}).then(spShow)},1200)}
+function spUse(b){api('oaspeed',{action:'use',base:b.dataset.b,model:b.dataset.m}).then(function(j){if(!j.ok)return;
+  return fetch('/api/config').then(function(r){return r.json()}).then(function(c){fill(c);spShow(j);toast('Đã chuyển sang '+b.dataset.m)})})}
 function preset(u){$('oaUrl').value=u;$('oaModel').value='';$('oaKey').value='';
   document.querySelector('input[name=mode][value=openai]').checked=true;drawModes();setDirty(true);
   $('oaMsg').innerHTML='<span class="mute">Nhập khóa, loa tự lưu. Model sẽ được tự chọn.</span>'}

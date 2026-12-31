@@ -662,6 +662,10 @@ public final class WebServer {
                 if (in.has("percent")) svc.setVolume(in.optInt("percent", svc.getVolume()));
                 return ok().put("volume", svc.getVolume());
             case "reset": svc.claude.reset(); svc.oa.reset(); return ok();
+            case "oaspeed":                                        // đo model nào trả lời nhanh, chọn model vừa đo
+                if ("start".equals(in.optString("action"))) svc.oaSpeed.start();
+                else if ("use".equals(in.optString("action"))) { svc.oaSpeed.use(in.optString("base"), in.optString("model")); svc.onQuickChange(); }
+                return svc.oaSpeed.json();
             case "models": {
                 org.json.JSONArray arr = new org.json.JSONArray();
                 for (String m : svc.oa.listModels()) arr.put(m);
