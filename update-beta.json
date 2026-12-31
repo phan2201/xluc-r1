@@ -1,9 +1,9 @@
 {
- "versionCode": 74,
- "versionName": "2.39",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/39f12824f6d00f5f2c18ef3f36394201e2336dc8/XLUC-R1-2.39.apk",
- "sha256": "5b72837c22ff21bfdfe41d81775c108474522346414785f22b52f9fe86624720",
- "size": 10731599,
- "notes": "Chế độ AI (Groq, Gemini, kiểu OpenAI) và Claude: AI viết tới đâu loa đọc tới đó; trả lời xong thì nghe tiếp, không cần gọi lại; nói dài không bị cắt; loa không im giữa chừng khi giọng đọc tải lỗi; trang cài đặt ghi rõ chậm ở khâu nào.",
- "source": "8e02fdcd1d330c78bf506da92868bd6509ee9767"
+ "versionCode": 75,
+ "versionName": "2.40",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/92a489bb70dc97bb0637982e47427ab4c74fc39c/XLUC-R1-2.40.apk",
+ "sha256": "2dbc55abbdb2cb1f57f60fd9131dab0a37f28be88cf2fc4c86d8ed78d7340d10",
+ "size": 10735695,
+ "notes": "Thêm giọng đọc Hoài My, Nam Minh của Microsoft Azure (cần key miễn phí của bạn, có hướng dẫn trong Cài đặt → Âm báo & giọng đọc); chỉnh được nhanh chậm, cao thấp; lỗi hay hết lượt thì loa tự về giọng Google.",
+ "source": "d15843c02b33ae2b13b02e00f6014e8c29541d6a"
 }
