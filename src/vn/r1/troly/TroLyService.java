@@ -2232,6 +2232,17 @@ public class TroLyService extends Service {
         }
     }
 
+    /** Câu loa vốn tự đọc mà nhường trợ lý nói được (Xiaozhi.Act.info): 0 = không, 1 = báo việc đã làm, 2 = có số liệu phải đúng, 3 = chỉ loa mới biết. */
+    int canInform(Commands.Cmd c) {
+        switch (c.type) {
+            case INFO: return c.query.equals("time") || c.query.equals("date") ? 2 : 3;
+            case WEATHER: return c.value == 100 ? 1 : 3;
+            case VOLUME_GET: case CAL: case PLIST: return 3;
+            case FAV: case TIMER: case BT: return 2;
+            default: return 0;
+        }
+    }
+
     /** Làm ngay mà không đọc bằng giọng Google; trả về câu để trợ lý dựa vào đó mà báo. */
     String quietly(String text, Commands.Cmd c) throws Exception {
         switch (c.type) {
@@ -2247,7 +2258,7 @@ public class TroLyService extends Service {
                 String r;
                 hushed = true;
                 try { r = localCommand(text, false); } finally { hushed = false; }
-                return (r == null || r.isEmpty() ? "Đã làm xong." : r) + " Hãy báo lại một câu ngắn.";
+                return (r == null || r.isEmpty() ? "Đã làm xong." : r) + (canInform(c) > 1 ? " Hãy đọc lại cho người dùng, giữ nguyên các con số." : " Hãy báo lại một câu ngắn.");
             }
         }
     }
@@ -2283,6 +2294,12 @@ public class TroLyService extends Service {
                 if (r.startsWith("Mình đã") || !ha.voiceEnabled()) return r;
                 String h = ha.process((a.optBoolean("on") ? "bật " : "tắt ") + d);
                 return h == null ? r : h;
+            }
+            case "self.info.get": {
+                String w = a.optString("what"), q = w.equals("time") ? "mấy giờ rồi" : w.equals("date") ? "hôm nay là ngày mấy" : w.equals("lunar") ? "hôm nay âm lịch ngày mấy" : w.equals("news") ? "đọc tin tức" : w.equals("alarms") ? "có báo thức nào" : "";
+                String r = q.isEmpty() ? null : localCommand(q, false);
+                if (r == null || r.isEmpty()) throw new Exception("loa không có thông tin này");
+                return r + " Hãy đọc lại cho người dùng, giữ nguyên các con số.";
             }
             case "self.web.search": return searchText(a.optString("query"));
             case "self.weather.get": return weather.answer(a.optString("place"), a.optInt("day", 0), false);

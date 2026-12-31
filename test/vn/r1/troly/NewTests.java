@@ -118,13 +118,39 @@ final class NewTests {
         eq("mcp: chào", "2024-11-05", r.getJSONObject("result").getString("protocolVersion"));
         r = Tools.handle(new JSONObject("{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"tools/list\",\"params\":{\"cursor\":\"\"}}"), "2.30", run);
         eq("mcp: giữ kiểu id", "a", r.get("id"));
-        eq("mcp: danh sách vừa một gói", true, r.toString().getBytes("UTF-8").length < 8000 && r.getJSONObject("result").getJSONArray("tools").length() == 10);
+        eq("mcp: danh sách vừa một gói", true, r.toString().getBytes("UTF-8").length < 8000 && r.getJSONObject("result").getJSONArray("tools").length() == 11);
         r = Tools.handle(new JSONObject("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"self.home.control\",\"arguments\":{\"device\":\"quạt\",\"on\":true}}}"), "2.30", run);
         eq("mcp: gọi việc", "ok", r.getJSONObject("result").getJSONArray("content").getJSONObject(0).getString("text"));
         eq("mcp: đúng việc", true, got[0].startsWith("self.home.control"));
         eq("mcp: lỗi thì báo lại", true, Tools.handle(new JSONObject("{\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"self.web.search\",\"arguments\":{\"query\":\"x\"}}}"), "", run).getJSONObject("result").getBoolean("isError"));
         eq("mcp: thiếu tham số", -32602, Tools.handle(new JSONObject("{\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"self.home.control\",\"arguments\":{}}}"), "", run).getJSONObject("error").getInt("code"));
         eq("mcp: thông báo thì im", null, Tools.handle(new JSONObject("{\"method\":\"notifications/initialized\"}"), "", run));
+
+        // ---- 2.43: nhường trợ lý nói, nhưng số liệu phải đúng của loa
+        Xiaozhi.Act time = new Xiaozhi.Act(false, 2), sky = new Xiaozhi.Act(false, 3, "self.weather.get");
+        eq("chưa có số liệu mà nói số = tự đoán", false, Xiaozhi.agrees(sky, "Hà Nội hôm nay 25 độ."));
+        time.end("Bây giờ là 15 giờ 20 phút. Hãy đọc lại cho người dùng, giữ nguyên các con số.", null);
+        sky.end("Hà Nội hôm nay nhiều mây, 18 đến 24 độ. Hãy đọc lại cho người dùng, giữ nguyên các con số.", null);
+        eq("giờ đúng", true, Xiaozhi.agrees(time, "Bây giờ là 3 giờ 20 phút chiều nhé!"));
+        eq("giờ sai", false, Xiaozhi.agrees(time, "Bây giờ là 8 giờ 20 phút."));
+        eq("giờ bằng chữ thì cho qua", true, Xiaozhi.agrees(time, "Ba giờ hai mươi rồi nha."));
+        eq("thời tiết đúng", true, Xiaozhi.agrees(sky, "Hôm nay từ 18 tới 24 độ, nhiều mây."));
+        eq("thời tiết bịa", false, Xiaozhi.agrees(sky, "Hôm nay 32 độ, nắng đẹp."));
+        eq("thời tiết nói chung chung", false, Xiaozhi.agrees(sky, "Hôm nay trời nắng rất đẹp, bạn nên ra ngoài đi dạo cho khỏe nhé."));
+        eq("câu đệm", true, Xiaozhi.agrees(sky, "Để mình xem nhé."));
+        eq("chỉ báo việc thì nói gì cũng được", true, Xiaozhi.agrees(new Xiaozhi.Act(true), "Mình mở 100 bài rồi."));
+        eq("bỏ lời dặn trợ lý", "Bây giờ là 15 giờ 20 phút.", Xiaozhi.plain(time.result));
+        eq("không có lời dặn", "Hãy vui lên nhé", Xiaozhi.plain("Hãy vui lên nhé"));
+        eq("công cụ cùng việc", true, sky.fits("self.weather.get") && sky.fits("self.info.get") && !sky.fits("self.music.play") && !sky.fits("self.home.control"));
+        for (String t : new String[]{"self.music.play", "self.music.play.", "Self. Music. Play", "self music play", "<tool_call>", "{\"name\":\"self.home.control\",\"arguments\":{}}"}) eq("đọc tên công cụ: " + t, true, Xiaozhi.LEAK.matcher(t).find());
+        for (String t : new String[]{"Mình mở nhạc rồi nhé.", "Bài Myself của Bada", "Bài Be yourself hay lắm"}) eq("câu thường: " + t, false, Xiaozhi.LEAK.matcher(t).find());
+        JSONObject lk = Xiaozhi.leaked("self.music.play(query=\"lạc trôi\")");
+        eq("đọc cả tên bài", "self.music.play|lạc trôi", lk.getString("name") + "|" + lk.getJSONObject("arguments").optString("query"));
+        eq("đủ để làm giúp", null, Tools.missing(lk));
+        lk = Xiaozhi.leaked("{\"name\": \"self.home.control\", \"arguments\": {\"device\": \"quạt\", \"on\": true}}");
+        eq("dạng JSON", "quạt|true", lk.getJSONObject("arguments").optString("device") + "|" + lk.getJSONObject("arguments").opt("on"));
+        eq("thiếu tên bài", "query", Tools.missing(Xiaozhi.leaked("self.music.play.")));
+        eq("công cụ lạ", "name", Tools.missing(Xiaozhi.leaked("self.camera.take_photo")));
 
         // ---- hộp thư
         java.io.File f = java.io.File.createTempFile("hop", ".json"); f.delete();

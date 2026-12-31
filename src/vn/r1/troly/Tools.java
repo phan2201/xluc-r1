@@ -21,16 +21,31 @@ final class Tools {
 
     static JSONArray list() throws Exception {
         return new JSONArray()
-            .put(tool("self.music.play", "Mở bài hát, nhạc, truyện, podcast trên loa theo tên bài hoặc ca sĩ. Luôn dùng công cụ này khi người dùng muốn nghe nhạc; xong thì báo một câu ngắn là đã mở bài gì.", new JSONObject().put("query", str("Tên bài, có thể kèm ca sĩ")), "query"))
-            .put(tool("self.music.play_by_lyrics", "Tìm và mở bài hát khi người dùng chỉ nhớ một câu trong lời bài hát.", new JSONObject().put("lyrics", str("Câu hát người dùng đọc")), "lyrics"))
-            .put(tool("self.radio.play", "Mở đài phát thanh (VOV1, VOV2, VOV3, VOV Giao thông, VOH...).", new JSONObject().put("station", str("Tên đài")), "station"))
+            .put(tool("self.music.play", "Mở bài hát, nhạc, truyện, podcast trên loa. Luôn gọi khi người dùng muốn nghe nhạc; xong thì báo một câu ngắn là đã mở bài gì.", new JSONObject().put("query", str("Tên bài, có thể kèm ca sĩ")), "query"))
+            .put(tool("self.music.play_by_lyrics", "Mở bài hát theo một câu trong lời bài.", new JSONObject().put("lyrics", str("Câu hát người dùng đọc")), "lyrics"))
+            .put(tool("self.radio.play", "Mở đài phát thanh (VOV1, VOV3, VOV Giao thông...).", new JSONObject().put("station", str("Tên đài")), "station"))
             .put(tool("self.music.control", "Điều khiển nhạc đang phát.", new JSONObject().put("action", str("pause | resume | next | previous | stop")), "action"))
             .put(tool("self.audio_speaker.set_volume", "Đặt âm lượng loa.", new JSONObject().put("volume", num(0, 100, "Phần trăm")), "volume"))
-            .put(tool("self.home.get_devices", "Xem các thiết bị điện thông minh trong nhà và cái nào đang bật, đang tắt. Dùng khi người dùng hỏi trạng thái đèn, quạt, ổ cắm...", new JSONObject()))
+            .put(tool("self.home.get_devices", "Xem các thiết bị thông minh trong nhà, cái nào đang bật, đang tắt.", new JSONObject()))
             .put(tool("self.home.control", "Bật, tắt hoặc chỉnh sáng một thiết bị trong nhà (đèn, quạt, ổ cắm, máy lạnh...). Chỉ gọi khi người dùng thật sự muốn đổi trạng thái thiết bị.", new JSONObject().put("device", str("Tên thiết bị, ví dụ: quạt, đèn phòng khách")).put("on", new JSONObject().put("type", "boolean").put("description", "true = bật, false = tắt")).put("brightness", num(0, 100, "Độ sáng, 0 = không đổi")), "device", "on"))
             .put(tool("self.web.search", "Tìm thông tin mới trên Internet: cấu hình và giá sản phẩm, tin tức, kết quả, sự kiện. Luôn dùng khi câu hỏi cần thông tin mới hoặc bạn không chắc.", new JSONObject().put("query", str("Từ khóa tìm kiếm")), "query"))
-            .put(tool("self.weather.get", "Xem thời tiết.", new JSONObject().put("place", str("Tỉnh, thành phố; để trống = nơi đã lưu trên loa")).put("day", num(0, 6, "0 = hôm nay, 1 = ngày mai...")), "day"))
+            .put(tool("self.info.get", "Giờ, ngày, âm lịch, tin tức, báo thức đã đặt. Luôn gọi khi được hỏi, không tự đoán.", new JSONObject().put("what", str("time | date | lunar | news | alarms")), "what"))
+            .put(tool("self.weather.get", "Xem thời tiết. Luôn gọi khi được hỏi, không tự đoán.", new JSONObject().put("place", str("Tỉnh, thành phố; để trống = nơi đã lưu trên loa")).put("day", num(0, 6, "0 = hôm nay, 1 = ngày mai...")), "day"))
             .put(tool("self.speaker.command", "Lệnh khác của loa bằng tiếng Việt: đặt báo thức, hẹn giờ, nhắc việc, chế độ đi ngủ, bật tiếng mưa, đổi đèn loa, bật Bluetooth, nhắn tin cho người phát hành.", new JSONObject().put("command", str("Câu lệnh, ví dụ: đặt báo thức 6 giờ sáng")), "command"));
+    }
+
+    /** Thiếu gì để gọi được {name, arguments}; null = đủ. */
+    static String missing(JSONObject call) {
+        try {
+            JSONArray l = list();
+            for (int i = 0; i < l.length(); i++) {
+                if (!l.getJSONObject(i).getString("name").equals(call.optString("name"))) continue;
+                JSONArray need = l.getJSONObject(i).getJSONObject("inputSchema").optJSONArray("required");
+                for (int k = 0; need != null && k < need.length(); k++) if (call.optJSONObject("arguments") == null || !call.getJSONObject("arguments").has(need.getString(k))) return need.getString(k);
+                return null;
+            }
+        } catch (Exception ignored) { }
+        return "name";
     }
 
     /** Trả lời một tin JSON-RPC; null = không cần trả lời (thông báo). */

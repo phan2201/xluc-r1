@@ -5,10 +5,13 @@ App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web 
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
 
-### Bản 2.43 — thử giọng đọc tạo ngay trên loa
+### Bản 2.43 — ưu tiên giọng trợ lý, thử giọng đọc tạo ngay trên loa
 
 - Cài đặt → Âm báo & giọng đọc có thêm giọng **“Ngay trên loa”**: Kim Thanh (nữ, Nam), Mai Anh (nữ, Bắc), Adam (nam, Nam), Đức Trí (nam, Bắc), dùng [ViVút](https://github.com/toantranct/vivut-tts) (Apache 2.0). Không cần mạng, key hay máy tính.
 - Bấm **Đo thử** để tải (3 MB) và xem loa có làm kịp không; có nút nghe thử và chép kết quả. Loa làm kịp thì mới dùng giọng này; chưa đo, không kịp hay bị lỗi thì loa đọc bằng giọng Google.
+
+- **Ưu tiên giọng trợ lý** (chế độ Xiaozhi, thay cho “Hạn chế giọng Google”): hỏi giờ, ngày, âm lịch, thời tiết, tin tức, báo thức đã đặt, thiết bị trong nhà… cũng để trợ lý nói, theo số liệu loa đưa. Trợ lý im hoặc nói sai số liệu thì loa tự đọc câu đúng. Báo thức, nhắc việc, tin nhắn và lúc mất mạng vẫn do loa đọc.
+- Trợ lý lỡ đọc to tên công cụ (“self.music.play…”) thì loa tắt tiếng câu đó và làm giúp khi đủ thông tin.
 
 ### Bản 2.42 — chọn model AI trả lời nhanh
 

@@ -2387,6 +2387,60 @@ public class AppIT {
         svc.stopAll();
     }
 
+    /** 2.43: hỏi giờ, ngày… cũng để trợ lý nói; nó đoán sai, im, hay đọc tên công cụ thì loa đỡ lời. */
+    @Test public void assistantAnswersQuestions() throws Exception {
+        final AtomicInteger mode = new AtomicInteger();                    // 0 = hỏi loa rồi trả lời, 1 = tự đoán sai, 2 = im, 3 = đọc tên công cụ, 4 = đọc tên công cụ rồi mới nói tử tế
+        final XzServer xz = new XzServer() {
+            void st(WebSocket ws, String state, String text) throws Exception { JSONObject o = new JSONObject().put("session_id", "s1").put("type", "tts").put("state", state); if (text != null) o.put("text", text); ws.send(o.toString()); }
+            @Override void reply(final WebSocket ws) { new Thread(() -> { try {
+                ws.send(new JSONObject().put("type", "mcp").put("payload", new JSONObject().put("jsonrpc", "2.0").put("id", 2).put("method", "tools/list")).toString());
+                ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", sttText).toString());
+                if (mode.get() == 2) return;
+                sleep(300);
+                String say = "Bây giờ là 77 giờ.";
+                if (mode.get() == 0) {
+                    mcp.clear();
+                    ws.send(new JSONObject().put("session_id", "s1").put("type", "mcp").put("payload", new JSONObject().put("jsonrpc", "2.0").put("id", 3).put("method", "tools/call")
+                        .put("params", new JSONObject().put("name", "self.info.get").put("arguments", new JSONObject().put("what", "time")))).toString());
+                    JSONObject r = mcp.poll(20, java.util.concurrent.TimeUnit.SECONDS); mcp.add(r); say = "Theo đồng hồ của loa thì mới sáng thôi.";
+                }
+                st(ws, "start", null);
+                if (mode.get() >= 3) { st(ws, "sentence_start", "self.music.play."); sleep(200); }
+                if (mode.get() != 3) st(ws, "sentence_start", mode.get() == 4 ? "Mình mở rồi nhé." : say);
+                sleep(300); st(ws, "stop", null);
+            } catch (Exception e) { e.printStackTrace(); } }).start(); }
+        };
+        route = xzRoute(xz, 300);
+        ShadowAudioRecord.setSource(silence());
+        start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "musicPiped", "true");
+        waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+        for (int m = 0; m < 5; m++) {
+            mode.set(m); xz.sttText = m < 3 ? "Mấy giờ rồi" : "Mở bài Lạc trôi"; L.clear(); seen.clear();
+            ShadowAudioRecord.setSource(tone(1000, 9000));
+            post("/api/listen", "{}");
+            final int k = m;
+            if (m == 0) waitFor("trợ lý trả lời", () -> get("/api/chat").getString("lastA").contains("đồng hồ của loa"), 20000);
+            else if (m < 3) waitFor("loa đỡ lời, lần " + m, () -> L.dump().contains("Google TTS") && get("/api/chat").getString("lastA").matches("(?s).*\\d+ giờ.*") && !get("/api/chat").getString("lastA").contains("77"), 30000);
+            else waitFor("vẫn mở nhạc, lần " + m, () -> svc.player.isPlaying(), 15000);
+            waitFor("phiên kết thúc, lần " + m, () -> !svc.xiaozhi.isActive(), 30000);
+            if (m == 0) {
+                String t = xz.mcp.poll().getJSONObject("payload").getJSONObject("result").getJSONArray("content").getJSONObject(0).getString("text");
+                assertTrue(t, t.contains("giờ") && t.contains("giữ nguyên các con số"));
+                assertFalse("không dùng giọng Google", L.dump().contains("Google TTS"));
+            }
+            assertFalse("không lộ lời dặn", get("/api/chat").getString("lastA").contains("Hãy đọc lại"));
+            if (m >= 3) {
+                assertFalse("không hiện tên công cụ", get("/api/chat").getString("lastA").contains("self.music"));
+                assertTrue(L.dump().contains("đọc tên công cụ"));
+                assertEquals("chỉ tìm nhạc một lần", 1, seenPath("/piped/search").size());
+                if (k == 4) assertFalse("trợ lý đã tự báo", L.dump().contains("Google TTS"));
+            }
+            waitFor("xong", () -> "sẵn sàng".equals(get("/api/chat").getString("state")), 15000);
+            svc.player.stop();
+        }
+        svc.stopAll();
+    }
+
     /** 2.37: giọng Google không chen vào lúc trợ lý đang trò chuyện; lỡ phải đọc thì mic không gửi tiếng đi. */
     @Test public void localVoiceWaitsForConversation() throws Exception {
         final int[] f = new int[2];
