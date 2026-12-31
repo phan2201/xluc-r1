@@ -145,6 +145,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p=='/api/wakelearn': return self.send(dict(ok=True,samples=5,now=dict(got=2,total=5,msg='Nói “loa ơi” (3/5)',done=False)))
         if p=='/api/errors': return self.send(dict(ok=True,text='Lỗi thử',count=2))
         if p=='/api/asrtest': return self.send(dict(ok=True,working=False,step='Xong',percent=-1,error='',ready=True,ram=70,best=1.4,verdict='Dùng tạm được, phải chờ một chút.',heard='Mở nhạc trịnh',heardSec=1.9,heardLen=2.4,device='R1',rows=[dict(threads=4,beam=1,avg=1.4,load=1.1,items=[dict(said='Mở bài lạc trôi của Sơn Tùng',text='Mở bài lạc trâu của Sơn Tùng',sec=1.4,len=2.2)])]))
+        if p=='/api/giong': return self.send(dict(ok=True,alive=True,ready=True,name='LAPTOP',engine='turbo',note='0.5',ms=900,voices=[dict(id='Thùy Dung',desc='Nữ · Nam · Phong cách tin tức',nu=True),dict(id='Mai Anh',desc='Nữ · Bắc · Phong cách tin tức',nu=True)]))
         if p=='/api/azure': return self.send(dict(ok=True,key=True,used=12345,free=500000,err='',region='southeastasia',ms=640))
         if p=='/api/device': return self.send(dict(ok=True,cpu=23,ramUsed=600,ramTotal=990))
         if p=='/api/log': return self.send('08:00 ok\n08:01 LỖI: thử'.encode(),'text/plain')

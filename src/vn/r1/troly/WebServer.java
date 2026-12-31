@@ -185,6 +185,23 @@ public final class WebServer {
                 s.close();
                 return;
             }
+            if (target.startsWith("/api/giongup?id=")) {              // máy tính gửi câu vừa đọc xong
+                OutputStream o = s.getOutputStream();
+                JSONObject r = ok();
+                try { svc.speaker.pc.done(target.substring(16), in, len); }
+                catch (Throwable e) { r = new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())); }
+                write(o, 200, "application/json; charset=utf-8", r.toString().getBytes("UTF-8"));
+                o.flush();
+                s.close();
+                return;
+            }
+            if (target.startsWith("/XLUC-Giong.bat")) {               // chương trình giọng đọc cho máy tính Windows, ghi sẵn địa chỉ loa
+                OutputStream o = s.getOutputStream();
+                write(o, 200, "application/octet-stream", PcVoice.bat(Net.ip() + ":" + port));
+                o.flush();
+                s.close();
+                return;
+            }
             if (target.startsWith("/airart")) {                       // ảnh bìa bài đang truyền qua AirPlay
                 OutputStream o = s.getOutputStream();
                 AirPlay a = svc.air;
@@ -376,7 +393,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("weatherGeo") || k.equals("voiceDone") || k.equals("oneVoice") || k.equals("xzFollow") || k.startsWith("msg") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.equals("keyReport") || k.equals("apAuto") || k.equals("apName") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui") || k.startsWith("az") || k.equals("ttsMode"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui") || k.startsWith("az") || k.startsWith("pc") || k.equals("ttsMode"))) return false;
         }
         return true;
     }
@@ -531,6 +548,17 @@ public final class WebServer {
                 if (t.isEmpty()) throw new Exception("Hãy nhập câu hỏi");
                 String a = svc.askAndWait(t);
                 return ok().put("answer", a).put("turn", svc.turn);
+            }
+            case "giong": {                                         // giọng đọc làm trên máy tính trong nhà (VieNeu-TTS)
+                String a = in.optString("action");
+                PcVoice pc = svc.speaker.pc;
+                if (a.equals("cho")) return pc.poll(in);
+                if (a.equals("loi")) { pc.fail(in.optString("id"), in.optString("error")); return ok(); }
+                if (a.equals("test")) {
+                    if (!pc.on()) throw new Exception("Chưa thấy máy tính sẵn sàng. Mở chương trình giọng đọc trên máy tính, đợi nó báo “Xong” rồi bấm lại");
+                    svc.sayAsync("Chào bạn, mình là trợ lý trên loa. Từ giờ mình đọc bằng giọng này nhé.");
+                }
+                return pc.json();
             }
             case "azure":                                          // giọng đọc Microsoft Azure: tình trạng, nghe thử
                 if ("test".equals(in.optString("action"))) {

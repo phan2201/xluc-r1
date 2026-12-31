@@ -479,6 +479,73 @@ public class AppIT {
         assertFalse(L.dump().contains("khoa-bi-mat"));
     }
 
+    JSONObject giong(String body) throws Exception { return post("/api/giong", body); }
+
+    /** 2.41: giọng đọc làm trên máy tính trong nhà: máy tính hỏi việc, gửi file tiếng về; tắt máy tính thì về giọng Google. */
+    @Test public void pcVoiceAndFallback() throws Exception {
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                return r.getPath().startsWith("/tts") ? new MockResponse().setBody(new String(new char[400]).replace('\0', 'x')) : new MockResponse().setResponseCode(404);
+            }
+        };
+        ttsWorks = true;
+        start("mode", "claude", "ttsMode", "pc", "pcVoice", "Mỹ Duyên");
+        ShadowMediaPlayer.setMediaInfoProvider(ds -> new ShadowMediaPlayer.MediaInfo(300, 0));
+        try (Response r = http.newCall(new Request.Builder().url(url("/XLUC-Giong.bat")).build()).execute()) {
+            String b = r.body().string();
+            assertTrue(b.startsWith("@echo off\r\n") && b.contains("$Loa = '" + Net.ip() + ":" + WebServer.port + "'") && b.contains("#PHANPY\r\n") && b.contains("def tim_loa"));
+        }
+        assertTrue(giong("{\"action\":\"test\"}").getString("error").contains("Chưa thấy máy tính"));
+        final String py = System.getenv("R1_GIONG") == null ? "" : System.getenv("R1_GIONG");
+        if (!py.isEmpty()) {                                                     // chạy chương trình thật với mô hình thật (xem CLAUDE.md)
+            Process p = new ProcessBuilder("bash", "-c", py).inheritIO().start();
+            try {
+                waitFor("mô hình nạp xong", () -> giong("{}").getBoolean("ready"), 90000);
+                System.out.println("GIONG " + giong("{}"));
+                for (String t : new String[]{"Dạ, mình nghe đây.", "Hôm nay Hà Nội 25 độ, trời nắng nhẹ, bạn nhớ mang theo áo khoác mỏng nhé.", "Bài Lạc Trôi của Sơn Tùng M-TP đang phát."}) {
+                    byte[] b = svc.speaker.pc.get(t);
+                    System.out.println("GIONG " + t + " → " + b.length + " byte, " + svc.speaker.pc.lastMs + " ms, đầu file " + (b[0] & 255) + " " + (b[1] & 255));
+                    java.nio.file.Files.write(java.nio.file.Paths.get(System.getProperty("java.io.tmpdir"), "giong-" + t.length() + ".mp3"), b);
+                }
+            } finally { p.destroy(); }
+            waitFor("tắt chương trình thì loa biết", () -> !giong("{}").getBoolean("alive"), 20000);
+            return;
+        }
+        final java.util.concurrent.atomic.AtomicBoolean on = new java.util.concurrent.atomic.AtomicBoolean(true);
+        final List<String> asked = new CopyOnWriteArrayList<>();
+        Thread pc = new Thread(() -> {
+            try {
+                while (on.get()) {
+                    JSONObject j = giong("{\"action\":\"cho\",\"name\":\"LAPTOP\",\"engine\":\"turbo\",\"voices\":[{\"id\":\"Mỹ Duyên\",\"desc\":\"Nữ · Nam · Đọc truyện\",\"nu\":true}]}");
+                    JSONObject v = j.optJSONObject("job");
+                    if (v == null) continue;
+                    asked.add(j.getString("voice") + ": " + v.getString("text"));
+                    if (v.getString("text").contains("hỏng")) { giong("{\"action\":\"loi\",\"id\":\"" + v.getString("id") + "\",\"error\":\"hết RAM\"}"); continue; }
+                    http.newCall(new Request.Builder().url(url("/api/giongup?id=" + v.getString("id"))).post(RequestBody.create(null, new byte[5000])).build()).execute().close();
+                }
+            } catch (Exception e) { e.printStackTrace(); }
+        });
+        pc.start();
+        waitFor("thấy máy tính", () -> giong("{}").getBoolean("ready"), 5000);
+        assertEquals("LAPTOP", giong("{\"action\":\"test\"}").getString("name"));
+        waitFor("máy tính làm giọng", () -> { tick(); return asked.size() == 1 && !get("/api/status").getBoolean("busy"); }, 10000);
+        assertTrue(asked.get(0), asked.get(0).startsWith("Mỹ Duyên: Chào bạn"));
+        assertEquals(0, seenPath("/tts").size());
+        post("/api/say", "{\"text\":\"Câu này hỏng rồi\"}");
+        waitFor("một câu lỗi thì đọc bằng Google", () -> { tick(); return seenPath("/tts").size() == 1 && !get("/api/status").getBoolean("busy"); }, 10000);
+        post("/api/say", "{\"text\":\"Câu sau vẫn là giọng máy tính\"}");
+        waitFor("câu sau lại nhờ máy tính", () -> { tick(); return asked.size() == 3 && !get("/api/status").getBoolean("busy"); }, 10000);
+        assertEquals(1, seenPath("/tts").size());
+        on.set(false); pc.join(8000);                                            // tắt máy tính: chờ một lần rồi thôi
+        post("/api/say", "{\"text\":\"Máy tính tắt rồi\"}");
+        waitFor("về giọng Google", () -> { tick(); return seenPath("/tts").size() == 2 && !get("/api/status").getBoolean("busy"); }, 10000);
+        long t0 = System.currentTimeMillis();
+        post("/api/say", "{\"text\":\"Câu kế không phải chờ\"}");
+        waitFor("câu kế", () -> { tick(); return seenPath("/tts").size() == 3; }, 10000);
+        assertTrue(System.currentTimeMillis() - t0 < 2500);
+        assertFalse(giong("{}").getBoolean("alive"));
+    }
+
     // ------------------------------------------------------------------ 4. Lệnh trên loa
 
     @Test public void localCommandsChangeVolumeAndDoNotMisfire() throws Exception {

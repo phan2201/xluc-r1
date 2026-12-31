@@ -1,9 +1,16 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.40.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.41.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.41 — giọng đọc làm trên máy tính trong nhà
+
+- Thêm giọng [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) (Apache 2.0): 25 giọng Bắc, Trung, Nam ở bản chính, 11 giọng ở bản nhẹ. **Miễn phí, không cần key**, chữ không gửi ra Internet.
+- Loa không đủ sức tự chạy nên cần một máy tính Windows bật cùng lúc: Cài đặt → Âm báo & giọng đọc → chọn “Máy tính trong nhà” → **Tải cho máy tính Windows**. Lần đầu tải khoảng 1 GB, lần sau bấm biểu tượng ngoài màn hình.
+- Chương trình tự tìm loa, tự chọn bản chính hay bản nhẹ theo sức máy, không phải mở cổng tường lửa. Gỡ: xóa thư mục `%LOCALAPPDATA%\XLUC-Giong`.
+- Tắt máy tính hay máy làm không kịp thì loa tự đọc bằng giọng Google.
 
 ### Bản 2.40 — giọng đọc Hoài My
 

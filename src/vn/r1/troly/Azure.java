@@ -13,7 +13,7 @@ import org.json.JSONObject;
  * Giọng đọc của Microsoft Azure Speech (Hoài My, Nam Minh) bằng key của người dùng. Gói Free (F0): 500.000 ký tự / tháng, hết thì ngừng chứ không
  * tính tiền. Lỗi hay hết lượt thì `get` báo lỗi để loa đọc bằng giọng Google, và nghỉ một lúc rồi mới thử lại (khỏi chờ ở từng câu).
  */
-final class Azure {
+final class Azure implements Speaker.Source {
     static final int FREE = 500000;
     private static final String TEST = System.getProperty("r1.azure");            // máy chủ giả khi kiểm thử
     private final Cfg cfg;
@@ -33,7 +33,7 @@ final class Azure {
     boolean chosen() { return "azure".equals(cfg.s("ttsMode")); }
 
     /** Đang chọn giọng này, có key và không trong lúc nghỉ vì lỗi. */
-    boolean on() { return chosen() && !cfg.s("azKey").trim().isEmpty() && !(offFor.equals(who()) && Net.up() < offUntil); }
+    @Override public boolean on() { return chosen() && !cfg.s("azKey").trim().isEmpty() && !(offFor.equals(who()) && Net.up() < offUntil); }
 
     private String who() { return cfg.s("azKey").trim() + "|" + region(cfg.s("azRegion")) + "|" + voice(); }
 
@@ -51,7 +51,7 @@ final class Azure {
     String base() { return TEST != null ? TEST : "https://" + region(cfg.s("azRegion")) + ".tts.speech.microsoft.com"; }
 
     /** Đổi giọng / tốc độ / cao độ thì phải tải lại, không lấy file cũ trong kho. */
-    String tag() { return "az|" + voice() + "|" + step(cfg.s("azRate")) + "|" + step(cfg.s("azPitch")) + "|"; }
+    @Override public String tag() { return "az|" + voice() + "|" + step(cfg.s("azRate")) + "|" + step(cfg.s("azPitch")) + "|"; }
 
     private static int step(String s) { try { return Math.max(-50, Math.min(50, Integer.parseInt(s.trim()))); } catch (Exception e) { return 0; } }
 
@@ -79,7 +79,7 @@ final class Azure {
     }
 
     /** Tải giọng đọc (MP3). Lỗi thì ném ra, loa dùng giọng Google. */
-    byte[] get(String text) throws Exception {
+    @Override public byte[] get(String text) throws Exception {
         try {
             byte[] b;
             try { b = ask(text); }

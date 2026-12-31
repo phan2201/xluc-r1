@@ -39,12 +39,22 @@ public final class Speaker {
     private volatile boolean stopFlag = false;
     private volatile MediaPlayer current;
 
+    /** Giọng đọc khác ngoài Google: Azure, máy tính trong nhà. Lỗi thì ném ra, loa dùng giọng Google. */
+    interface Source {
+        boolean on();
+        /** Phân biệt file giọng trong kho (giọng nào, tốc độ nào). */
+        String tag();
+        byte[] get(String text) throws Exception;
+    }
     final Azure azure;
+    final PcVoice pc;
+    private Source source() { return azure.on() ? azure : pc.on() ? pc : null; }
 
     public Speaker(Context ctx, Cfg cfg) {
         this.ctx = ctx;
         this.cfg = cfg;
         azure = new Azure(cfg, ctx.getFilesDir());
+        pc = new PcVoice(cfg);
         try {
             sys = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
                 @Override public void onInit(int st) {
@@ -60,6 +70,7 @@ public final class Speaker {
 
     public void stop() {
         stopFlag = true;
+        pc.drop();
         MediaPlayer mp = current;
         if (mp != null) try { mp.stop(); } catch (Exception ignored) { }
         if (sys != null) sys.stop();
@@ -147,7 +158,7 @@ public final class Speaker {
     }
 
     /** Máy chủ giọng đọc đang dùng (để nối sẵn). */
-    String host() { return azure.on() ? azure.base() : TTS_HOSTS[goodHost]; }
+    String host() { return azure.on() ? azure.base() : pc.on() ? "" : TTS_HOSTS[goodHost]; }
 
     /** Google chỉ nhận câu ngắn; Azure nhận dài, đọc liền mạch hơn và đỡ tốn lượt hỏi. */
     private int partMax() { return azure.on() ? 320 : 180; }
@@ -158,20 +169,21 @@ public final class Speaker {
     private File cacheDir() { return new File(ctx.getFilesDir(), "tts"); }
 
     File fetch(String text, int idx) throws Exception {
-        if (azure.on()) try { return keep(azure.tag(), text, idx); } catch (Exception e) { if (e instanceof InterruptedException) throw e; }
-        return keep("", text, idx);
+        Source s = source();
+        if (s != null) try { return keep(s, text, idx); } catch (Exception e) { if (stopFlag || e instanceof InterruptedException) throw e; }
+        return keep(null, text, idx);
     }
 
-    /** Lấy trong kho, chưa có thì tải. tag = giọng Azure đang chọn, rỗng = giọng Google. Câu dài thì không giữ. */
-    private File keep(String tag, String text, int idx) throws Exception {
-        boolean az = !tag.isEmpty();
-        if (text.length() > CACHE_CHARS) return az ? save(azure.get(text), idx) : google(text, idx);
+    /** Lấy trong kho, chưa có thì tải (src null = giọng Google). Câu dài thì không giữ. */
+    private File keep(Source src, String text, int idx) throws Exception {
+        String tag = src == null ? "" : src.tag();
+        if (text.length() > CACHE_CHARS) return src != null ? save(src.get(text), idx) : google(text, idx);
         byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest((tag + text).getBytes("UTF-8"));
         StringBuilder n = new StringBuilder();
         for (byte b : h) n.append(String.format("%02x", b & 0xff));
         File dir = cacheDir(), f = new File(dir, n + ".mp3");
         if (f.length() > 100) { f.setLastModified(System.currentTimeMillis()); return f; }
-        File t = az ? save(azure.get(text), idx) : google(text, idx);
+        File t = src != null ? save(src.get(text), idx) : google(text, idx);
         dir.mkdirs();
         File[] all = dir.listFiles();
         if (all != null && all.length >= CACHE_FILES) {                 // đầy: bỏ câu lâu không dùng nhất

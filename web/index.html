@@ -961,7 +961,14 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
   </div>
   <div class="card">
     <h3>Giọng đọc</h3>
-    <label class="f">Giọng đọc (thông báo, chế độ AI khác)</label><select id="ttsMode" onchange="azDraw()"><option value="google">Google — cần mạng, không cần key</option><option value="azure">Microsoft Azure — Hoài My, Nam Minh, cần key miễn phí</option><option value="system">Giọng đọc cài trên loa</option></select>
+    <label class="f">Giọng đọc (thông báo, chế độ AI khác)</label><select id="ttsMode" onchange="azDraw()"><option value="google">Google — cần mạng, không cần key</option><option value="azure">Microsoft Azure — Hoài My, Nam Minh, cần key miễn phí</option><option value="pc">Máy tính trong nhà — VieNeu, nhiều giọng nữ, không cần key</option><option value="system">Giọng đọc cài trên loa</option></select>
+    <div id="pcBox" class="hidden">
+      <small class="mute" id="pcSt" style="display:block;margin-top:10px"></small>
+      <label class="f">Giọng</label><select id="pcVoice"><option value="">Tự chọn (nữ, miền Nam)</option></select>
+      <label class="f">Bản giọng</label><select id="pcEngine"><option value="auto">Tự chọn theo máy tính</option><option value="turbo">Bản chính — hay hơn, nặng hơn</option><option value="nano">Bản nhẹ — nhanh hơn, ít giọng hơn</option></select>
+      <div class="row" style="margin-top:12px"><button class="btn" onclick="pcTest(this)">Nghe thử</button><a class="btn ghost" href="/XLUC-Giong.bat" download="XLUC-Giong.bat">Tải cho máy tính Windows</a></div>
+      <details class="adv"><summary>Cách cài trên máy tính</summary><small class="mute" style="display:block;line-height:1.7">1. Trên máy tính Windows cùng WiFi với loa, mở trang này rồi bấm <b>Tải cho máy tính Windows</b>. Trình duyệt hỏi thì chọn <b>Giữ lại</b> (Keep).<br>2. Mở file vừa tải. Windows cảnh báo thì bấm <b>Thông tin thêm → Vẫn chạy</b> (More info → Run anyway).<br>3. Lần đầu máy tải khoảng 1 GB, mất vài phút. Khi cửa sổ báo “Xong” là dùng được.<br>4. Lần sau chỉ cần bấm biểu tượng <b>Giong loa XLUC</b> ngoài màn hình và để cửa sổ đó mở. Tắt đi thì loa tự về giọng Google.<br>Giọng do VieNeu-TTS tạo ngay trên máy tính, chữ không gửi ra Internet.</small></details>
+    </div>
     <div id="azBox" class="hidden">
       <label class="f">Giọng</label><select id="azVoice"><option value="vi-VN-HoaiMyNeural">Hoài My — nữ, miền Nam</option><option value="vi-VN-NamMinhNeural">Nam Minh — nam</option></select>
       <label class="f">Key Azure (KEY 1)</label><input id="azKey" type="password" autocomplete="off">
@@ -1426,7 +1433,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 
 <script>
 var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
-'ttsMode','azVoice','azKey','azRegion','azRate','azPitch','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
+'ttsMode','azVoice','azKey','azRegion','azRate','azPitch','pcVoice','pcEngine','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','oneVoice','xzFollow','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
@@ -2876,13 +2883,22 @@ document.addEventListener('change',function(e){if(e.target.name==='mode'){drawMo
 /* ---------- nhật ký ---------- */
 function errs(){api('errors',{},true).then(function(j){if(!j.ok)return;$('errs').textContent=j.text||'Không có lỗi nào 👍';$('errN').textContent=j.count?'('+j.count+')':''})}
 /* ---------- giọng đọc Microsoft Azure ---------- */
-function azDraw(){var on=v('ttsMode')==='azure';$('azBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))api('azure',{}).then(azShow)}
+function azDraw(){pcDraw();var on=v('ttsMode')==='azure';$('azBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))api('azure',{}).then(azShow)}
 function azShow(j){if(!j.ok)return;$('azSt').textContent=(j.err?'Đang tạm dùng giọng Google: '+j.err+'. ':!j.key?'Chưa có key: loa vẫn đọc bằng giọng Google. ':'')+(j.key?'Tháng này loa đã đọc khoảng '+Number(j.used).toLocaleString('vi-VN')+' / '+Number(j.free).toLocaleString('vi-VN')+' ký tự.':'')}
 function azTest(b){b.disabled=true;$('azSt').textContent='Đang hỏi Azure…';clearTimeout(saveT);
   var o={};['ttsMode','azVoice','azKey','azRegion','azRate','azPitch'].forEach(function(k){o[k]=v(k)});
   api('config',o).then(function(j){if(j.ok===false)return j;for(var k in j)CFG[k]=j[k];$('azKey').value=j.azKey;return api('azure',{action:'test'})})
     .then(function(j){b.disabled=false;if(!j.ok){$('azSt').textContent=j.error||'Không được, thử lại';return}
       azShow(j);$('azSt').textContent='Được rồi, tải giọng mất '+(j.ms/1000).toFixed(1).replace('.',',')+' giây. '+$('azSt').textContent})}
+/* giọng đọc làm trên máy tính trong nhà */
+function pcDraw(){var on=v('ttsMode')==='pc';$('pcBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))api('giong',{action:'xem'}).then(pcShow)}
+function pcShow(j){if(!j.ok)return;var e=$('pcVoice'),cur=e.value||CFG.pcVoice||'';
+  if(j.voices.length||cur){e.innerHTML='<option value="">Tự chọn (nữ, miền Nam)</option>'+j.voices.map(function(x){var d=x.desc.split(' · ');return'<option value="'+esc(x.id)+'">'+esc(x.id)+' — '+(x.nu?'nữ':'nam')+', miền '+esc(d[1]||'?')+(d[2]?', '+esc(d[2].replace(/^(Phong cách|Giọng đọc) /,'')):'')+'</option>'}).join('')+
+    (cur&&!j.voices.some(function(x){return x.id===cur})?'<option value="'+esc(cur)+'">'+esc(cur)+'</option>':'');e.value=cur}
+  $('pcSt').textContent=!j.alive?'Chưa thấy máy tính: loa đang đọc bằng giọng Google.':!j.ready?'Máy tính '+j.name+' '+(j.note||'đang chuẩn bị')+'…':'Đang nối với máy tính '+j.name+', '+(j.engine==='turbo'?'bản chính':'bản nhẹ')+(j.ms?'. Câu gần nhất làm mất '+(j.ms/1000).toFixed(1).replace('.',',')+' giây':'')+'.'}
+function pcTest(b){b.disabled=true;clearTimeout(saveT);api('config',{ttsMode:v('ttsMode'),pcVoice:v('pcVoice'),pcEngine:v('pcEngine')}).then(function(j){if(j.ok===false)return j;for(var k in j)CFG[k]=j[k];return api('giong',{action:'test'})})
+  .then(function(j){b.disabled=false;if(j.ok)pcShow(j)})}
+setInterval(function(){if(pageOn('p-snd')&&v('ttsMode')==='pc')pcDraw()},4000);
 function errClear(){if(!confirm('Xóa hết lỗi đã lưu?'))return;api('errors',{action:'clear'}).then(function(j){if(j.ok){errs();st();toast('Đã xóa')}})}
 function log(){fetch('/api/log').then(function(r){return r.text()}).then(function(t){var p=$('log');
   var atEnd=p.scrollHeight-p.scrollTop-p.clientHeight<40;
