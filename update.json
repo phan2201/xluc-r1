@@ -1,9 +1,9 @@
 {
- "versionCode": 64,
- "versionName": "2.29",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/1566e175a0d307ea64324b6a8969973820a1d043/XLUC-R1-2.29.apk",
- "sha256": "f793af544a89fc0a5994311c22c9bfd1980c623723feb9abb2d4d31b0fe597bc",
- "size": 10653775,
- "notes": "Cải thiện phần Premium: trang của loa ghi rõ khi Premium bị người phát hành khóa. Lần báo mỗi ngày có thêm ngày hết Premium. Gồm cả 8 kiểu giao diện của bản 2.28.",
- "source": "dae0201d6f7cc6fb99e11e73e7b4f6736a9c6f3c"
+ "versionCode": 80,
+ "versionName": "2.45",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f30425f010b21bb8f066ceea29ed1347275c7f03/XLUC-R1-2.45.apk",
+ "sha256": "0c9dde581aa1dcc1fc30e531443c677563ad863304ea57f5466e35d00ce90d4c",
+ "size": 10768650,
+ "notes": "Gộp các bản từ 2.30 tới 2.45. Nghe giọng nói bằng Groq, Cloudflare hoặc Gemini, hết lượt thì tự chuyển. Chế độ Xiaozhi: trợ lý nói thay giọng Google, tự mở nhạc và bật tắt thiết bị. Chế độ AI trả lời nhanh hơn, nói xong nghe tiếp. Thêm giọng đọc Azure, giọng làm trên máy tính, giọng tạo ngay trên loa (cần đo thử). Hết chuyện loa tự nghe lại câu của mình khi đang mở nhạc.",
+ "source": "c41db06e6a605cac04adbb04e9cb9dbdc17ac0c0"
 }
