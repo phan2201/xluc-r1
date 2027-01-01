@@ -942,7 +942,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <div class="sw" style="margin-top:12px"><span>Trả lời xong thì nghe tiếp<small>Nói luôn câu sau, không cần gọi lại. Nhà hay có người nói chuyện thì nên tắt</small></span><label class="toggle"><input type="checkbox" id="xzFollow"><i></i></label></div>
     <details class="adv"><summary>Nâng cao: cách nhận từ đánh thức</summary>
     <label class="f">Cách nhận</label>
-    <select id="wakeEngine"><option value="vosk">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value="xiaozhi">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value="groq">Gửi lên Groq — không nên dùng: tiếng động nào cũng tốn một lượt, gói miễn phí hết rất nhanh</option></select>
+    <select id="wakeEngine"><option value="vosk">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value="xiaozhi">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value="groq">Gửi lên Groq, Cloudflare hoặc Gemini — không nên dùng: tiếng động nào cũng tốn một lượt, gói miễn phí hết rất nhanh</option></select>
     </details>
   </div>
   </div>
@@ -1012,12 +1012,27 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
       <label class="f">Tần số mẫu (Hz)</label><input id="sampleRate">
       <label class="f">Ngưỡng tiếng nói tối thiểu (tăng nếu loa nghe nhầm tiếng ồn)</label><input id="vadMin"></details>
   </div>
-  <div class="card">
-    <h3>Khóa nhận dạng giọng nói</h3>
-    <label class="f">Khóa nhận dạng giọng nói (Groq, miễn phí: console.groq.com) — cần cho chế độ AI miễn phí / Claude</label><input id="sttKey" type="password" autocomplete="off">
-    <details class="adv"><summary>Nâng cao: địa chỉ và model nhận dạng</summary>
-      <label class="f">Địa chỉ API (kiểu Whisper)</label><input id="sttUrl">
-      <label class="f">Model</label><input id="sttModel"></details>
+  <div class="card" id="grp-stt">
+    <h3>Nghe giọng nói</h3>
+    <small class="mute" style="display:block">Nơi đổi lời bạn nói thành chữ. Chế độ AI miễn phí và Claude cần ít nhất một nơi. Dán khóa của hai, ba nơi thì nơi này hết lượt hoặc lỗi, loa tự chuyển sang nơi kia.</small>
+    <label class="f" for="sttUse">Dùng trước</label>
+    <select id="sttUse"><option value="groq">Groq</option><option value="cf">Cloudflare</option><option value="gem">Gemini</option></select>
+    <details class="adv" id="stG"><summary>Groq <span class="mute" id="stGs"></span></summary>
+      <small class="mute" style="display:block">Vào console.groq.com, đăng nhập, mở API Keys, bấm Create API Key rồi dán vào đây.</small>
+      <label class="f" for="sttKey">Khóa Groq</label><input id="sttKey" type="password" autocomplete="off" placeholder="gsk_…">
+      <label class="f" for="sttUrl">Địa chỉ (chỉ đổi khi dùng dịch vụ kiểu Whisper khác)</label><input id="sttUrl">
+      <label class="f" for="sttModel">Model</label><input id="sttModel"></details>
+    <details class="adv" id="stC"><summary>Cloudflare <span class="mute" id="stCs"></span></summary>
+      <small class="mute" style="display:block">Cùng model với Groq, miễn phí khoảng 3 tiếng rưỡi tiếng nói mỗi ngày, không giữ lại tiếng của bạn.<br>1. Vào dash.cloudflare.com, tạo tài khoản miễn phí.<br>2. Mở mục Workers AI, chọn Use REST API.<br>3. Chép Account ID vào ô đầu.<br>4. Bấm Create a Workers AI API Token, tạo xong chép token vào ô sau. Token chỉ hiện một lần.</small>
+      <label class="f" for="cfAccount">Account ID (32 ký tự)</label><input id="cfAccount" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="f" for="cfToken">API token</label><input id="cfToken" type="password" autocomplete="off"></details>
+    <details class="adv" id="stM"><summary>Gemini <span class="mute" id="stMs"></span></summary>
+      <small class="mute" style="display:block">Của Google, miễn phí 300 lượt mỗi ngày. Dùng miễn phí thì Google được lấy tiếng nói để cải thiện sản phẩm của họ.<br>1. Vào aistudio.google.com, đăng nhập tài khoản Google.<br>2. Bấm Get API key, rồi Create API key.<br>3. Chép khóa vào đây.</small>
+      <label class="f" for="gemKey">Khóa Gemini</label><input id="gemKey" type="password" autocomplete="off"></details>
+    <div class="row" style="margin-top:12px"><button class="btn" id="stBtn" onclick="stGo()">Nói thử một câu</button></div>
+    <div class="res hidden" id="stR"></div>
+    <div class="sw"><span>Nghe lại lệnh ở chế độ Xiaozhi<small>Máy chủ Xiaozhi hay nghe sai tên bài, tên thiết bị. Bật thì loa nhờ thêm nơi ở trên nghe câu đó và làm theo chữ đúng hơn. Mỗi câu tốn một lượt</small></span><label class="toggle"><input type="checkbox" id="xzHear"><i></i></label></div>
+    <small class="mute" style="display:block">Câu bạn nói được gửi tới nơi đang dùng. Khóa chỉ gửi cho đúng dịch vụ đó, trang chỉ hiện dạng che.</small>
   </div>
   </div>
   <div class="pg" id="p-music" data-title="Nhạc">
@@ -1444,13 +1459,13 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
 <div class="toast" id="toast"></div>
 
 <script>
-var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','oaEffort','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel',
+var F=['mode','xzOtaUrl','oaUrl','oaKey','oaModel','oaEffort','claudeKey','claudeModel','effort','webSearch','systemPrompt','sttUrl','sttKey','sttModel','sttUse','cfAccount','cfToken','gemKey','xzHear',
 'ttsMode','azVoice','azKey','azRegion','azRate','azPitch','pcVoice','pcEngine','vvVoice','vvRate','wakeMode','wakeEngine','wakeConf','wakeWords','radioUrl','musicServer','musicPiped','micSource','sampleRate','vadMin',
 'ledOn','ledIdle','ledListening','ledThinking','ledSpeaking','ledMusic','keepFront','hostName','autoUpdate','updateUrl',
 'rimOn','ledFx','ledPal','ledColors','ledSpeed','ledDir','ledRep','ledAmb','ledPlayFx','ledShuffle','ledTalk','ledVol','ledPix','rimFx','rimBright','rimTop','ledNightDim','ledStatus','wakeSound','rgbNight','rgbNightFrom','rgbNightTo','voiceDone','oneVoice','xzFollow','xzTools','msgOn','msgSay','timeZone','resumeOnBoot','nightVol','nightVolFrom','nightVolTo','nightVolMax','newsRss','dlnaYt','dlnaOn','dlnaAir','apAuto','apName','dlnaName','btOn','btName',
 'haUrl','haToken','mqttHost','mqttPort','mqttUser','mqttPass','mqttPrefix','watchdog','endSound','eqOn','eqPreset','eqBass','updateChannel','alarmVol','btAutoOff','bgBlur','bgDim','bgTheme','bgEvery','wakeGain','ledBright','alarmSound','claudeSearch','claudeLimitDay','claudeLimitMonth','speed',
 'btnGrab','remindSound','remindVol','alarmBtn','alarmSnooze','alarmMax','alarmRamp','alarmLight','alarmBrief','noteTime','sleepMin','sleepVol','sleepDuck','sleepLight'];
-var BOOL={voiceDone:1,oneVoice:1,xzFollow:1,xzTools:1,msgOn:1,msgSay:1,btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaYt:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
+var BOOL={xzHear:1,voiceDone:1,oneVoice:1,xzFollow:1,xzTools:1,msgOn:1,msgSay:1,btnGrab:1,alarmRamp:1,alarmBrief:1,eqOn:1,resumeOnBoot:1,nightVol:1,dlnaOn:1,dlnaYt:1,dlnaAir:1,apAuto:1,btOn:1,watchdog:1,webSearch:1,wakeMode:1,musicPiped:1,ledOn:1,ledAmb:1,ledVol:1,keepFront:1,autoUpdate:1,rimOn:1,ledStatus:1,rgbNight:1};
 var LEDROWS=[['ledListening','Đang nghe'],['ledThinking','Đang nghĩ'],['ledSpeaking','Đang nói']];
 var S={}, CFG={}, chat=[], tab='home', dirty=false, failCount=0;
 function $(i){return document.getElementById(i)}
@@ -2790,7 +2805,7 @@ function fill(j){CFG=j;wxDraw();sdOpts();F.forEach(function(k){if(!(k in j))retu
   if(k==='claudeModel'){clFill(j[k]);return}
   var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});
   $('nightVolMaxV').textContent=$('nightVolMax').value+'%';$('eqBassV').textContent=Math.round($('eqBass').value/10)+'%';
-  accApply(j.uiAccent||'violet');glassApply(j.uiGlass);styApply();$('ledBrightV').textContent=($('ledBright').value||100)+'%';thmApply();bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
+  stDraw();accApply(j.uiAccent||'violet');glassApply(j.uiGlass);styApply();$('ledBrightV').textContent=($('ledBright').value||100)+'%';thmApply();bgApply();$('bgBlurV').textContent=$('bgBlur').value+' px';$('bgDimV').textContent=$('bgDim').value+'%';
   $('alarmVolV').textContent=+$('alarmVol').value?$('alarmVol').value+'%':'theo âm lượng hiện tại';
   slOpt();rvTxt();drawModes();drawConf();drawLed();setDirty(false)}
 function collect(){var o={};F.forEach(function(k){
@@ -2913,6 +2928,14 @@ function azTest(b){b.disabled=true;$('azSt').textContent='Đang hỏi Azure…';
   api('config',o).then(function(j){if(j.ok===false)return j;for(var k in j)CFG[k]=j[k];$('azKey').value=j.azKey;return api('azure',{action:'test'})})
     .then(function(j){b.disabled=false;if(!j.ok){$('azSt').textContent=j.error||'Không được, thử lại';return}
       azShow(j);$('azSt').textContent='Được rồi, tải giọng mất '+(j.ms/1000).toFixed(1).replace('.',',')+' giây. '+$('azSt').textContent})}
+/* nghe giọng nói: trạng thái khóa, nói thử để so các nơi */
+function stDraw(){var on=function(a){return a.every(function(k){return v(k).trim()})?'· đã có khóa':'· chưa có khóa'};
+  $('stGs').textContent=on(['sttKey']);$('stCs').textContent=on(['cfAccount','cfToken']);$('stMs').textContent=on(['gemKey'])}
+function stGo(){var b=$('stBtn'),r=$('stR');clearTimeout(saveT);b.disabled=true;r.className='res';r.textContent='Nói vào loa một câu, ví dụ “mở bài Lạc trôi của Sơn Tùng”…';
+  var o={};['sttUse','sttUrl','sttKey','sttModel','cfAccount','cfToken','gemKey'].forEach(function(k){o[k]=v(k)});
+  api('config',o).then(function(j){if(j.ok===false)return j;for(var k in j)CFG[k]=j[k];['sttKey','cfToken','gemKey'].forEach(function(k){$(k).value=j[k]});stDraw();return api('stt',{})}).then(function(j){b.disabled=false;
+    if(!j.ok){r.textContent=j.error||'Không được, thử lại';r.className='res bad';return}
+    r.innerHTML=j.rows.map(function(x){return'<div style="padding:6px 0"><b>'+esc(x.name)+'</b> <small class="mute">'+(x.ms?(x.ms/1000).toFixed(1).replace('.',',')+' giây':'')+'</small><div>'+(x.error?'<span class="mute">'+esc(x.error)+'</span>':x.text?'“'+esc(x.text)+'”':'<span class="mute">Không nghe ra chữ nào</span>')+'</div></div>'}).join('')})}
 /* giọng đọc tạo ngay trên loa */
 function vvDraw(){var on=v('ttsMode')==='vivut';$('vvBox').classList.toggle('hidden',!on);if(on&&pageOn('p-snd'))vvDo('')}
 function vvDo(a){clearTimeout(vvDo.t);if(a==='start')$('vvGo').disabled=true;api('vivut',a?{action:a}:{},!a).then(function(j){if(!j.ok){$('vvGo').disabled=false;return}vvDo.j=j;vvShow(j);

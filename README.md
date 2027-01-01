@@ -1,9 +1,17 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.44.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.45.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.45 — nghe bằng Cloudflare, Gemini
+
+- Ngoài Groq, loa nghe được bằng **Cloudflare** (cùng model Whisper, miễn phí 10.000 đơn vị mỗi ngày, khoảng 3 tiếng rưỡi tiếng nói) và **Gemini Transcribe** (miễn phí 300 lượt mỗi ngày). Cài đặt → Mic & nút trên loa → Nghe giọng nói, có hướng dẫn lấy khóa.
+- Có khóa của nhiều nơi thì nơi này hết lượt hoặc lỗi, loa tự chuyển sang nơi kia.
+- **Nói thử một câu**: các nơi đã có khóa cùng nghe một câu của bạn để so chữ và thời gian.
+- **Nghe lại lệnh ở chế độ Xiaozhi** (mặc định tắt): máy chủ Xiaozhi nghe sai tên bài, tên thiết bị thì loa làm theo chữ của dịch vụ bạn chọn.
+- Câu nói được gửi tới dịch vụ đang dùng. Gói miễn phí của Gemini cho phép Google dùng tiếng nói để cải thiện sản phẩm.
 
 ### Bản 2.44 — Groq hết lượt thì loa vẫn dùng được
 

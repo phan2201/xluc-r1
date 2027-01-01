@@ -162,6 +162,20 @@ final class NewTests {
         eq("dịch vụ khác thì giữ nguyên", 1, Stt.models("https://api.openai.com/v1/audio/transcriptions", "whisper-large-v3-turbo").length);
         eq("đọc thời gian đợi", "khoảng 15 phút|khoảng 2 tiếng|khoảng 1 phút", Stt.Quota.left(864000) + "|" + Stt.Quota.left(7200000) + "|" + Stt.Quota.left(900));
 
+        // ---- 2.45: Cloudflare, Gemini
+        eq("gemini hết lượt ngày", true, Stt.daily("{\"error\":{\"code\":429,\"details\":[{\"quotaId\":\"GenerateRequestsPerDayPerProjectPerModel-FreeTier\"}]}}"));
+        eq("gọi dồn theo phút", false, Stt.daily("Rate limit reached on requests per minute (RPM): Limit 20"));
+        eq("cloudflare hết lượt ngày", true, Stt.daily("{\"errors\":[{\"message\":\"you have used up your daily free allocation of 10,000 neurons\",\"code\":4006}]}"));
+        eq("gemini đợi", 34000L, Stt.retry("{\"retryDelay\": \"34s\"}"));
+        eq("gemini đợi trong câu", 34070L, Stt.retry("Please retry in 34.07s."));
+        eq("cloudflare hết lượt, mã theo tài liệu", true, Stt.daily("{\"errors\":[{\"code\":3036,\"message\":\"Account limited\"}]}"));
+        eq("mã tài khoản", "0123456789abcdef0123456789abcdef", Stt.account(" https://dash.cloudflare.com/0123456789ABCDEF0123456789abcdef/ai "));
+        eq("không phải mã tài khoản", "", Stt.account("abc"));
+        eq("chữ cloudflare", "Mở nhạc", Stt.text("cf", new JSONObject("{\"result\":{\"text\":\" Mở nhạc \",\"word_count\":2},\"success\":true}")));
+        eq("chữ gemini", "Mở nhạc đi.", Stt.text("gem", new JSONObject("{\"steps\":[{\"type\":\"user_input\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]},{\"type\":\"model_output\",\"content\":[{\"type\":\"text\",\"text\":\"Mở nhạc \"},{\"type\":\"text\",\"text\":\"đi.\\n\"}]}]}")));
+        eq("lỗi cloudflare đọc được", "STT lỗi 401 (khóa sai hoặc chưa được cấp quyền): Authentication error", Stt.why(new Stt.Route("cf", "m"), 401, "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"Authentication error\"}]}"));
+        eq("lỗi gemini đọc được", "STT lỗi 400 (khóa sai hoặc chưa được cấp quyền): API key not valid.", Stt.why(new Stt.Route("gem", "m"), 400, "[{\"error\":{\"code\":400,\"message\":\"API key not valid.\"}}]"));
+
         // ---- hộp thư
         java.io.File f = java.io.File.createTempFile("hop", ".json"); f.delete();
         final List<String> said = new ArrayList<>(); final boolean[] free = {true}, own = {false};

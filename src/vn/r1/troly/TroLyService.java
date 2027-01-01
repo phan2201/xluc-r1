@@ -670,7 +670,7 @@ public class TroLyService extends Service {
                 if (manual) {
                     state = "đang nghe";
                     player.duck(true);
-                    Net.warm(cfg.s("sttUrl"), "openai".equals(cfg.s("mode")) ? oa.base() : Claude.URL, speaker.host());
+                    Net.warm(stt.host(), "openai".equals(cfg.s("mode")) ? oa.base() : Claude.URL, speaker.host());
                     if (next) speaker.beep(true); else speaker.wakeSound();
                 }
                 int hush = Vad.recordSilence(cfg.s("speed"));
@@ -888,9 +888,9 @@ public class TroLyService extends Service {
 
     private String wakeStatusText() {
         if (!cfg.b("wakeMode")) return "tắt";
-        if (useVosk()) return (stt.tired() && "groq".equals(cfg.s("wakeEngine")) ? "Groq hết lượt, loa tự canh: " : "") + (vosk.ready() ? wakeStatus : vosk.status);
+        if (useVosk()) return (stt.tired() && "groq".equals(cfg.s("wakeEngine")) ? "Dịch vụ nghe hết lượt, loa tự canh: " : "") + (vosk.ready() ? wakeStatus : vosk.status);
         if ("xiaozhi".equals(cfg.s("wakeEngine"))) return wakeStatus;
-        return "dùng Groq";
+        return "dùng dịch vụ nhận dạng giọng nói";
     }
 
     private boolean useVosk() {
@@ -976,8 +976,8 @@ public class TroLyService extends Service {
             return;
         }
         // Từ đánh thức ở chế độ Xiaozhi cần dịch vụ nhận dạng giọng nói (Groq) để nhận ra tên gọi
-        if (cfg.s("sttKey").isEmpty()) {
-            if (!warnedNoStt) { L.i("Từ đánh thức cần khóa nhận dạng giọng nói (Groq). Tạm dùng nút Nghe."); warnedNoStt = true; }
+        if (!stt.any()) {
+            if (!warnedNoStt) { L.i("Từ đánh thức kiểu này cần khóa của dịch vụ nhận dạng giọng nói. Tạm dùng nút Nghe."); warnedNoStt = true; }
             synchronized (lock) { lock.wait(5000); }
             return;
         }

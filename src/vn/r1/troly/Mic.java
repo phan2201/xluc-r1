@@ -133,7 +133,7 @@ public final class Mic {
         return new Object[]{wav(pcm.toByteArray(), rate), cnt == 0 ? 0 : (int) (sum / cnt), max};
     }
 
-    private static byte[] toBytes(short[] s, int n) {
+    static byte[] toBytes(short[] s, int n) {
         byte[] b = new byte[n * 2];
         for (int i = 0; i < n; i++) { b[2 * i] = (byte) s[i]; b[2 * i + 1] = (byte) (s[i] >> 8); }
         return b;

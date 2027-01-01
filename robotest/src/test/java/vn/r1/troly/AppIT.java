@@ -473,12 +473,95 @@ public class AppIT {
             int n = asked.size();
             assertEquals(4, n);
             post("/api/config", "{\"wakeMode\":\"true\"}");
-            waitFor("loa tự canh", () -> { tick(); return get("/api/status").toString().contains("Groq hết lượt, loa tự canh"); }, 10000);
+            waitFor("loa tự canh", () -> { tick(); return get("/api/status").toString().contains("Dịch vụ nghe hết lượt, loa tự canh"); }, 10000);
             sleep(1500);
             assertEquals("không gọi Groq nữa", n, asked.size());
             post("/api/config", "{\"sttKey\":\"khoa-moi\"}");
             assertFalse("đổi khóa thì tính lại", svc.stt.tired());
         } finally { System.clearProperty("r1.groq"); }
+    }
+
+    /** 2.45: Cloudflare, Gemini thay Groq: gửi đúng kiểu, nơi này hỏng thì sang nơi kia, nói thử để so, và nghe lại lệnh ở chế độ Xiaozhi. */
+    @Test public void sttServicesAndXiaozhiRehear() throws Exception {
+        final int[] code = {200, 200};                                       // cloudflare, gemini
+        final String acc = "0123456789abcdef0123456789abcdef";
+        final List<JSONObject> cf = new CopyOnWriteArrayList<>(), gem = new CopyOnWriteArrayList<>();
+        final XzServer xz = new XzServer() { @Override void reply(final WebSocket ws) { try {
+            ws.send(new JSONObject().put("type", "mcp").put("payload", new JSONObject().put("jsonrpc", "2.0").put("id", 2).put("method", "tools/list")).toString());
+            ws.send(new JSONObject().put("session_id", "s1").put("type", "stt").put("text", sttText).toString());
+        } catch (Exception e) { e.printStackTrace(); } } };
+        final Dispatcher xr = xzRoute(xz, 0);
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) throws InterruptedException {
+                String p = r.getPath();
+                try {
+                    if (p.equals("/cf/accounts/" + acc + "/ai/run/@cf/openai/whisper-large-v3-turbo")) {
+                        if (!"Bearer tk".equals(r.getHeader("Authorization"))) return new MockResponse().setResponseCode(401).setBody("{\"success\":false,\"errors\":[{\"message\":\"Authentication error\"}]}");
+                        cf.add(new JSONObject(r.getBody().clone().readUtf8()));
+                        return code[0] == 200 ? json(new JSONObject().put("success", true).put("result", new JSONObject().put("text", " Mở bài Lạc trôi")))
+                            : new MockResponse().setResponseCode(code[0]).setBody("{\"success\":false,\"errors\":[{\"code\":4006,\"message\":\"you have used up your daily free allocation\"}]}");
+                    }
+                    if (p.equals("/gem/interactions") && "gk".equals(r.getHeader("x-goog-api-key"))) {
+                        gem.add(new JSONObject(r.getBody().clone().readUtf8()));
+                        return code[1] == 200 ? json(new JSONObject("{\"status\":\"completed\",\"steps\":[{\"type\":\"model_output\",\"content\":[{\"type\":\"text\",\"text\":\"Chào loa.\"}]}]}")) : new MockResponse().setResponseCode(code[1]).setBody("{\"error\":{\"message\":\"hỏng\"}}");
+                    }
+                } catch (Exception e) { return new MockResponse().setResponseCode(500); }
+                return xr.dispatch(r);
+            }
+        };
+        System.setProperty("r1.cf", base + "/cf"); System.setProperty("r1.gem", base + "/gem");
+        try {
+            start("mode", "xiaozhi", "xzOtaUrl", base + "/xiaozhi/ota/", "musicPiped", "true", "wakeMode", "false");
+            assertTrue(post("/api/stt", "{}").getString("error").contains("dán khóa"));
+            post("/api/config", "{\"sttUse\":\"cf\",\"cfAccount\":\"" + acc + "\",\"cfToken\":\"tk\",\"gemKey\":\"gk\"}");
+            String shown = get("/api/config").toString();
+            assertFalse(shown, shown.contains("\"tk\"") || shown.contains("\"gk\""));
+            byte[] wav = new byte[44 + 32000];
+            assertEquals("Mở bài Lạc trôi", svc.stt.transcribe(wav));
+            assertEquals("vi", cf.get(0).getString("language"));
+            assertEquals(wav.length, Tuya.un64(cf.get(0).getString("audio")).length);
+            code[0] = 429;
+            assertEquals("hết lượt thì sang Gemini", "Chào loa.", svc.stt.transcribe(wav));
+            assertEquals("Chào loa.", svc.stt.transcribe(wav));
+            assertEquals("đã hết lượt thì không hỏi lại", 2, cf.size());
+            JSONObject q = gem.get(0);
+            assertEquals("gemini-transcribe-1", q.getString("model"));
+            assertFalse(q.getBoolean("store"));
+            assertEquals("audio", q.getJSONArray("input").getJSONObject(0).getString("type"));
+            assertEquals("vi-VN", q.getJSONObject("generation_config").getJSONObject("transcription_config").getJSONArray("language_codes").getString(0));
+            code[1] = 500;
+            try { svc.stt.transcribe(wav); fail(); } catch (Exception e) { assertTrue(e.getMessage(), e.getMessage().contains("STT lỗi 500: hỏng")); }
+
+            // nói thử để so
+            code[0] = code[1] = 200;
+            post("/api/config", "{\"sttUse\":\"gem\"}");
+            ShadowAudioRecord.setSource(tone(1000, 9000));
+            JSONObject cmp = post("/api/stt", "{}");
+            assertTrue(cmp.toString(), cmp.getBoolean("ok"));
+            JSONArray rows = cmp.getJSONArray("rows");
+            assertEquals(rows.toString(), 2, rows.length());
+            assertEquals("Chào loa.", rows.getJSONObject(0).getString("text"));
+            assertEquals("Mở bài Lạc trôi", rows.getJSONObject(1).getString("text"));
+
+            // chế độ Xiaozhi: máy chủ nghe sai tên bài, loa nghe lại đúng
+            post("/api/config", "{\"sttUse\":\"cf\"}");
+            waitFor("sẵn sàng", () -> get("/api/status").getString("xzStatus").equals("sẵn sàng"), 15000);
+            int n0 = cf.size();
+            xz.sttText = "Mở bài Lạc trâu";
+            ShadowAudioRecord.setSource(tone(1000, 9000)); post("/api/listen", "{}");
+            waitFor("tắt thì theo máy chủ", () -> L.dump().contains("Nghe được: Mở bài Lạc trâu") && !svc.xiaozhi.isActive(), 20000);
+            assertEquals("tắt thì không gửi đi đâu", n0, cf.size());
+            waitFor("rảnh", () -> "sẵn sàng".equals(get("/api/chat").getString("state")), 20000);
+            svc.player.stop(); seen.clear();
+            post("/api/config", "{\"xzHear\":\"true\"}");
+            ShadowAudioRecord.setSource(tone(1000, 9000)); post("/api/listen", "{}");
+            waitFor("nghe lại", () -> L.dump().contains("Loa nghe lại: Mở bài Lạc trôi (máy chủ nghe ra: Mở bài Lạc trâu)"), 20000);
+            waitFor("phát nhạc", () -> svc.player.isPlaying(), 20000);
+            assertEquals("một câu một lượt", n0 + 1, cf.size());
+            assertEquals(1, seenPath("/piped/search").size());
+            assertTrue(java.net.URLDecoder.decode(seenPath("/piped/search").get(0).getPath(), "UTF-8").toLowerCase().contains("lạc trôi"));
+            assertTrue("gửi đủ tiếng nói: " + cf.get(n0).getString("audio").length(), cf.get(n0).getString("audio").length() > 32000 * 4 / 3);
+        } finally { System.clearProperty("r1.cf"); System.clearProperty("r1.gem"); }
     }
 
     /** 2.40: giọng Microsoft Azure bằng key của người dùng; key sai thì báo rõ và loa vẫn đọc bằng giọng Google. */

@@ -393,7 +393,7 @@ public final class WebServer {
             if (!(k.startsWith("led") || k.startsWith("sleep") || k.startsWith("note") || k.startsWith("rgb") || k.startsWith("rim") || k.startsWith("play")
                     || k.equals("wakeSound") || k.equals("wakeSkip") || k.equals("endSkip") || k.equals("autoUpdate") || k.equals("weatherCity") || k.equals("weatherGeo") || k.equals("voiceDone") || k.equals("oneVoice") || k.equals("xzFollow") || k.startsWith("msg") || k.equals("timeZone")
                     || k.startsWith("night") || k.startsWith("dlna") || k.equals("keyReport") || k.equals("apAuto") || k.equals("apName") || k.startsWith("bt") || k.startsWith("ha") || k.startsWith("mqtt")
-                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui") || k.startsWith("az") || k.startsWith("pc") || k.startsWith("vv") || k.equals("ttsMode"))) return false;
+                    || k.equals("resumeOnBoot") || k.equals("newsRss") || k.equals("watchdog") || k.startsWith("eq") || k.equals("endSound") || k.equals("updateChannel") || k.startsWith("alarm") || k.startsWith("remind") || k.startsWith("bg") || k.startsWith("claudeLimit") || k.equals("claudeSearch") || k.equals("claudeModel") || k.equals("btnScan") || k.equals("speed") || k.startsWith("ui") || k.startsWith("az") || k.startsWith("stt") || k.equals("cfAccount") || k.equals("cfToken") || k.equals("gemKey") || k.equals("xzHear") || k.startsWith("pc") || k.startsWith("vv") || k.equals("ttsMode"))) return false;
         }
         return true;
     }
@@ -678,6 +678,21 @@ public final class WebServer {
                 org.json.JSONArray arr = new org.json.JSONArray();
                 for (String m : svc.oa.listModels()) arr.put(m);
                 return ok().put("models", arr);
+            }
+            case "stt": {                                          // nói thử một câu, mọi dịch vụ đã có khóa cùng nghe để so
+                if (!svc.stt.any()) throw new Exception("Hãy dán khóa của ít nhất một dịch vụ trước");
+                if (svc.xiaozhi.isActive() || svc.sayingNow()) throw new Exception("Loa đang trò chuyện, đợi xong rồi thử lại");
+                svc.micPaused = true;
+                svc.mic.abort = true;
+                try {
+                    svc.player.duck(true);
+                    Thread.sleep(300);                                // vòng chờ "loa ơi" nhả mic xong mới ghi
+                    svc.mic.abort = false;
+                    svc.speaker.beep(true);
+                    byte[] w = svc.mic.recordUtterance(8000, 1000, 10000);
+                    if (w == null) throw new Exception("Không nghe thấy bạn nói gì, thử lại gần loa hơn");
+                    return ok().put("rows", svc.stt.compare(w)).put("sec", Math.round((w.length - 44) / 3200.0) / 10.0);
+                } finally { svc.micPaused = false; svc.player.duck(false); }
             }
             case "mictest": {
                 svc.micPaused = true;

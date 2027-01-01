@@ -759,10 +759,57 @@ public final class Xiaozhi {
         taken = false;
         act = null;
         mute = spoke = false;
+        synchronized (ear) { earText = null; ear.reset(); }
         speechMs = 0;
         silenceAfterMs = 0;
         lastActivity = listenStart = lastGap = System.currentTimeMillis();
         status = "đang nghe";
+    }
+
+    // ---- nhờ dịch vụ nhận dạng của loa (Stt) nghe lại câu lệnh: chữ máy chủ Xiaozhi nghe ra hay sai tên bài, tên thiết bị
+    private final java.io.ByteArrayOutputStream ear = new java.io.ByteArrayOutputStream();
+    private volatile java.util.concurrent.Future<String> earText;
+    private volatile int earRate = 16000;
+    private final java.util.concurrent.ExecutorService earRun = java.util.concurrent.Executors.newCachedThreadPool();
+    private boolean earOn() { return cfg.b("xzHear") && !typed && !passive && svc.stt.any(); }
+
+    private void earAdd(short[] pcm, int n, int rate, boolean spoken) {
+        synchronized (ear) {
+            earRate = rate;
+            int keep = rate * 2 * 6 / 10;                           // chưa nói gì: chỉ giữ 0,6 giây cuối
+            if (!spoken && ear.size() > keep) { byte[] b = ear.toByteArray(); ear.reset(); ear.write(b, b.length - keep, keep); }
+            if (ear.size() > rate * 2 * 15) return;
+            for (int i = 0; i < n; i++) { ear.write(pcm[i]); ear.write(pcm[i] >> 8); }
+        }
+    }
+    /** Gửi đi nghe lại. Vòng nghe và luồng WebSocket có thể cùng gọi: lấy tiếng và ghi earText phải liền một mạch. */
+    private void earGo() {
+        if (!earOn()) return;
+        synchronized (ear) {
+            if (earText != null) return;
+            final byte[] b = ear.toByteArray();
+            final int rate = earRate;
+            ear.reset();
+            if (b.length < rate * 2 * 4 / 10) return;
+            earText = earRun.submit(new java.util.concurrent.Callable<String>() { @Override public String call() throws Exception {
+                short[] s = TroLyService.wavTo16k(Mic.wav(b, rate));
+                return svc.stt.transcribe(Mic.wav(Mic.toBytes(s, s.length), 16000));
+            } });
+        }
+    }
+    /** Chữ loa tự nghe được nếu kịp (đợi tối đa 1,8 giây, trợ lý lúc này cũng đang nghĩ), không thì chữ của máy chủ. */
+    private String better(String t) {
+        if (!earOn()) return t;
+        earGo();
+        java.util.concurrent.Future<String> f = earText;
+        if (f == null) return t;
+        try {
+            String s = f.get(1800, TimeUnit.MILLISECONDS).trim();
+            if (s.isEmpty() || Stt.madeUp(s)) return t;
+            if (!Commands.norm(s).equals(Commands.norm(t))) L.i("Loa nghe lại: " + s + " (máy chủ nghe ra: " + t + ")");
+            return s;
+        } catch (java.util.concurrent.TimeoutException e) { L.i("Nghe lại không kịp, dùng chữ của máy chủ"); return t; }
+        catch (Exception e) { Throwable c = e.getCause() == null ? e : e.getCause(); L.i("Nghe lại không được: " + c.getMessage()); return t; }
     }
 
     private int speechMs, silenceAfterMs;
@@ -776,6 +823,7 @@ public final class Xiaozhi {
         awaitingReply = true;
         lastActivity = System.currentTimeMillis();
         status = "đang chờ trả lời";
+        earGo();
     }
 
     /** Ghi mic, nén Opus, gửi lên máy chủ trong lúc nghe; tự kết thúc khi im lặng lâu. */
@@ -790,6 +838,7 @@ public final class Xiaozhi {
         int vadMin = cfg.i("vadMin");
         if (followUp) svc.speaker.beep(true);              // nghe tiếp: tiếng bíp ngắn (lần đầu: âm báo đã phát trong lúc nối)
         try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO); } catch (Throwable ignored) { }
+        boolean hear = earOn();
         Vad vad = new Vad(vadMin);
         String speed = cfg.s("speed");
         startListening();
@@ -861,6 +910,7 @@ public final class Xiaozhi {
                 int n = enc.encode(pcm, 0, frame, out, 0, out.length);
                 WebSocket w = ws;
                 if (w != null && n > 0) w.send(ByteString.of(out, 0, n));
+                if (hear) earAdd(pcm, frame, rate, speechMs > 0);
                 if (vad.speech(lv)) { lastActivity = lastVoice = now; speechMs += FRAME_MS; silenceAfterMs = 0; }
                 else { lastGap = now; if (speechMs > 0) silenceAfterMs += FRAME_MS; }
                 if (!awaitingReply && speechMs >= 240 && silenceAfterMs >= Vad.endSilence(speed, speechMs)) sendStopListening();
@@ -1014,6 +1064,9 @@ public final class Xiaozhi {
         listening = false;                                 // đã có câu lệnh: thôi gửi mic, lời nói thêm không thành lệnh mới
         L.i("Nghe được: " + t);
         sttAt = System.currentTimeMillis(); lastTurn = Net.up();
+        awaitingReply = true;                      // trong lúc đợi nghe lại, vòng nghe không được mở mic cho câu mới
+        lastActivity = sttAt;
+        t = better(t);
         String call = Commands.afterWakeWord(t, svc.cfg.s("wakeWords"));
         if (call != null && call.length() < 2) {          // đang trò chuyện mà gọi "loa ơi": bíp rồi nghe câu mới, không kết thúc
             L.i("Gọi tên giữa cuộc trò chuyện: nghe câu mới");
