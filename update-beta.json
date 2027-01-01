@@ -1,9 +1,9 @@
 {
- "versionCode": 79,
- "versionName": "2.44",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/71a6156a4dbd7f19f7eaf44ee247241ce29b6845/XLUC-R1-2.44.apk",
- "sha256": "76415413cb8332270ca8deb3e8ae4f118cc6c23a1ac23c9cdf1b7f454a5a0b47",
- "size": 10764554,
- "notes": "Bản 2.44 (thử nghiệm): Groq hết lượt thì loa tự đổi model, hết hẳn thì nói rõ còn bao lâu và tự canh “loa ơi” ngay trên loa. Sửa lịch để trống ô ngày lúc sang tháng mới.",
- "source": "6749c53db4ed0c29e48f7b12891bf3b4b6af6a1c"
+ "versionCode": 80,
+ "versionName": "2.45",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/f30425f010b21bb8f066ceea29ed1347275c7f03/XLUC-R1-2.45.apk",
+ "sha256": "0c9dde581aa1dcc1fc30e531443c677563ad863304ea57f5466e35d00ce90d4c",
+ "size": 10768650,
+ "notes": "Bản 2.45 (thử nghiệm): nghe giọng nói được bằng Cloudflare và Gemini ngoài Groq, nơi này hết lượt thì tự sang nơi kia. Có nút Nói thử một câu để so các nơi. Chế độ Xiaozhi có thêm lựa chọn nghe lại lệnh cho đúng tên bài, tên thiết bị.",
+ "source": "c41db06e6a605cac04adbb04e9cb9dbdc17ac0c0"
 }
