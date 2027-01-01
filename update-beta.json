@@ -1,9 +1,9 @@
 {
- "versionCode": 78,
- "versionName": "2.43",
- "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/2ee72ebc928e15fab8e6637abbec6ffc86937347/XLUC-R1-2.43.apk",
- "sha256": "2d5371ba5ec1ca008e174949ce1797df4136b2b57ecd9221e891d1690ec5606e",
+ "versionCode": 79,
+ "versionName": "2.44",
+ "apk": "https://raw.githubusercontent.com/phan2201/xluc-r1/71a6156a4dbd7f19f7eaf44ee247241ce29b6845/XLUC-R1-2.44.apk",
+ "sha256": "76415413cb8332270ca8deb3e8ae4f118cc6c23a1ac23c9cdf1b7f454a5a0b47",
  "size": 10764554,
- "notes": "Bản 2.43 (thử nghiệm): chế độ Xiaozhi ưu tiên giọng trợ lý khi hỏi giờ, ngày, thời tiết, tin tức, báo thức; trợ lý nói sai số liệu hoặc im thì loa đọc câu đúng; chặn trợ lý đọc to tên công cụ. Thêm giọng đọc tạo ngay trên loa, bấm Đo thử ở Âm báo & giọng đọc để xem loa làm kịp không.",
- "source": "b3c95d4a72ad6e2caf6112620ee96cb6b2881064"
+ "notes": "Bản 2.44 (thử nghiệm): Groq hết lượt thì loa tự đổi model, hết hẳn thì nói rõ còn bao lâu và tự canh “loa ơi” ngay trên loa. Sửa lịch để trống ô ngày lúc sang tháng mới.",
+ "source": "6749c53db4ed0c29e48f7b12891bf3b4b6af6a1c"
 }
