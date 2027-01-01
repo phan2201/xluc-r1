@@ -1,9 +1,15 @@
 # XLUC R1 — app trợ lý giọng nói tiếng Việt cho loa Phicomm R1
 
 App Android (5.1, API 22) chạy nền trên loa, điều khiển qua trang web `http://<IP-loa>:8080`
-(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.43.
+(hoặc `http://xluc-r1.local:8080`) trên điện thoại. Phiên bản 2.44.
 
 > Loa đang kẹt ở 2.11 / 2.12 (báo “ADB: null”): chạy `tools/windows/cap-nhat-xluc.bat` để lên 2.14, hoặc `tools/windows/ve-ban-2.10.bat` để về 2.10.
+
+### Bản 2.44 — Groq hết lượt thì loa vẫn dùng được
+
+- Groq tính lượt nghe theo ngày, gói miễn phí có tài khoản chỉ được 100 lượt. Hết lượt của model này thì loa tự thử model kia; hết cả hai thì loa nói rõ còn bao lâu, không gọi dồn nữa.
+- Cách nhận “loa ơi” kiểu “Gửi lên Groq” tốn một lượt cho mỗi tiếng động. Hết lượt trong ngày thì loa tự canh từ đánh thức ngay trên loa; tiếng kéo dài (tivi, người nói chuyện) không gửi đi nữa. Nên chọn “Ngay trên loa”.
+- Sửa: lịch để trống ô ngày khi điện thoại và loa lệch nhau sang tháng khác.
 
 ### Bản 2.43 — ưu tiên giọng trợ lý, thử giọng đọc tạo ngay trên loa
 

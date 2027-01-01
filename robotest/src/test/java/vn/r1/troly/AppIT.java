@@ -442,6 +442,45 @@ public class AppIT {
         assertFalse(get("/api/status").getBoolean("busy"));
     }
 
+    /** 2.44: Groq hết lượt thì thử model kia; hết cả hai thì báo đúng lý do, thôi gọi dồn, và loa tự canh từ đánh thức. */
+    @Test public void sttQuotaFallsBack() throws Exception {
+        final List<String> asked = new CopyOnWriteArrayList<>();
+        final boolean[] v3 = {true};
+        route = new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest r) {
+                try {
+                    if (!r.getPath().startsWith("/stt")) return new MockResponse().setResponseCode(404);
+                    String b = r.getBody().clone().readString(java.nio.charset.StandardCharsets.ISO_8859_1);
+                    String m = b.contains("whisper-large-v3-turbo") ? "turbo" : "v3";
+                    asked.add(m);
+                    if (m.equals("v3") && v3[0]) return json(new JSONObject().put("text", "hôm nay trời đẹp"));
+                    return new MockResponse().setResponseCode(429).setBody("{\"error\":{\"message\":\"Rate limit reached for model on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s.\",\"code\":\"rate_limit_exceeded\"}}");
+                } catch (Exception e) { return new MockResponse().setResponseCode(500); }
+            }
+        };
+        System.setProperty("r1.groq", "127.0.0.1");
+        try {
+            start("mode", "claude", "claudeKey", "k", "sttUrl", base + "/stt", "sttKey", "k", "sttModel", "whisper-large-v3-turbo", "wakeMode", "false", "wakeEngine", "groq");
+            byte[] wav = new byte[44 + 32000];
+            assertEquals("hôm nay trời đẹp", svc.stt.transcribe(wav));
+            assertEquals("[turbo, v3]", asked.toString());
+            assertEquals("hôm nay trời đẹp", svc.stt.transcribe(wav));
+            assertEquals("model đã hết thì không hỏi lại", "[turbo, v3, v3]", asked.toString());
+            v3[0] = false;
+            ShadowAudioRecord.setSource(tone(1000, 9000));
+            post("/api/listen", "{}");
+            waitFor("báo hết lượt", () -> { tick(); return L.dump().contains("Không nhận dạng được: dịch vụ nhận dạng giọng nói hết lượt, khoảng 15 phút"); }, 15000);
+            int n = asked.size();
+            assertEquals(4, n);
+            post("/api/config", "{\"wakeMode\":\"true\"}");
+            waitFor("loa tự canh", () -> { tick(); return get("/api/status").toString().contains("Groq hết lượt, loa tự canh"); }, 10000);
+            sleep(1500);
+            assertEquals("không gọi Groq nữa", n, asked.size());
+            post("/api/config", "{\"sttKey\":\"khoa-moi\"}");
+            assertFalse("đổi khóa thì tính lại", svc.stt.tired());
+        } finally { System.clearProperty("r1.groq"); }
+    }
+
     /** 2.40: giọng Microsoft Azure bằng key của người dùng; key sai thì báo rõ và loa vẫn đọc bằng giọng Google. */
     @Test public void azureVoiceAndFallback() throws Exception {
         final int[] code = {200};

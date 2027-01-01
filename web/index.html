@@ -942,7 +942,7 @@ html[data-style=to] main{zoom:1.14}html[data-style=to] .tabs button{font-size:14
     <div class="sw" style="margin-top:12px"><span>Trả lời xong thì nghe tiếp<small>Nói luôn câu sau, không cần gọi lại. Nhà hay có người nói chuyện thì nên tắt</small></span><label class="toggle"><input type="checkbox" id="xzFollow"><i></i></label></div>
     <details class="adv"><summary>Nâng cao: cách nhận từ đánh thức</summary>
     <label class="f">Cách nhận</label>
-    <select id="wakeEngine"><option value="vosk">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value="xiaozhi">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value="groq">Gửi lên Groq — cần khóa Groq bên dưới</option></select>
+    <select id="wakeEngine"><option value="vosk">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value="xiaozhi">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value="groq">Gửi lên Groq — không nên dùng: tiếng động nào cũng tốn một lượt, gói miễn phí hết rất nhanh</option></select>
     </details>
   </div>
   </div>
@@ -1867,7 +1867,7 @@ var CAL={y:0,m:0,sel:0,today:0,days:[],notes:{}},NCOL={blue:'#3b82f6',green:'#22
 function hol(d){var k=d[0],a=[];var x=HOL[Math.floor(k/100)%100+'-'+k%100],y=!d[3]&&LHOL[d[2]+'-'+d[1]];if(x)a.push(x);if(y)a.push(y);return a}
 function calLoad(){if(!CAL.y){var d=new Date();CAL.y=d.getFullYear();CAL.m=d.getMonth()+1}
   return api('notes',{action:'month',y:CAL.y,m:CAL.m}).then(function(j){if(!j.days)return;CAL.today=j.today;CAL.days=j.days;CAL.notes={};j.notes.forEach(function(n){CAL.notes[n.id]=n});
-    if(!CAL.sel)CAL.sel=j.today;calDraw()})}
+    if(!CAL.sel)CAL.sel=j.today;if(!dayRow())CAL.sel=CAL.y*1e4+CAL.m*100+1;calDraw()})}
 function calGo(n){if(n===0){CAL.y=Math.floor(CAL.today/1e4);CAL.m=Math.floor(CAL.today/100)%100;CAL.sel=CAL.today}
   else{CAL.m+=n;if(CAL.m<1){CAL.m=12;CAL.y--}if(CAL.m>12){CAL.m=1;CAL.y++}var k=CAL.y*100+CAL.m;CAL.sel=Math.floor(CAL.today/100)===k?CAL.today:k*100+1}calLoad()}
 function calDraw(){$('calT').textContent='Tháng '+CAL.m+', '+CAL.y;var cur=CAL.y*100+CAL.m,ds=CAL.days;

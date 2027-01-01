@@ -152,6 +152,16 @@ final class NewTests {
         eq("thiếu tên bài", "query", Tools.missing(Xiaozhi.leaked("self.music.play.")));
         eq("công cụ lạ", "name", Tools.missing(Xiaozhi.leaked("self.camera.take_photo")));
 
+        // ---- 2.44: Groq hết lượt
+        eq("đợi phút giây", 864000L, Stt.retry("Limit 100, Used 100. Please try again in 14m24s. Need more tokens?"));
+        eq("đợi có giờ", 3723500L, Stt.retry("try again in 1h2m3.5s"));
+        eq("đợi ít hơn một giây", 1000L, Stt.retry("try again in 320ms. Visit"));
+        eq("đợi giây lẻ", 7660L, Stt.retry("Please try again in 7.66s."));
+        eq("không nói đợi bao lâu", 60000L, Stt.retry("quota"));
+        eq("model thay thế", "whisper-large-v3-turbo,whisper-large-v3", String.join(",", Stt.models("https://api.groq.com/openai/v1/audio/transcriptions", "whisper-large-v3-turbo")));
+        eq("dịch vụ khác thì giữ nguyên", 1, Stt.models("https://api.openai.com/v1/audio/transcriptions", "whisper-large-v3-turbo").length);
+        eq("đọc thời gian đợi", "khoảng 15 phút|khoảng 2 tiếng|khoảng 1 phút", Stt.Quota.left(864000) + "|" + Stt.Quota.left(7200000) + "|" + Stt.Quota.left(900));
+
         // ---- hộp thư
         java.io.File f = java.io.File.createTempFile("hop", ".json"); f.delete();
         final List<String> said = new ArrayList<>(); final boolean[] free = {true}, own = {false};

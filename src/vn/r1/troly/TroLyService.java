@@ -684,14 +684,16 @@ public class TroLyService extends Service {
                     }
                     continue;
                 }
+                if (!manual && ramble(wav, 12000)) continue;
                 if (manual) speaker.beep(false);
                 state = "đang nhận dạng";
                 String text;
                 long sttAt = Net.up();
                 try { text = stt.transcribe(wav); heard = new long[]{hush, Net.up() - sttAt}; }
                 catch (Exception e) {
-                    L.e("Nhận dạng giọng nói", e);
-                    if (manual) runAndWait("Lỗi nhận dạng giọng nói. Hãy kiểm tra khóa API trong cài đặt.", true);
+                    boolean q = e instanceof Stt.Quota;
+                    if (q) L.i("Không nhận dạng được: " + e.getMessage()); else L.e("Nhận dạng giọng nói", e);
+                    if (manual) runAndWait(q ? "Dịch vụ nhận dạng giọng nói hết lượt miễn phí rồi, " + Stt.Quota.left(((Stt.Quota) e).ms) + " nữa mới nghe tiếp được." : "Lỗi nhận dạng giọng nói. Hãy kiểm tra khóa API trong cài đặt.", true);
                     state = "sẵn sàng";
                     continue;
                 }
@@ -886,14 +888,14 @@ public class TroLyService extends Service {
 
     private String wakeStatusText() {
         if (!cfg.b("wakeMode")) return "tắt";
-        if (useVosk()) return vosk.ready() ? wakeStatus : vosk.status;
+        if (useVosk()) return (stt.tired() && "groq".equals(cfg.s("wakeEngine")) ? "Groq hết lượt, loa tự canh: " : "") + (vosk.ready() ? wakeStatus : vosk.status);
         if ("xiaozhi".equals(cfg.s("wakeEngine"))) return wakeStatus;
         return "dùng Groq";
     }
 
     private boolean useVosk() {
         String e = cfg.s("wakeEngine");
-        return "vosk".equals(e) || ("xiaozhi".equals(e) && !isXiaozhiMode());   // Xiaozhi chỉ dùng được ở chế độ Xiaozhi
+        return "vosk".equals(e) || ("xiaozhi".equals(e) && !isXiaozhiMode()) || ("groq".equals(e) && stt.tired());   // Xiaozhi chỉ dùng được ở chế độ Xiaozhi; Groq hết lượt thì loa tự canh
     }
 
     /**
@@ -961,6 +963,9 @@ public class TroLyService extends Service {
         return "Idle";
     }
 
+    /** Canh từ đánh thức qua Groq: tiếng kéo dài tới hết giờ ghi là tivi, người nói chuyện; gọi loa không dài vậy, đừng tốn lượt. */
+    private static boolean ramble(byte[] wav, int maxMs) { return (wav.length - 44) / 32 >= maxMs - 200; }
+
     private boolean warnedNoStt = false;
 
     /** Một lượt ở chế độ Xiaozhi: bấm nút thì vào phiên ngay; chế độ từ đánh thức thì nghe tên trước. */
@@ -978,8 +983,13 @@ public class TroLyService extends Service {
         }
         warnedNoStt = false;
         byte[] wav = mic.recordUtterance(15000, 900, 8000);
-        if (wav == null) return;
-        String text = stt.transcribe(wav);
+        if (wav == null || ramble(wav, 8000)) return;
+        String text;
+        try { text = stt.transcribe(wav); }
+        catch (Stt.Quota e) {                                  // hết lượt trong ngày thì vòng sau loa tự canh; chỉ hết lượt theo phút thì đợi
+            if (!stt.tired()) synchronized (lock) { lock.wait(Math.min(20000, e.ms)); }
+            return;
+        }
         String rest = afterWakeWord(text);
         if (rest == null) return;
         L.i("Đã gọi từ đánh thức: " + text);

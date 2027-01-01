@@ -953,7 +953,7 @@ final class Ui {
         + "    <div class=\"sw\" style=\"margin-top:12px\"><span>Trả lời xong thì nghe tiếp<small>Nói luôn câu sau, không cần gọi lại. Nhà hay có người nói chuyện thì nên tắt</small></span><label class=\"toggle\"><input type=\"checkbox\" id=\"xzFollow\"><i></i></label></div>\n"
         + "    <details class=\"adv\"><summary>Nâng cao: cách nhận từ đánh thức</summary>\n"
         + "    <label class=\"f\">Cách nhận</label>\n"
-        + "    <select id=\"wakeEngine\"><option value=\"vosk\">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value=\"xiaozhi\">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value=\"groq\">Gửi lên Groq — cần khóa Groq bên dưới</option></select>\n"
+        + "    <select id=\"wakeEngine\"><option value=\"vosk\">Ngay trên loa — tiếng Việt, miễn phí, không cần mạng (lần đầu tải ~32 MB)</option><option value=\"xiaozhi\">Máy chủ Xiaozhi nhận dạng — chính xác hơn, chỉ ở chế độ Xiaozhi (gửi mọi câu nói lên máy chủ)</option><option value=\"groq\">Gửi lên Groq — không nên dùng: tiếng động nào cũng tốn một lượt, gói miễn phí hết rất nhanh</option></select>\n"
         + "    </details>\n"
         + "  </div>\n"
         + "  </div>\n"
@@ -1884,7 +1884,7 @@ final class Ui {
         + "function hol(d){var k=d[0],a=[];var x=HOL[Math.floor(k/100)%100+'-'+k%100],y=!d[3]&&LHOL[d[2]+'-'+d[1]];if(x)a.push(x);if(y)a.push(y);return a}\n"
         + "function calLoad(){if(!CAL.y){var d=new Date();CAL.y=d.getFullYear();CAL.m=d.getMonth()+1}\n"
         + "  return api('notes',{action:'month',y:CAL.y,m:CAL.m}).then(function(j){if(!j.days)return;CAL.today=j.today;CAL.days=j.days;CAL.notes={};j.notes.forEach(function(n){CAL.notes[n.id]=n});\n"
-        + "    if(!CAL.sel)CAL.sel=j.today;calDraw()})}\n"
+        + "    if(!CAL.sel)CAL.sel=j.today;if(!dayRow())CAL.sel=CAL.y*1e4+CAL.m*100+1;calDraw()})}\n"
         + "function calGo(n){if(n===0){CAL.y=Math.floor(CAL.today/1e4);CAL.m=Math.floor(CAL.today/100)%100;CAL.sel=CAL.today}\n"
         + "  else{CAL.m+=n;if(CAL.m<1){CAL.m=12;CAL.y--}if(CAL.m>12){CAL.m=1;CAL.y++}var k=CAL.y*100+CAL.m;CAL.sel=Math.floor(CAL.today/100)===k?CAL.today:k*100+1}calLoad()}\n"
         + "function calDraw(){$('calT').textContent='Tháng '+CAL.m+', '+CAL.y;var cur=CAL.y*100+CAL.m,ds=CAL.days;\n"
@@ -1954,9 +1954,9 @@ final class Ui {
         + "function slGo(){var on=S.sleep&&S.sleep.mode;api('sleep',on?{action:'stop'}:{action:'start',mix:slTxt(slMix()),min:slMins()}).then(function(j){slGot(j);if(j.ok)toast(on?'Chào bạn, đã tắt chế độ ngủ':'Chúc bạn ngủ ngon 🌙')})}\n"
         + "document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#slMin button');if(!b)return;SL.min=+b.dataset.m;if(Object.keys(slMix()).length)api('sleep',{action:'timer',min:SL.min}).then(slGot);slDraw()});\n"
         + "function slPlay(m){if(slSame(m)){api('sleep',{action:'hush'}).then(slGot);return}api('sleep',{action:'play',mix:m,min:slMins()}).then(slGot)}\n"
-        + "function slTap(i){var on=slMix()[i]>0,e=document.querySelector('.mx[data-i='+i+'] input');slSend(i,on?0:+e.value)}\n"
-        + "function slSend(i,x){var first=!Object.keys(slMix()).length;api('sleep',{action:'set',id:i,vol:x}).then(function(j){if(first&&x)api('sleep',{action:'timer',min:slMins()}).then(slGot);else slGot(j)})}\n";
+        + "function slTap(i){var on=slMix()[i]>0,e=document.querySelector('.mx[data-i='+i+'] input');slSend(i,on?0:+e.value)}\n";
     private static final String P13 = ""
+        + "function slSend(i,x){var first=!Object.keys(slMix()).length;api('sleep',{action:'set',id:i,vol:x}).then(function(j){if(first&&x)api('sleep',{action:'timer',min:slMins()}).then(slGot);else slGot(j)})}\n"
         + "function slVol(i,x,end){SL.drag=Date.now();clearTimeout(slVol.t);slVol.t=setTimeout(function(){api('sleep',{action:'set',id:i,vol:+x}).then(slGot)},end?0:160)}\n"
         + "function slSave(){var n=(prompt('Đặt tên cho bộ âm thanh này','Bộ của tôi')||'').replace(/[|\\n]/g,' ').trim();if(!n)return;var L=(CFG.sleepMine||'').split('\\n').filter(function(x){return x&&x.split('|')[0]!==n});\n"
         + "  if(L.length>=12){toast('Đã có 12 bộ, xóa bớt rồi lưu',true);return}L.push(n+'|'+slTxt(slMix()));slMine(L)}\n"
@@ -2085,9 +2085,9 @@ final class Ui {
         + " heart:'<path d=\"M12 20s-7.500-4.600-7.500-10.200A4.200 4.200 0 0 1 12 7.300a4.200 4.200 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z\"/>',sun:'<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400\"/>',news:'<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M8 8.500h8M8 12h8M8 15.500h5\"/>',\n"
         + " lamp:'<path d=\"M8 4h8l3 8H5zM12 12v8M8 20h8\"/>',note:'<path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/>',next:'<path d=\"M6 5l9 7-9 7zM18 5v14\"/>',play:'<path d=\"M8 5l11 7-11 7z\"/>',pause:'<path d=\"M8 5v14M16 5v14\"/>'};\n"
         + "function fi(n,s,w){return'<svg width=\"'+(s||22)+'\" height=\"'+(s||22)+'\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"'+(w||2)+'\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">'+FI[n]+'</svg>'}\n"
-        + "function ft(k){return'<span class=\"t-txt\" data-f=\"'+k+'\"></span>'}\n"
-        + "var FQ=[['radio','Radio VOV',\"qa('mở đài VOV một')\"],['heart','Yêu thích',\"qa('mở nhạc yêu thích')\"],['sun','Thời tiết',\"qa('thời tiết hôm nay')\"],['news','Tin tức',\"qa('đọc tin tức')\"],['lamp','','faceLamp()'],['moon','Đi ngủ',\"go('sleep')\"]];\n";
+        + "function ft(k){return'<span class=\"t-txt\" data-f=\"'+k+'\"></span>'}\n";
     private static final String P14 = ""
+        + "var FQ=[['radio','Radio VOV',\"qa('mở đài VOV một')\"],['heart','Yêu thích',\"qa('mở nhạc yêu thích')\"],['sun','Thời tiết',\"qa('thời tiết hôm nay')\"],['news','Tin tức',\"qa('đọc tin tức')\"],['lamp','','faceLamp()'],['moon','Đi ngủ',\"go('sleep')\"]];\n"
         + "function fq(n,s,cls,w){var q=FQ[n];return'<button class=\"t-press '+(cls||'')+'\" onclick=\"'+q[2]+'\">'+fi(q[0],s||24,w)+'<span>'+(n===4?ft('lamp'):q[1])+'</span></button>'}\n"
         + "function fSong(){return'<div class=\"fsong\"><div role=\"button\" onclick=\"go(\\'music\\')\"><b>'+ft('song')+'</b><small>'+ft('artist')+'</small></div><button class=\"t-press pp\" onclick=\"facePlay()\" aria-label=\"Phát / tạm dừng\"><span class=\"t-icon-swap\" data-pp>'+fi('pause',24,2.4)+fi('play',24,2.4)+'</span></button><button class=\"t-press\" onclick=\"api(\\'next\\').then(st)\" aria-label=\"Bài kế\">'+fi('next')+'</button></div>'}\n"
         + "function facePlay(){if(S.musicUrl)api('pause').then(st);else go('music')}\n"
@@ -2160,9 +2160,9 @@ final class Ui {
         + "  for(i=0;i<24;i++){far=(RK-i+24)%24;f=k==='listen'?((i+RK)%3?'#ff7a2b':'#ffd0ad'):k==='speak'?(Math.min(i,24-i)<=3+lv*9+RK%3?'#ff9a5a':'#4d2911'):C[far]||'#33383b';if(c[i]._c!==f){c[i]._c=f;c[i].setAttribute('fill',f)}}}\n"
         + "function faceDraw(){var e=$('face');if(!STY||!e._k||tab!=='home')return;var b=e.firstChild,k=micClass(S.state),t=S.musicUrl||'',lit=CFG.ledAmb!=='false'&&CFG.ledOn!=='false',w=S.wakeStatus&&S.wakeStatus!=='tắt',\n"
         + "  hint=S.busy?'Bấm lần nữa để dừng':S.xzCode?'Cần kích hoạt trước khi dùng':w?'Nói “'+firstWake()+'” hoặc bấm để nói':'Bấm rồi nói sau tiếng bíp',d=new Date(),dk=STY==='to'?fcDay(dkey(d)):null;if(STY==='to')fcMonth(dkey(d));\n"
-        + "  var V={k:k,lit:lit,state:$('stateText').textContent,hint:hint,tip:S.busy||S.xzCode?hint:'Chạm vào loa để nói, chạm vào đèn để bật tắt',song:t||'Chưa phát gì',artist:S.musicArtist||(t?S.music?'Đang phát':'Tạm dừng':'Chạm để chọn bài'),lamp:lit?STY==='dai'||STY==='truyen'?'Đèn bật':'Tắt đèn':STY==='dai'||STY==='truyen'?'Đèn tắt':'Bật đèn',den:lit?'Đèn đang bật':'Đèn đang tắt',\n"
-        + "   dai:t?t.replace(/^Radio /,''):'Chưa mở đài',power:S.music?'Đang phát':t?'Tạm dừng':'Bật đài',noi:S.busy?$('stateText').textContent:'Nói với loa',nhac:S.music?'Tắt nhạc':t?'Nghe tiếp':'Mở nhạc',gio:p2(d.getHours())+':'+p2(d.getMinutes()),ngay:DNF[(d.getDay()+6)%7]+' '+d.getDate()+'/'+(d.getMonth()+1),am:dk?dk[1]+'/'+dk[2]+' âm lịch':''};\n";
+        + "  var V={k:k,lit:lit,state:$('stateText').textContent,hint:hint,tip:S.busy||S.xzCode?hint:'Chạm vào loa để nói, chạm vào đèn để bật tắt',song:t||'Chưa phát gì',artist:S.musicArtist||(t?S.music?'Đang phát':'Tạm dừng':'Chạm để chọn bài'),lamp:lit?STY==='dai'||STY==='truyen'?'Đèn bật':'Tắt đèn':STY==='dai'||STY==='truyen'?'Đèn tắt':'Bật đèn',den:lit?'Đèn đang bật':'Đèn đang tắt',\n";
     private static final String P15 = ""
+        + "   dai:t?t.replace(/^Radio /,''):'Chưa mở đài',power:S.music?'Đang phát':t?'Tạm dừng':'Bật đài',noi:S.busy?$('stateText').textContent:'Nói với loa',nhac:S.music?'Tắt nhạc':t?'Nghe tiếp':'Mở nhạc',gio:p2(d.getHours())+':'+p2(d.getMinutes()),ngay:DNF[(d.getDay()+6)%7]+' '+d.getDate()+'/'+(d.getMonth()+1),am:dk?dk[1]+'/'+dk[2]+' âm lịch':''};\n"
         + "  b.className='f-'+STY+(k==='listen'?' talk':k==='speak'?' speak':'');[].forEach.call(b.querySelectorAll('[data-f]'),function(x){var val=V[x.getAttribute('data-f')];if(x.classList.contains('t-txt'))swapT(x,val);else if(x.textContent!==val)x.textContent=val});\n"
         + "  [].forEach.call(b.querySelectorAll('[data-pp]'),function(x){x.setAttribute('data-state',S.music?'a':'b')});FACE[STY].draw(b,V)}\n"
         + "/* hết Premium hoặc vừa có key: kiểu đổi theo */\n"
@@ -2317,11 +2317,11 @@ final class Ui {
         + "  var tp=+v('rimTop')||0,rb=.1+.9*(+v('rimBright')||70)/100;for(i=0;i<24;i++){var z=on?LA.cl(LA.rim(rk,((rev&&rk!=='clock'?-i:i)+48)%24,T,LEAR))*rb:0,a2=i/24*6.2832-1.5708;x=cx+Math.cos(a2)*bw*.88;y=top+Math.sin(a2)*bw*.225;g.fillStyle='#3a4154';g.beginPath();g.ellipse(x,y,2.6,1.5,0,0,7);g.fill();\n"
         + "    if(z>.02){g.globalCompositeOperation='lighter';var gg=g.createRadialGradient(x,y,0,x,y,11);gg.addColorStop(0,'rgba(235,245,255,'+z+')');gg.addColorStop(.3,'rgba(200,225,255,'+z*.5+')');gg.addColorStop(1,'rgba(200,225,255,0)');g.fillStyle=gg;g.fillRect(x-11,y-11,22,22);g.globalCompositeOperation='source-over'}}\n"
         + "  spot(true);\n"
-        + "  /* thanh trải phẳng: đúng thứ tự 15 bóng */\n"
+        + "  /* thanh trải phẳng: đúng thứ tự 15 bóng */\n";
+    private static final String P16 = ""
         + "  var lw=(w-24)/15;for(i=0;i<15;i++){g.fillStyle=css(cols[i],bb);g.beginPath();g.rect(12+i*lw,h-13,lw-2,7);g.fill()}}\n"
         + "function ledTick(){if(!LC.fx.length||!pageOn('p-led'))return;var now=Date.now(),dt=Math.min(.2,(now-(ledTick.p||now))/1000);ledTick.p=now;lear(dt);\n"
-        + "  var f=lcFx(S.ledNow&&+v('ledShuffle')>0?S.ledNow:v('ledFx')),sp=(+v('ledSpeed')||100)/100;ledTick.T=(ledTick.T||20)+dt*f[4]*sp;ledTick.n=(ledTick.n||0)+1;\n";
-    private static final String P16 = ""
+        + "  var f=lcFx(S.ledNow&&+v('ledShuffle')>0?S.ledNow:v('ledFx')),sp=(+v('ledSpeed')||100)/100;ledTick.T=(ledTick.T||20)+dt*f[4]*sp;ledTick.n=(ledTick.n||0)+1;\n"
         + "  var on=$('ledAmb').checked&&$('ledOn').checked,rk=$('rimOn').checked?(v('rimFx')||'auto'):'off';if(rk==='auto')rk=f[6];\n"
         + "  var cv=$('ledCv').getBoundingClientRect();if(cv.bottom>0&&cv.top<innerHeight)ledPaint(f,rk,lcPal(f),ledTick.T,f[2]==='flow'||f[2]==='static'?f[5]*(+v('ledRep')||1):+f[5],on);\n"
         + "  if(ledTick.n%2||$('lp-rgb').classList.contains('hidden'))return;var t=now/1000%5000;\n"
@@ -2420,9 +2420,9 @@ final class Ui {
         + "Object.assign(THM,{\n"
         + "  city:{em:'🏙️',n:'Phố đêm',sky:'linear-gradient(180deg,#12173a 0%,#4a2a63 55%,#c25a4a 85%,#2a2238 86%)',pt:null,dec:[['🚁','left:24px;top:110px;font-size:54px','sw'],['🏙️','right:-6px;bottom:128px;font-size:130px'],['🏢','left:-10px;bottom:120px;font-size:110px'],['🚦','left:46%;bottom:128px;font-size:52px'],['🛵','left:18px;bottom:76px;font-size:56px'],['🚕','right:18px;bottom:78px;font-size:56px'],['🚌','left:40%;bottom:74px;font-size:48px']]},\n"
         + "  farm:{em:'🚜',n:'Nông trại',day:1,sky:'linear-gradient(180deg,#56aee0 0%,#c4e4ee 50%,#8dbb4e 51%,#5a8a2f 100%)',pt:null,dec:[['☀️','right:22px;top:92px;font-size:66px'],['☁️','left:14%;top:120px;font-size:62px;opacity:.9'],['🚜','right:14px;bottom:150px;font-size:78px'],['🐄','left:14px;bottom:92px;font-size:76px'],['🐑','left:44%;bottom:82px;font-size:52px'],['🐖','right:22px;bottom:80px;font-size:54px'],['🌻','left:32%;bottom:170px;font-size:50px']]},\n"
-        + "  desert:{em:'🏜️',n:'Sa mạc',day:1,sky:'linear-gradient(180deg,#f0a35a 0%,#f7cf8f 50%,#d99a52 51%,#a9662f 100%)',pt:null,dec:[['☀️','left:26px;top:92px;font-size:78px'],['🐪','right:18px;bottom:104px;font-size:88px'],['🌵','left:10px;bottom:84px;font-size:92px'],['🦂','left:44%;bottom:80px;font-size:42px'],['🏺','left:54%;bottom:150px;font-size:46px'],['🦅','right:40px;top:130px;font-size:50px','sw']]},\n"
-        + "  dino:{em:'🦖',n:'Khủng long',day:1,sky:'linear-gradient(180deg,#35506b 0%,#b06a4a 48%,#4e6b34 50%,#27401f 100%)',pt:null,dec:[['🌋','right:-10px;bottom:170px;font-size:140px'],['🦖','left:10px;bottom:84px;font-size:98px'],['🦕','right:18px;bottom:82px;font-size:88px'],['🥚','left:46%;bottom:78px;font-size:42px'],['🌿','left:32%;bottom:160px;font-size:48px'],['☄️','left:40px;top:112px;font-size:52px']]},\n";
+        + "  desert:{em:'🏜️',n:'Sa mạc',day:1,sky:'linear-gradient(180deg,#f0a35a 0%,#f7cf8f 50%,#d99a52 51%,#a9662f 100%)',pt:null,dec:[['☀️','left:26px;top:92px;font-size:78px'],['🐪','right:18px;bottom:104px;font-size:88px'],['🌵','left:10px;bottom:84px;font-size:92px'],['🦂','left:44%;bottom:80px;font-size:42px'],['🏺','left:54%;bottom:150px;font-size:46px'],['🦅','right:40px;top:130px;font-size:50px','sw']]},\n";
     private static final String P17 = ""
+        + "  dino:{em:'🦖',n:'Khủng long',day:1,sky:'linear-gradient(180deg,#35506b 0%,#b06a4a 48%,#4e6b34 50%,#27401f 100%)',pt:null,dec:[['🌋','right:-10px;bottom:170px;font-size:140px'],['🦖','left:10px;bottom:84px;font-size:98px'],['🦕','right:18px;bottom:82px;font-size:88px'],['🥚','left:46%;bottom:78px;font-size:42px'],['🌿','left:32%;bottom:160px;font-size:48px'],['☄️','left:40px;top:112px;font-size:52px']]},\n"
         + "  fairy:{em:'🦄',n:'Xứ thần tiên',day:1,sky:'linear-gradient(180deg,#8f7be8 0%,#f0a8d8 50%,#a6dcc0 100%)',pt:['✦','✧'],ptc:'#fff',few:1,dec:[['🌈','left:50%;top:92px;font-size:120px;margin-left:-60px;opacity:.9'],['🏰','right:-4px;bottom:140px;font-size:116px'],['🦄','left:16px;bottom:88px;font-size:86px'],['🧚','left:30px;top:200px;font-size:52px','sw'],['🐉','right:20px;bottom:76px;font-size:62px']]},\n"
         + "  candy:{em:'🍭',n:'Xứ kẹo ngọt',day:1,sky:'linear-gradient(160deg,#ffb3c9 0%,#ffd6a5 50%,#a8dcf0 100%)',pt:['●','•'],ptc:'rgba(255,255,255,.8)',few:1,dec:[['🍭','left:-4px;bottom:86px;font-size:110px'],['🍩','right:20px;top:104px;font-size:70px'],['🍦','left:26px;top:120px;font-size:58px'],['🎂','right:14px;bottom:84px;font-size:88px'],['🧁','left:42%;bottom:80px;font-size:52px'],['🍓','left:48%;top:42%;font-size:46px']]},\n"
         + "  band:{em:'🎸',n:'Ban nhạc',sky:'radial-gradient(420px 520px at 20% 0%,rgba(236,72,153,.55),transparent 70%),radial-gradient(420px 520px at 85% 0%,rgba(59,130,246,.55),transparent 70%),#120a24',pt:null,dec:[['🎤','left:46%;bottom:190px;font-size:62px'],['🎸','left:14px;bottom:96px;font-size:92px'],['🥁','left:38%;bottom:82px;font-size:78px'],['🎹','right:14px;bottom:90px;font-size:76px'],['🎷','right:24px;top:130px;font-size:62px'],['🎺','left:22px;top:130px;font-size:58px']]},\n"
@@ -2547,11 +2547,11 @@ final class Ui {
         + " evil:function(){[330,311,262,233,196].forEach(function(f,i){tone(f,i*.15,.16,.2,'square',f*.8)})},\n"
         + " door:function(){for(var i=0;i<12;i++)tone(180+i*14,i*.07,.06,.1,'sawtooth');boom(.95)},\n"
         + " heart:function(){drum(0,.7);drum(.22,.5);drum(.9,.7);drum(1.12,.5)},\n"
-        + " sweet:function(){[0,2,4,7,9].forEach(function(k,i){bell(PENTA[k],i*.09,.22)})},\n"
+        + " sweet:function(){[0,2,4,7,9].forEach(function(k,i){bell(PENTA[k],i*.09,.22)})},\n";
+    private static final String P18 = ""
         + " honk:function(){tone(330,0,.25,.2,'sawtooth',300);tone(330,.35,.3,.2,'sawtooth',290)},\n"
         + " slurp:function(){tone(300,0,.5,.2,'triangle',900);hiss(0,.5,.12,'bandpass',1500,3000)}};\n"
-        + "var DEF={'🐳':'hop|whale|💦,💧|Ù ù… chào bạn, mình là cá voi!','🐠':'wander|pop|○,◦','🐡':'grow|pop|○,•|Phồng lên rồi nè!','🐙':'wob|pop|🖤,○|Tám tay ôm bạn một cái','🦀':'side|click|✨','🐢':'wander|pop|○','🐚':'wob|wave|💧,✨','🐬':'hop|dolphin|💦,💧',\n";
-    private static final String P18 = ""
+        + "var DEF={'🐳':'hop|whale|💦,💧|Ù ù… chào bạn, mình là cá voi!','🐠':'wander|pop|○,◦','🐡':'grow|pop|○,•|Phồng lên rồi nè!','🐙':'wob|pop|🖤,○|Tám tay ôm bạn một cái','🦀':'side|click|✨','🐢':'wander|pop|○','🐚':'wob|wave|💧,✨','🐬':'hop|dolphin|💦,💧',\n"
         + " '☁️':'wob|drip|💧','🪁':'fly|pluck|✨,🍃|Diều bay cao, ước mơ bay xa','🏡':'wob|sweet|❤️,✨|Về nhà ăn cơm thôi!','🐃':'wob|moo|🌾,💨|Nghé ọ!','🐓':'hop|cock|🍂,🌽|Ò ó o… dậy thôi!','🌾':'swing|wind|🌾,✨','🦆':'side|quack|💦',\n"
         + " '☀️':'spin|sweet|✨,💛|Nhớ bôi kem chống nắng!','⛵':'side|wave|💦,✨','🌴':'wob|drum|🥥,🍃|Coi chừng dừa rơi!','🍹':'wob|slurp|🧊,🍋|Mát quá!',\n"
         + " '🪐':'spin|planet|✨,⭐','🚀':'launch|rocket|💨,🔥|5… 4… 3… 2… 1… phóng!','👽':'hop|alien|💚,✨|Xin chào người Trái Đất!','🛸':'fly|ufo|✨,💫','🌍':'spin|sweet|💙,💚,✨','☄️':'fly|comet|✨,🔥',\n"
@@ -2677,11 +2677,11 @@ final class Ui {
         + "  api('wifi',{action:'scan'}).then(function(j){$('wfScanBtn').disabled=false;if(!j.ok)return;WF=j.list||[];wfDraw(j);\n"
         + "    $('wfList').innerHTML=WF.length?WF.map(function(n,k){return'<div class=\"it'+(n.current?' cur':'')+'\" style=\"cursor:pointer\" onclick=\"wfPick('+k+')\"><div class=\"m\"><b>'+esc(n.ssid)+'</b><small>'+\n"
         + "      (n.current?'đang dùng · ':n.saved?'đã lưu · ':'')+(n.sec==='open'?'mạng mở':n.sec==='eap'?'doanh nghiệp (chưa hỗ trợ)':'có mật khẩu 🔒')+'</small></div>'+wfBars(n.bars)+'</div>'}).join('')\n"
-        + "      :'<div class=\"empty\">Không thấy mạng nào</div>'})}\n"
+        + "      :'<div class=\"empty\">Không thấy mạng nào</div>'})}\n";
+    private static final String P19 = ""
         + "function wfPick(k){var n=WF[k];if(!n||n.current)return;WFSEL=n;$('wfName').textContent=n.ssid;$('wfPass').value='';\n"
         + "  $('wfForm').classList.remove('hidden');if(n.sec==='open'){wfConnect();return}$('wfPass').focus()}\n"
-        + "function wfOther(){var n=prompt('Tên WiFi (gõ đúng chữ hoa, chữ thường):');if(!n||!n.trim())return;WFSEL={ssid:n.trim(),sec:'psk',hand:1};$('wfName').textContent=WFSEL.ssid;$('wfPass').value='';$('wfForm').classList.remove('hidden');$('wfPass').focus()}\n";
-    private static final String P19 = ""
+        + "function wfOther(){var n=prompt('Tên WiFi (gõ đúng chữ hoa, chữ thường):');if(!n||!n.trim())return;WFSEL={ssid:n.trim(),sec:'psk',hand:1};$('wfName').textContent=WFSEL.ssid;$('wfPass').value='';$('wfForm').classList.remove('hidden');$('wfPass').focus()}\n"
         + "function apDraw(){var n=S.apNote||'',b=$('wfAp');b.classList.toggle('hidden',!n||WFGO);if(!WFGO)b.textContent=n;$('apBtn').textContent=S.ap?'Tắt WiFi của loa':'Phát WiFi ngay';$('apBan').classList.toggle('hidden',!S.ap);\n"
         + "  if(S.ap&&!apDraw.done){apDraw.done=1;introAuto=function(){};try{introEnd()}catch(e){}go('set','p-wifi');wfScan()}}\n"
         + "function apToggle(){if(!S.ap&&!confirm('Loa sẽ rời WiFi hiện tại để phát WiFi “'+(v('apName')||'XLUC-R1')+'”. Điện thoại phải nối vào WiFi đó mới mở lại được trang này. Tiếp tục?'))return;\n"
@@ -2804,13 +2804,13 @@ final class Ui {
         + "  shOpen('<h3>Dạy loa nhận giọng bạn</h3><p class=\"mute\" style=\"margin:0\">Đứng ở chỗ bạn hay gọi loa, nói bằng giọng bình thường. Mỗi lần nghe tiếng bíp thì nói một lần.</p><div class=\"vpb\" id=\"vpB\"></div><p id=\"vpM\" style=\"text-align:center;font-size:18px;font-weight:600;min-height:52px\"></p><div class=\"row shb\"><span style=\"flex:1\"></span><button class=\"btn ghost\" id=\"vpX\" onclick=\"shClose()\">Đóng</button></div>');vpPoll()})}\n"
         + "function vpPoll(){if(!$('vpM'))return;api('wakelearn',{}).then(function(j){var n=j.now||{},e=$('vpM');if(!e)return;e.textContent=n.msg||'';var h='';for(var i=0;i<(n.total||5);i++)h+='<i class=\"'+(i<n.got?'on':'')+'\"></i>';$('vpB').innerHTML=h;vpDraw(j);if(!n.done)setTimeout(vpPoll,600)})}\n"
         + "function vpClear(){if(!confirm('Quên giọng đã dạy?'))return;api('wakelearn',{action:'clear'}).then(vpDraw)}\n"
-        + "function wakeTest(){var w=v('wakeSound');api('config',{wakeSound:w}).then(function(j){if(j.ok===false)return;CFG.wakeSound=w;\n"
+        + "function wakeTest(){var w=v('wakeSound');api('config',{wakeSound:w}).then(function(j){if(j.ok===false)return;CFG.wakeSound=w;\n";
+    private static final String P20 = ""
         + "  api('wakesound').then(function(r){if(r.ok)toast((w==='custom'&&!r.custom)||(w==='lib'&&!SD.some(function(x){return x.wake}))?'Chưa có tiếng nào: loa phát tiếng bíp':'Đang phát âm báo trên loa')})})}\n"
         + "function buildLed(){$('ledRows').innerHTML=LEDROWS.map(function(r){return'<label class=\"f\">'+r[1]+'</label><div class=\"row\"><input id=\"'+r[0]+\n"
         + "  '\" list=\"ledList\" autocomplete=\"off\"><button class=\"btn ghost\" onclick=\"ledTest(v(\\''+r[0]+'\\'))\">Thử</button></div>'}).join('')}\n"
         + "buildLed();\n"
-        + "function fill(j){CFG=j;wxDraw();sdOpts();F.forEach(function(k){if(!(k in j))return;\n";
-    private static final String P20 = ""
+        + "function fill(j){CFG=j;wxDraw();sdOpts();F.forEach(function(k){if(!(k in j))return;\n"
         + "  if(k==='mode'){document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===j.mode});return}\n"
         + "  if(k==='claudeModel'){clFill(j[k]);return}\n"
         + "  var e=$(k);if(!e)return;if(BOOL[k])e.checked=j[k]==='true';else e.value=j[k]});\n"
@@ -2958,14 +2958,14 @@ final class Ui {
         + "    (cur&&!j.voices.some(function(x){return x.id===cur})?'<option value=\"'+esc(cur)+'\">'+esc(cur)+'</option>':'');e.value=cur}\n"
         + "  $('pcSt').textContent=!j.alive?'Chưa thấy máy tính: loa đang đọc bằng giọng Google.':!j.ready?'Máy tính '+j.name+' '+(j.note||'đang chuẩn bị')+'…':'Đang nối với máy tính '+j.name+', '+(j.engine==='turbo'?'bản chính':'bản nhẹ')+(j.ms?'. Câu gần nhất làm mất '+(j.ms/1000).toFixed(1).replace('.',',')+' giây':'')+'.'}\n"
         + "function pcTest(b){b.disabled=true;clearTimeout(saveT);api('config',{ttsMode:v('ttsMode'),pcVoice:v('pcVoice'),pcEngine:v('pcEngine')}).then(function(j){if(j.ok===false)return j;for(var k in j)CFG[k]=j[k];return api('giong',{action:'test'})})\n"
-        + "  .then(function(j){b.disabled=false;if(j.ok)pcShow(j)})}\n"
+        + "  .then(function(j){b.disabled=false;if(j.ok)pcShow(j)})}\n";
+    private static final String P21 = ""
         + "setInterval(function(){if(pageOn('p-snd')&&v('ttsMode')==='pc')pcDraw()},4000);\n"
         + "function errClear(){if(!confirm('Xóa hết lỗi đã lưu?'))return;api('errors',{action:'clear'}).then(function(j){if(j.ok){errs();st();toast('Đã xóa')}})}\n"
         + "function log(){fetch('/api/log').then(function(r){return r.text()}).then(function(t){var p=$('log');\n"
         + "  var atEnd=p.scrollHeight-p.scrollTop-p.clientHeight<40;\n"
         + "  if($('onlyErr').checked)t=t.split('\\n').filter(function(l){return l.indexOf('LỖI')>=0}).join('\\n');\n"
-        + "  p.innerHTML=esc(t||'(trống)').split('\\n').map(function(l){return l.indexOf('LỖI')>=0?'<span class=\"e\">'+l+'</span>':l}).join('\\n');\n";
-    private static final String P21 = ""
+        + "  p.innerHTML=esc(t||'(trống)').split('\\n').map(function(l){return l.indexOf('LỖI')>=0?'<span class=\"e\">'+l+'</span>':l}).join('\\n');\n"
         + "  if(atEnd)p.scrollTop=p.scrollHeight})}\n"
         + "\n"
         + "/* ---------- trạng thái ---------- */\n"
